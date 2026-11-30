@@ -1,0 +1,43 @@
+# Mandat
+
+Simulation politique au tour par tour, en français, jouable dans le navigateur.
+Vous dirigez le gouvernement d’une république fictive : ajustez 33 politiques publiques,
+faites voter vos lois, tenez le budget et vos promesses, puis gagnez l’élection tous les 16 trimestres.
+
+## Jouer
+
+Ouvrez `index.html` dans un navigateur. Aucune installation ni serveur requis.
+La partie est sauvegardée automatiquement dans le navigateur.
+
+## Ce que le jeu ajoute au genre
+
+- **Un Parlement qui vote.** Chaque changement devient un projet de loi voté en fin de trimestre.
+  Les chances d’adoption dépendent de l’idéologie de chaque groupe parlementaire et de la discipline
+  de votre parti. Vous pouvez négocier (plus de voix) ou passer en force (adoption garantie, mais
+  confiance et discipline en baisse, risque de motion de censure).
+- **Des effets différés et visibles.** Une mesure agit progressivement (l’école lentement, la fiscalité vite).
+  Chaque indicateur affiche sa cible : on voit où va le pays avant d’y être.
+- **Tout est expliqué.** Cliquez sur un indicateur ou un groupe d’électeurs pour voir chaque cause chiffrée.
+- **Des électeurs multi-appartenance.** 1 500 électeurs simulés, chacun membre de plusieurs groupes
+  (jeune *et* précaire *et* écologiste…). Les mécontents et les enthousiastes votent davantage.
+- **Réactions immédiates contre bénéfices futurs.** Les électeurs réagissent à l’annonce d’une loi,
+  mais ses effets arrivent plus tard : réformer tôt dans le mandat est un vrai choix stratégique.
+- **Promesses de campagne** qui rapportent des soutiens dès le départ et sont jugées à l’élection.
+- **Budget crédible** : recettes liées au PIB, taux d’emprunt qui montent avec la dette, crise de la dette.
+- **Arbitrages** (grèves, scandales, épidémies, crises énergétiques…) et **situations** qui se déclenchent
+  quand un indicateur franchit un seuil (récession, crise du logement, essor technologique…).
+- Quatre partis jouables, trois niveaux de difficulté, mobile et thème sombre.
+
+## Structure
+
+| Fichier | Rôle |
+| --- | --- |
+| `js/data.js` | Contenu : indicateurs, politiques, groupes, partis, promesses, situations, arbitrages |
+| `js/engine.js` | Moteur de simulation, sans DOM (testable avec Node) |
+| `js/ui.js` | Interface |
+| `css/style.css` | Styles |
+| `tools/simulate.js` | Simulation sans interface pour l’équilibrage : `node tools/simulate.js smart` |
+| `tools/build-artifact.js` | Génère `dist/mandat.html`, une version en un seul fichier |
+
+Pour ajouter une politique, un arbitrage ou une situation, il suffit d’éditer `js/data.js` :
+l’état de départ est recalibré automatiquement pour rester un équilibre.
