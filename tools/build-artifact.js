@@ -12,6 +12,9 @@ ${read('css/style.css')}
 </style>
 <div id="app"></div>
 <script>
+${read('js/icons.js')}
+</script>
+<script>
 ${read('js/data.js')}
 </script>
 <script>

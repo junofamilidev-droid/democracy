@@ -9,6 +9,13 @@ faites voter vos lois, tenez le budget et vos promesses, puis gagnez l’électi
 Ouvrez `index.html` dans un navigateur. Aucune installation ni serveur requis.
 La partie est sauvegardée automatiquement dans le navigateur.
 
+## Interface
+
+L’écran principal est un **plateau** : chaque ministère est un îlot coloré rempli de jetons ronds
+(les politiques, avec un anneau qui montre leur niveau), le pays est une rangée de cadrans, et l’opinion
+reste visible dans une colonne à gauche. Survoler un élément allume en vert ou en rouge tout ce qu’il
+influence ; cliquer ouvre une fiche pour agir.
+
 ## Ce que le jeu ajoute au genre
 
 - **Un Parlement qui vote.** Chaque changement devient un projet de loi voté en fin de trimestre.
@@ -41,6 +48,7 @@ La partie est sauvegardée automatiquement dans le navigateur.
 | `js/data.js` | Contenu : indicateurs, politiques, groupes, partis, promesses, situations, arbitrages |
 | `js/engine.js` | Moteur de simulation, sans DOM (testable avec Node) |
 | `js/ui.js` | Interface |
+| `js/icons.js` | Icônes [Lucide](https://lucide.dev) (licence ISC), générées par `tools/build-icons.js` |
 | `css/style.css` | Styles |
 | `tools/simulate.js` | Simulation sans interface pour l’équilibrage : `node tools/simulate.js smart` |
 | `tools/build-artifact.js` | Génère `dist/mandat.html`, une version en un seul fichier |
