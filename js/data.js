@@ -215,6 +215,14 @@
       fx: { economie: -0.04, libertes: -0.05 },
       perverse: { from: 0.8, fx: { economie: -0.05, libertes: -0.05 }, text: 'Frontières quasi fermées : pénuries de main-d’œuvre et contrôles intrusifs.' },
       grp: { conservateurs: 0.35, ruraux: 0.15, retraites: 0.10, progressistes: -0.35, jeunes: -0.10, entrepreneurs: -0.10 } },
+    { id: 'immig_selection', cat: 'securite', name: 'Immigration choisie', start: 0.3, cost: 4, pc: 10, lag: 0.4,
+      axis: { econ: 0.4, social: 0.3 }, desc: 'Visas « talents », quotas par métier en tension, critères de diplôme et de langue. Change le profil des arrivants plutôt que leur nombre.',
+      fx: { innovation: 0.03 },
+      grp: { entrepreneurs: 0.20, conservateurs: 0.08, progressistes: -0.10, ouvriers: 0.05 } },
+    { id: 'asile', cat: 'securite', name: 'Droit d’asile', start: 0.5, cost: 6, pc: 10, lag: 0.5,
+      axis: { social: -0.8, econ: -0.2 }, desc: 'Accueil des personnes qui fuient guerres et persécutions : délais d’examen, hébergement, taux d’acceptation.',
+      fx: { libertes: 0.04 },
+      grp: { progressistes: 0.25, conservateurs: -0.20, ruraux: -0.05 } },
     { id: 'severite_penale', cat: 'securite', name: 'Sévérité pénale', start: 0.5, cost: 6, pc: 10, lag: 0.4,
       axis: { social: 1 }, desc: 'Peines planchers, détention provisoire, durée des peines.',
       fx: { securite: 0.08, libertes: -0.08 },
@@ -631,8 +639,21 @@
         { label: 'Refuser', hint: 'Ruraux +', fx: { rel: { atlantique: -0.12 }, grp: { ruraux: 0.12, entrepreneurs: -0.08 } } }] },
     { id: 'refugies', intl: true, title: 'Afflux de réfugiés', text: 'Une guerre a jeté des centaines de milliers de personnes sur les routes. L’Union demande à chaque pays d’en accueillir une part.',
       options: [
-        { label: 'Accueillir notre part', hint: 'Union +, conservateurs −', fx: { rel: { union: 0.12 }, money: -3, grp: { progressistes: 0.15, conservateurs: -0.2, ruraux: -0.05 } } },
+        { label: 'Accueillir notre part', hint: 'Union +, 80 000 arrivées', fx: { rel: { union: 0.12 }, money: -3, mig: { origin: 'loin', channel: 'hum', n: 0.08 }, grp: { progressistes: 0.15, conservateurs: -0.2, ruraux: -0.05 } } },
         { label: 'Fermer les frontières', hint: 'Union −, conservateurs +', fx: { rel: { union: -0.15 }, ind: { libertes: -0.02 }, grp: { conservateurs: 0.15, progressistes: -0.2 } } }] },
+    { id: 'penurie_soignants', intl: true, title: 'Pénurie de soignants', text: 'Les hôpitaux manquent de 40 000 infirmiers et médecins. Les fédérations hospitalières demandent d’ouvrir des visas aux soignants étrangers.',
+      options: [
+        { label: 'Ouvrir des visas « soignants »', hint: '+30 000 arrivées qualifiées', fx: { mig: { origin: 'sud', channel: 'qual', n: 0.03 }, ind: { sante: 0.02 }, grp: { retraites: 0.08, fonctionnaires: 0.05, conservateurs: -0.05 } } },
+        { label: 'Former plutôt que recruter', hint: '−4 Md€, effet lent', fx: { money: -4, grp: { fonctionnaires: 0.08, retraites: -0.05 } } }] },
+    { id: 'fuite_cerveaux', intl: true, title: 'La fuite des cerveaux', text: 'Une étude révèle que 30 % des jeunes ingénieurs partent travailler à l’étranger après leurs études.',
+      options: [
+        { label: 'Plan de retour des talents', hint: '−3 Md€', fx: { money: -3, ind: { innovation: 0.02 }, grp: { jeunes: 0.08, entrepreneurs: 0.05 } } },
+        { label: 'Attirer des talents étrangers', hint: '+20 000 arrivées qualifiées', fx: { mig: { origin: 'proche', channel: 'qual', n: 0.02 }, ind: { innovation: 0.02 }, grp: { entrepreneurs: 0.1, conservateurs: -0.05 } } },
+        { label: 'Laisser faire', hint: 'Innovation −', fx: { ind: { innovation: -0.02 }, grp: { jeunes: -0.05 } } }] },
+    { id: 'saisonniers', intl: true, title: 'Récoltes en péril', text: 'Faute de saisonniers, les fruits pourrissent sur pied. Les agriculteurs réclament des travailleurs étrangers.',
+      options: [
+        { label: 'Visas saisonniers massifs', hint: '+40 000 arrivées peu qualifiées', fx: { mig: { origin: 'sud', channel: 'unsk', n: 0.04 }, grp: { ruraux: 0.12, entrepreneurs: 0.05, ouvriers: -0.05 } } },
+        { label: 'Mobiliser les chômeurs', hint: 'Difficile', fx: { ind: { emploi: 0.01 }, grp: { ruraux: -0.12, conservateurs: 0.05 } } }] },
     { id: 'aide_militaire', intl: true, title: 'Demande d’aide militaire', text: 'Un pays allié attaqué vous demande des armes et des munitions.',
       options: [
         { label: 'Envoyer une aide massive', hint: '−5 Md€, alliés +', fx: { money: -5, rel: { union: 0.1, atlantique: 0.12, orient: -0.2 }, grp: { progressistes: 0.05, conservateurs: 0.05 } } },
@@ -692,7 +713,51 @@
       gdp: 2700, debt: 1.0, deficit: 0.04, ind: { egalite: 0.30, confiance: 0.30, securite: 0.42, libertes: 0.55, innovation: 0.52 }, mood: { ruraux: -0.12, precaires: -0.1, progressistes: 0.05, entrepreneurs: 0.05 }, demo: { pop: 61, ages: [0.21, 0.24, 0.26, 0.22, 0.07] } }
   ];
 
-  const DATA = { COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+
+  // ---------------------------------------------------------------------------
+  // Immigration : filières et origines
+  //  dist : écart de langue et de repères avec le pays — plus il est grand, plus l'intégration demande de temps
+  // ---------------------------------------------------------------------------
+  const ORIGINS = [
+    { id: 'proche', name: 'Union continentale', dist: 0.2, desc: 'Pays voisins, langues proches, diplômes reconnus, libre circulation.' },
+    { id: 'sud', name: 'Pays du Sud', dist: 0.6, desc: 'Liens historiques et linguistiques, migration surtout économique et familiale.' },
+    { id: 'loin', name: 'Pays lointains et zones de conflit', dist: 1.0, desc: 'Réfugiés et migrants venus de loin : langue et repères à acquérir, intégration plus longue.' }
+  ];
+  const CHANNELS = [
+    { id: 'qual', name: 'Travail qualifié', desc: 'Ingénieurs, soignants, chercheurs. S’intègrent vite, soutiennent innovation et recettes fiscales.' },
+    { id: 'unsk', name: 'Travail peu qualifié', desc: 'Bâtiment, agriculture, services. Comblent des pénuries, mais pèsent sur les bas salaires.' },
+    { id: 'hum', name: 'Famille et asile', desc: 'Regroupement familial et réfugiés. Coûtent au départ, s’intègrent lentement, rajeunissent la population.' }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Effets régionaux des politiques (par niveau de 100 %) : la même mesure ne touche pas tout le pays de la même façon
+  // ---------------------------------------------------------------------------
+  const REG_FX = {
+    taxe_carbone: { vallee: -0.12, montagnes: -0.10, est: -0.05, capitale: 0.04 },
+    transports: { capitale: 0.06, littoral: 0.03, vallee: -0.02, montagnes: -0.02 },
+    agriculture: { vallee: 0.14, montagnes: 0.06, ouest: 0.05, capitale: -0.03 },
+    hopital: { montagnes: 0.07, vallee: 0.06, nord: 0.03 },
+    infrastructures: { montagnes: 0.07, vallee: 0.05, nord: 0.04 },
+    renouvelables: { littoral: -0.04, vallee: -0.03, capitale: 0.03 },
+    normes_env: { vallee: -0.07, nord: -0.05, littoral: 0.05 },
+    aides_entreprises: { nord: 0.05, est: 0.04, capitale: 0.02 },
+    protectionnisme: { nord: 0.09, est: 0.06, vallee: 0.04, capitale: -0.06 },
+    logement_social: { capitale: 0.07, sud: 0.03 },
+    loyers: { capitale: 0.09, littoral: 0.03, sud: 0.03 },
+    nationalisations: { nord: 0.07, est: 0.03 },
+    universites: { capitale: 0.05, ouest: 0.02 },
+    recherche: { capitale: 0.05 },
+    numerique: { capitale: 0.03, montagnes: -0.03, vallee: -0.02 },
+    immigration: { est: 0.05, sud: 0.04, capitale: -0.05 },
+    police: { sud: 0.04, est: 0.03, capitale: -0.02 },
+    fonction_publique: { montagnes: 0.05, vallee: 0.04, nord: 0.02 },
+    nucleaire: { est: 0.04, vallee: 0.02, littoral: -0.02 },
+    ecoles: { montagnes: 0.03, vallee: 0.03 },
+    asile: { capitale: 0.03, est: -0.04, sud: -0.03 }
+  };
+  POLICIES.forEach(p => { p.reg = REG_FX[p.id] || null; });
+
+  const DATA = { ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

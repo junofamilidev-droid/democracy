@@ -48,6 +48,12 @@ influence ; cliquer ouvre une fiche pour agir.
   effets pervers au-delà d’un seuil (encadrement des loyers trop strict, salaire minimum trop haut, guerre
   commerciale…), évasion fiscale qui rogne les recettes des impôts trop lourds. L’immigration agit par cascade :
   arrivées, intégration, cohésion sociale, main-d’œuvre, vieillissement.
+- **Une immigration à plusieurs visages** : trois filières (travail qualifié, peu qualifié, famille et asile) et
+  trois origines plus ou moins proches par la langue et les repères. Le contrôle fixe le volume, l’immigration
+  choisie le profil, le droit d’asile la part humanitaire, l’intégration la vitesse d’absorption. Chaque profil
+  a ses effets : innovation et recettes, pénuries comblées mais bas salaires sous pression, coût d’accueil, natalité.
+- **Effets régionaux** : une même mesure aide certaines régions et en pénalise d’autres (taxe carbone et campagnes,
+  encadrement des loyers et métropoles, protectionnisme et bassins industriels…), visible sur une carte dans chaque fiche.
 - **Référendums** : soumettre une réforme au peuple plutôt qu’au Parlement. Les électeurs votent sur la mesure… et sur vous.
 - **Fins de mandat au choix** : dissolution et élections anticipées, passage de relais à un successeur, démission.
 - **Un parti sur mesure** : réglez votre position sur trois axes (économie, société, écologie), choisissez

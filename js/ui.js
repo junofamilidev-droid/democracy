@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v7';
+  const SAVE_KEY = 'mandat-save-v8';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -262,8 +262,14 @@
     const marks = Array.from({ length: 11 }, (_, i) => `<span class="${i === Math.round(cur * 10) ? 'cur' : ''}">${i === 0 ? 'Aucun' : i === 10 ? 'Max' : i === Math.round(cur * 10) ? 'actuel' : '·'}</span>`).join('');
     const notes = [];
     if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${Math.round(p.perverse.from * 100)} %</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
-    if (p.revenue && M.evasion(id, to) < 0.995) notes.push(`<div class="nuance on">${I('alert')}<span><b>Évasion fiscale</b> : à ce niveau, ${pct(1 - M.evasion(id, to))} des recettes théoriques s’évaporent (fraude, exil, optimisation). Chaque hausse rapporte de moins en moins.</span></div>`);
+    if (p.revenue && M.evasion(id, to) < 0.98) notes.push(`<div class="nuance on">${I('alert')}<span><b>Évasion fiscale</b> : à ce niveau, ${pct(1 - M.evasion(id, to))} des recettes théoriques s’évaporent (fraude, exil, optimisation). Chaque hausse rapporte de moins en moins.</span></div>`);
     if (id === 'immigration') notes.push(`<div class="nuance">${I('info')}<span><b>Des effets en cascade</b> : moins de contrôle, c’est plus d’arrivées, donc une population plus jeune et plus de main-d’œuvre, mais une cohésion fragilisée si l’intégration ne suit pas. Plus de contrôle, c’est l’inverse : cohésion préservée, mais population qui vieillit et pénuries de travailleurs. Arrivées actuelles : ${nf0.format(M.grossImmigration(S) * 1000)} 000 par an${Math.abs(to - cur) > 1e-9 ? (() => { const o = S.pol.immigration; S.pol.immigration = to; const g = M.grossImmigration(S); S.pol.immigration = o; return `, <b>${nf0.format(g * 1000)} 000</b> avec ce niveau`; })() : ''}.</span></div>`);
+    const flowNote = () => { const f0 = M.migrationFlows(S); const o = S.pol[id]; S.pol[id] = to; const f1 = M.migrationFlows(S); S.pol[id] = o;
+      const k = v => nf0.format(v * 1000) + ' 000';
+      return `<div class="flows-cmp">${D.CHANNELS.map(c => `<span><small>${esc(c.name)}</small><b>${k(f0[c.id])}</b>${Math.abs(to - cur) > 1e-9 ? ` → <b class="${f1[c.id] > f0[c.id] ? 'up' : f1[c.id] < f0[c.id] ? 'down' : ''}">${k(f1[c.id])}</b>` : ''}</span>`).join('')}</div>`; };
+    if (id === 'immigration' || id === 'immig_selection' || id === 'asile') notes.push(`<div class="nuance">${I('person')}<span><b>Arrivées par an selon le profil</b>${flowNote()}</span></div>`);
+    if (id === 'immig_selection') notes.push(`<div class="nuance">${I('info')}<span><b>Choisir plutôt que compter</b> : des profils qualifiés s’intègrent plus vite, nourrissent l’innovation et rapportent des recettes, mais l’immigration choisie attire moins de monde et vide les pays d’origine de leurs talents (relations avec le Sud).</span></div>`);
+    if (id === 'asile') notes.push(`<div class="nuance">${I('info')}<span><b>Un devoir qui a un coût</b> : les réfugiés viennent souvent de loin, coûtent cher à accueillir les premières années et s’intègrent lentement. Une Union continentale exigeante y est attentive.</span></div>`);
     if (id === 'integration') notes.push(`<div class="nuance">${I('info')}<span><b>Intégration</b> : ${pct(M.integrationRate(S))} des nouveaux arrivants s’intègrent chaque année (langue, emploi, logement). Plus ce rythme est élevé, plus vous pouvez accueillir sans tensions.</span></div>`);
     let body = `<div class="slider-box">
       <div class="slider-top"><label class="label" for="r-${id}">Nouveau niveau</label><span class="slider-val num">${Math.round(to * 100)} %</span></div>
@@ -273,6 +279,14 @@
       ${M.partyIdeal(S, id) ? `<div class="ideal-track"><span style="left:${M.partyIdeal(S, id).level * 100}%;--pc:${M.party(S, S.partyId).color}">${I('target')} ligne du parti</span></div>` : ''}
     </div>`;
     if (notes.length) body += `<div class="nuances">${notes.join('')}</div>`;
+    if (p.reg) {
+      const lvl = to;
+      const vals = D.REGIONS.map(r => (p.reg[r.id] || 0) * (lvl - p.start));
+      const sorted = D.REGIONS.map((r, k) => ({ r, v: vals[k], w: p.reg[r.id] || 0 })).filter(x => x.w).sort((a, b) => b.w - a.w);
+      body += `<div class="reg-fx"><div>${hexMap(vals.map(v => 0.5 + v * 3), { small: true })}</div><div><div class="label">Effets par région</div>
+        <p class="small muted">La même mesure ne pèse pas pareil partout. Au niveau ${Math.round(lvl * 100)} % (départ ${Math.round(p.start * 100)} %) :</p>
+        <ul class="clean reg-fx-list">${sorted.map(x => `<li><span>${esc(x.r.name)}</span><small class="muted">${x.w > 0 ? 'y gagne quand la mesure monte' : 'y perd quand la mesure monte'}</small><b class="num ${toneOf(x.v)}">${pts(x.v)}</b></li>`).join('')}</ul></div></div>`;
+    }
     if (changed) {
       const pv = M.preview(S, id, to);
       const indRows = Object.entries(pv.ind).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
@@ -858,6 +872,28 @@
     g += `<text x="${cx - 34}" y="${H - 4}" text-anchor="end" class="pyr-lab">Femmes</text><text x="${cx + 34}" y="${H - 4}" class="pyr-lab">Hommes</text>`;
     return `<svg class="pyramid" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pyramide des âges">${g}</svg>`;
   }
+  const CH_COL = { qual: 'var(--c-economie)', unsk: 'var(--c-fiscalite)', hum: 'var(--c-social)' };
+  const OR_COL = { proche: 'var(--c-institutions)', sud: 'var(--c-services)', loin: 'var(--c-securite)' };
+  function stackRow(label, parts, cols, names, unit) {
+    const tot = Object.values(parts).reduce((a, b) => a + b, 0) || 1;
+    return `<div class="stk"><div class="stk-top"><span class="label">${label}</span><span class="small muted">${unit(tot)}</span></div>
+      <div class="stk-bar">${Object.entries(parts).map(([k, v]) => `<i style="width:${v / tot * 100}%;background:${cols[k]}" title="${esc(names[k])} : ${unit(v)}"></i>`).join('')}</div>
+      <div class="stk-leg">${Object.entries(parts).map(([k, v]) => `<span><i style="background:${cols[k]}"></i>${esc(names[k])} <b>${pct(v / tot)}</b></span>`).join('')}</div></div>`;
+  }
+  function whoArrives() {
+    const d = S.demo, f = M.migrationFlows(S);
+    const chN = Object.fromEntries(D.CHANNELS.map(c => [c.id, c.name])), orN = Object.fromEntries(D.ORIGINS.map(o => [o.id, o.name]));
+    const k = v => nf0.format(v * 1000) + ' 000';
+    const orFlow = { proche: 0, sud: 0, loin: 0 };
+    D.CHANNELS.forEach(c => { const m = M.originMix(S, c.id); D.ORIGINS.forEach(o => { orFlow[o.id] += f[c.id] * m[o.id]; }); });
+    return `<div class="who-arr"><h4>Qui arrive ?</h4>
+      ${stackRow('Arrivées de l’année, par profil', f, CH_COL, chN, v => k(v) + ' / an')}
+      ${stackRow('Arrivées de l’année, par origine', orFlow, OR_COL, orN, v => k(v) + ' / an')}
+      ${stackRow('Encore à intégrer, par origine', d.orig, OR_COL, orN, v => (v).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' M')}
+      <div class="orig-cards">${D.ORIGINS.map(o => `<div class="orig-c" style="--oc:${OR_COL[o.id]}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small><span class="small">Intégration ${o.dist < 0.4 ? 'rapide' : o.dist < 0.8 ? 'moyenne' : 'lente'}</span></div>`).join('')}</div>
+      <div class="actions">${['immigration', 'immig_selection', 'asile', 'integration'].map(pid => `<button class="btn sm" data-action="open-policy" data-id="${pid}">${I(pid)} ${esc(M.POL[pid].name)} · ${Math.round(S.pol[pid] * 100)} %</button>`).join('')}</div>
+    </div>`;
+  }
   function demographyPanel() {
     const d = S.demo, hist = d.history;
     const c0 = M.COUNTRY[S.country] || M.COUNTRY.standard;
@@ -873,11 +909,12 @@
           <div class="kpi"><div class="label">Solde migratoire</div><div class="v">${sign(mig * 1000, x => nf0.format(x))} 000</div><div class="small muted">${nf0.format(M.grossImmigration(S) * 1000)} 000 arrivées, ${nf0.format(M.emigration(S) * 1000)} 000 départs par an</div></div>
         </div>
         <div class="migr">
-          <div><div class="label">Arrivées récentes à intégrer</div><b>${(d.newcomers).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M</b><small>${pct(M.migrantPressure(S), 1)} de la population · ${M.migrantPressure(S) > 0.035 ? 'au-delà de ce que le pays absorbe sans heurts' : M.migrantPressure(S) > 0.025 ? 'la capacité d’accueil est sollicitée' : 'le pays absorbe sans difficulté'}</small>
-            <span class="press-bar"><i style="width:${Math.min(100, M.migrantPressure(S) / 0.06 * 100)}%"></i><b style="left:${0.025 / 0.06 * 100}%"></b><b class="hi" style="left:${0.035 / 0.06 * 100}%"></b></span></div>
+          <div><div class="label">Arrivées récentes à intégrer</div><b>${(d.newcomers).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M</b>${(() => { const ix = M.weightedPressure(S) / d.mig0.wp * 100; return `<small>${pct(M.migrantPressure(S), 1)} de la population · pression d’intégration <b>${nf0.format(ix)}</b> (100 au début du mandat) : ${ix > 140 ? 'au-delà de ce que le pays absorbe sans heurts' : ix > 110 ? 'la capacité d’accueil est sollicitée' : 'le pays absorbe sans difficulté'}</small>
+            <span class="press-bar"><i style="width:${Math.min(100, ix / 2)}%"></i><b style="left:55%"></b><b class="hi" style="left:70%"></b></span>`; })()}</div>
           <div><div class="label">S’intègrent chaque année</div><b>${pct(M.integrationRate(S))}</b><small>selon l’effort d’intégration, l’emploi, l’école et la cohésion</small></div>
           <div><div class="label">Cohésion sociale</div><b class="${S.ind.cohesion >= 0.55 ? 'good' : S.ind.cohesion < 0.4 ? 'bad' : ''}">${Math.round(S.ind.cohesion * 100)}</b><small><button class="link" data-action="explain-ind" data-id="cohesion">Pourquoi ?</button></small></div>
         </div>
+        ${whoArrives()}
       </section>
       <section class="panel"><div class="panel-head"><h3>Ce qui fait bouger la population</h3></div>
         <ul class="clean demo-why">
@@ -904,6 +941,7 @@
     return `<div class="sheet-head"><span class="sheet-icon">${I('map')}</span><div><div class="label">Région</div><h2>${esc(rg.name)}</h2><p class="small muted">${esc(rg.desc)}</p></div></div>
       <div class="facts"><div><span class="label">Vote pour vous</span><b class="${pl.byRegion[k] >= 0.5 ? 'good' : 'bad'}">${pct(pl.byRegion[k])}</b></div><div><span class="label">Électeurs</span><b>${pct(M.voters(S.seed).regionShare[k])}</b><small>du corps électoral</small></div></div>
       ${hist.length > 1 ? lineChart([{ values: hist, color: 'var(--accent)', area: true }], { min: 0.2, max: 0.8, ref: 0.5, ticks: [0.2, 0.5, 0.8], fmt: v => Math.round(v * 100) + '%', h: 120 }) : ''}
+      ${(() => { const fx = M.regionalPolicyFx(S, id).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)); return fx.length ? `<div><div class="label">Les mesures qui comptent ici</div><div class="reg-pol">${fx.map(f => `<button class="mini-chip" data-action="open-policy" data-id="${f.id}">${I(f.id)}${esc(f.name)} <b class="${toneOf(f.value)}">${pts(f.value)}</b><small>${f.weight > 0 ? '↑ aide' : '↑ pénalise'}</small></button>`).join('')}</div></div>` : ''; })()}
       <div><div class="label">Groupes surreprésentés</div><div class="chips">${over.map(o => `<button class="mini-chip" data-action="explain-grp" data-id="${o.g}">${I(o.g)}${esc(M.GRP[o.g].name)} · ${pct(o.s)}</button>`).join('')}</div></div>
       <div class="actions"><button class="btn primary" data-action="regplan" data-id="${rg.id}" ${S.capital < 4 ? 'disabled' : ''}>${I('coins')} Plan d’investissement régional <span class="cost">${I('capital')}4</span></button><span class="small muted">Coûte 6 Md€, améliore nettement votre image dans la région pendant quelques trimestres.</span></div>`;
   }
