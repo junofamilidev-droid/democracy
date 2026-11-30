@@ -761,6 +761,25 @@ ul.clean { list-style: none; padding: 0; margin: 0; }
 .fut b { font-size: .95rem; } .fut small { color: var(--muted); font-size: .8rem; }
 .btn.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
 
+
+/* ------------------------------------------------------------------ nuances */
+.perv-track { position: relative; height: 20px; margin: 0 13px; }
+.perv-track span { position: absolute; right: 0; display: inline-flex; align-items: center; gap: 4px; font-size: .7rem; font-weight: 700; color: var(--bad); border-top: 3px solid var(--bad); padding-top: 2px; white-space: nowrap; justify-content: flex-end; }
+.perv-track .ico { width: 12px; height: 12px; }
+.nuances { display: grid; gap: 6px; }
+.nuance { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; font-size: .84rem; background: var(--surface-2); border-radius: 8px; padding: 9px 12px; color: var(--ink); }
+.nuance .ico { color: var(--muted); margin-top: 2px; }
+.nuance.on { background: var(--bad-soft); } .nuance.on .ico { color: var(--bad); }
+.nuance em { font-style: normal; font-weight: 700; color: var(--bad); }
+.migr { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.migr > div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; display: grid; gap: 3px; align-content: start; }
+.migr b { font-family: var(--font-display); font-stretch: 78%; font-size: 1.4rem; line-height: 1.1; }
+.migr small { color: var(--muted); font-size: .76rem; }
+.press-bar { position: relative; height: 8px; border-radius: 4px; background: var(--line); margin-top: 6px; display: block; }
+.press-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 4px; background: linear-gradient(90deg, var(--good), var(--warn), var(--bad)); }
+.press-bar b { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--warn); }
+.press-bar b.hi { background: var(--bad); }
+
 /* ------------------------------------------------------------------ petits écrans */
 @media (max-width: 999px) {
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }

@@ -44,6 +44,10 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Démographie** : natalité (allocations familiales, crèches, congé parental, logement, emploi), pyramide des âges
   qui vieillit année après année, solde migratoire, retraites qui coûtent plus cher quand la population vieillit.
   Nouveau groupe d’électeurs : les familles.
+- **De la nuance** : rendements décroissants (plus un indicateur est haut, plus il est dur à pousser),
+  effets pervers au-delà d’un seuil (encadrement des loyers trop strict, salaire minimum trop haut, guerre
+  commerciale…), évasion fiscale qui rogne les recettes des impôts trop lourds. L’immigration agit par cascade :
+  arrivées, intégration, cohésion sociale, main-d’œuvre, vieillissement.
 - **Référendums** : soumettre une réforme au peuple plutôt qu’au Parlement. Les électeurs votent sur la mesure… et sur vous.
 - **Fins de mandat au choix** : dissolution et élections anticipées, passage de relais à un successeur, démission.
 - **Un parti sur mesure** : réglez votre position sur trois axes (économie, société, écologie), choisissez

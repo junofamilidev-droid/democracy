@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v6';
+  const SAVE_KEY = 'mandat-save-v7';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -260,12 +260,19 @@
     const to = ui.draft[id] ?? cur;
     const changed = Math.abs(to - cur) > 1e-9;
     const marks = Array.from({ length: 11 }, (_, i) => `<span class="${i === Math.round(cur * 10) ? 'cur' : ''}">${i === 0 ? 'Aucun' : i === 10 ? 'Max' : i === Math.round(cur * 10) ? 'actuel' : '·'}</span>`).join('');
+    const notes = [];
+    if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${Math.round(p.perverse.from * 100)} %</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
+    if (p.revenue && M.evasion(id, to) < 0.995) notes.push(`<div class="nuance on">${I('alert')}<span><b>Évasion fiscale</b> : à ce niveau, ${pct(1 - M.evasion(id, to))} des recettes théoriques s’évaporent (fraude, exil, optimisation). Chaque hausse rapporte de moins en moins.</span></div>`);
+    if (id === 'immigration') notes.push(`<div class="nuance">${I('info')}<span><b>Des effets en cascade</b> : moins de contrôle, c’est plus d’arrivées, donc une population plus jeune et plus de main-d’œuvre, mais une cohésion fragilisée si l’intégration ne suit pas. Plus de contrôle, c’est l’inverse : cohésion préservée, mais population qui vieillit et pénuries de travailleurs. Arrivées actuelles : ${nf0.format(M.grossImmigration(S) * 1000)} 000 par an${Math.abs(to - cur) > 1e-9 ? (() => { const o = S.pol.immigration; S.pol.immigration = to; const g = M.grossImmigration(S); S.pol.immigration = o; return `, <b>${nf0.format(g * 1000)} 000</b> avec ce niveau`; })() : ''}.</span></div>`);
+    if (id === 'integration') notes.push(`<div class="nuance">${I('info')}<span><b>Intégration</b> : ${pct(M.integrationRate(S))} des nouveaux arrivants s’intègrent chaque année (langue, emploi, logement). Plus ce rythme est élevé, plus vous pouvez accueillir sans tensions.</span></div>`);
     let body = `<div class="slider-box">
       <div class="slider-top"><label class="label" for="r-${id}">Nouveau niveau</label><span class="slider-val num">${Math.round(to * 100)} %</span></div>
       <input type="range" id="r-${id}" min="0" max="10" step="1" value="${Math.round(to * 10)}" data-action="draft" data-id="${id}">
       <div class="steps">${marks}</div>
+      ${p.perverse ? `<div class="perv-track"><span style="left:${p.perverse.from * 100}%">${I('alert')} au-delà : effets pervers</span></div>` : ''}
       ${M.partyIdeal(S, id) ? `<div class="ideal-track"><span style="left:${M.partyIdeal(S, id).level * 100}%;--pc:${M.party(S, S.partyId).color}">${I('target')} ligne du parti</span></div>` : ''}
     </div>`;
+    if (notes.length) body += `<div class="nuances">${notes.join('')}</div>`;
     if (changed) {
       const pv = M.preview(S, id, to);
       const indRows = Object.entries(pv.ind).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
@@ -317,6 +324,7 @@
       <div class="facts"><div><span class="label">Aujourd’hui</span><b>${Math.round(S.ind[id] * 100)}</b></div><div><span class="label">Se dirige vers</span><b class="${t[id] > S.ind[id] + 0.005 ? 'good' : t[id] < S.ind[id] - 0.005 ? 'bad' : ''}">${Math.round(t[id] * 100)}</b></div></div>
       ${lineChart([{ values: h.map(x => x.ind[id]), color: 'var(--accent)', area: true }], { min: 0, max: 1, ticks: [0, 0.5, 1], fmt: v => Math.round(v * 100), h: 130, label: 'Historique' })}
       <div><div class="label">Ce qui le fait bouger</div>${partsList(parts[id], 0.15)}</div>
+      <p class="small muted">${I('info')} Rendements décroissants : plus un indicateur est déjà haut, plus chaque effort supplémentaire compte peu (et inversement, il est dur de tomber tout en bas).</p>
       <div class="actions"><button class="link" data-action="explore" data-id="ind:${id}">${I('network')} Explorer ses causes et effets</button></div>`;
   }
   function grpSheet(id) {
@@ -862,13 +870,20 @@
           <div class="kpi"><div class="label">Enfants par femme</div><div class="v ${tfr >= 2.05 ? 'good' : tfr < 1.6 ? 'bad' : ''}">${tfr.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</div><div class="small muted">2,05 pour renouveler les générations</div></div>
           <div class="kpi"><div class="label">Plus de 60 ans</div><div class="v">${pct(old)}</div></div>
           <div class="kpi"><div class="label">Retraités pour 100 actifs</div><div class="v ${dep > d.dep0 + 0.02 ? 'bad' : ''}">${nf0.format(dep * 100)}</div></div>
-          <div class="kpi"><div class="label">Solde migratoire</div><div class="v">${sign(mig * 1000, x => nf0.format(x))} 000</div><div class="small muted">par an</div></div>
+          <div class="kpi"><div class="label">Solde migratoire</div><div class="v">${sign(mig * 1000, x => nf0.format(x))} 000</div><div class="small muted">${nf0.format(M.grossImmigration(S) * 1000)} 000 arrivées, ${nf0.format(M.emigration(S) * 1000)} 000 départs par an</div></div>
+        </div>
+        <div class="migr">
+          <div><div class="label">Arrivées récentes à intégrer</div><b>${(d.newcomers).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M</b><small>${pct(M.migrantPressure(S), 1)} de la population · ${M.migrantPressure(S) > 0.035 ? 'au-delà de ce que le pays absorbe sans heurts' : M.migrantPressure(S) > 0.025 ? 'la capacité d’accueil est sollicitée' : 'le pays absorbe sans difficulté'}</small>
+            <span class="press-bar"><i style="width:${Math.min(100, M.migrantPressure(S) / 0.06 * 100)}%"></i><b style="left:${0.025 / 0.06 * 100}%"></b><b class="hi" style="left:${0.035 / 0.06 * 100}%"></b></span></div>
+          <div><div class="label">S’intègrent chaque année</div><b>${pct(M.integrationRate(S))}</b><small>selon l’effort d’intégration, l’emploi, l’école et la cohésion</small></div>
+          <div><div class="label">Cohésion sociale</div><b class="${S.ind.cohesion >= 0.55 ? 'good' : S.ind.cohesion < 0.4 ? 'bad' : ''}">${Math.round(S.ind.cohesion * 100)}</b><small><button class="link" data-action="explain-ind" data-id="cohesion">Pourquoi ?</button></small></div>
         </div>
       </section>
       <section class="panel"><div class="panel-head"><h3>Ce qui fait bouger la population</h3></div>
         <ul class="clean demo-why">
           <li>${I('natalite')}<span><b>Natalité</b> : portée par les allocations familiales, les crèches, le congé parental, le logement et l’emploi. Indicateur actuel : ${Math.round(S.ind.natalite * 100)}.</span><button class="btn sm" data-action="explain-ind" data-id="natalite">Voir</button></li>
-          <li>${I('immigration')}<span><b>Immigration</b> : un contrôle strict réduit le solde migratoire, qui rajeunit la population active. Une économie dynamique attire.</span><button class="btn sm" data-action="open-policy" data-id="immigration">Voir</button></li>
+          <li>${I('immigration')}<span><b>Immigration</b> : elle rajeunit la population et apporte de la main-d’œuvre, mais trop d’arrivées sans intégration fragilisent la cohésion. Une économie dynamique attire, une économie atone fait partir les jeunes diplômés.</span><button class="btn sm" data-action="open-policy" data-id="immigration">Voir</button></li>
+          <li>${I('integration')}<span><b>Intégration</b> : langue, emploi, logement. Elle transforme les arrivées en atout plutôt qu’en tension.</span><button class="btn sm" data-action="open-policy" data-id="integration">Voir</button></li>
           <li>${I('pensions')}<span><b>Vieillissement</b> : plus de retraités pour moins d’actifs alourdit le coût des pensions et freine la croissance.</span><button class="btn sm" data-action="open-policy" data-id="pensions">Voir</button></li>
           <li>${I('sante')}<span><b>Santé</b> : un bon système de santé allonge la vie… et augmente aussi le nombre de retraités.</span></li>
         </ul>
@@ -1089,7 +1104,7 @@
       ${r.attack ? `<div class="attack"><span class="avatar xs" style="background:${M.party(S, r.attack.party).color}">${esc(r.attack.leader.split(' ').map(x => x[0]).join(''))}</span><span><b>${esc(r.attack.leader)}</b>, chef de l’opposition : « ${esc(r.attack.text)} »</span></div>` : ''}
       ${r.headlines ? `<div><div class="label">À la une</div><div class="unes">${r.headlines.map(hl => `<div class="une t${hl.tone}"><small>${esc(M.MED[hl.media].name)}</small><b>${esc(hl.text)}</b></div>`).join('')}</div></div>` : ''}
       ${r.referendum ? `<div class="sit ${r.referendum.won ? 'good' : 'bad'}"><b>Référendum : le ${r.referendum.won ? 'oui' : 'non'} l’emporte (${pct(r.referendum.won ? r.referendum.yes : 1 - r.referendum.yes, 1)})</b><span class="small">${esc(r.referendum.name)} · participation ${pct(r.referendum.turnout)}. ${r.referendum.won ? 'La réforme est adoptée.' : 'Un revers personnel qui affaiblit votre autorité.'}</span></div>` : ''}
-      ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000, population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
+      ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000 (${nf0.format((r.demo.gross || 0) * 1000)} 000 arrivées), population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
       ${r.campaignStart ? `<div class="sit good"><b>La campagne est ouverte</b><span class="small">Deux trimestres pour convaincre : meetings, thèmes, régions. Un débat télévisé vous attend.</span></div>` : ''}
       ${r.censure ? `<p class="small"><b>Motion de censure</b> : ${r.censure.yes} voix pour, ${M.MAJORITY} requises. ${r.censure.passed ? 'Adoptée.' : 'Rejetée, la majorité se ressoude.'}</p>` : ''}
       <div class="actions"><span class="pill cap">${I('capital')} +${nf0.format(r.capitalGain || 0)} capital</span><span class="tool-spacer"></span><button class="btn primary big" data-action="close-modal">Continuer</button></div>`;
