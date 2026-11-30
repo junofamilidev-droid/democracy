@@ -486,7 +486,143 @@
   const FIRST_NAMES = ['Claire', 'Malik', 'Sophie', 'Thomas', 'Inès', 'Julien', 'Nadia', 'Hugo', 'Camille', 'Yanis', 'Élise', 'Bruno', 'Léa', 'Karim', 'Hélène', 'Olivier', 'Sarah', 'Paul', 'Aïcha', 'Marc', 'Lucie', 'Antoine', 'Mathilde', 'Rémi', 'Fatou', 'Guillaume', 'Agathe', 'Samir', 'Jeanne', 'Victor'];
   const LAST_NAMES = ['Arnaud', 'Benali', 'Carpentier', 'Delmas', 'Esposito', 'Fournel', 'Garnier', 'Hamidi', 'Joly', 'Kervella', 'Lemaire', 'Morvan', 'Nguyen', 'Ollivier', 'Perrin', 'Quéré', 'Roussel', 'Sadoun', 'Tessier', 'Vidal', 'Weber', 'Barthe', 'Collin', 'Dumont', 'Faure', 'Gauthier', 'Lacombe', 'Marchand', 'Picard', 'Royer'];
 
-  const DATA = { MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+
+  // ---------------------------------------------------------------------------
+  // Régions : la carte est un pavage d'hexagones (une lettre = une région)
+  // ---------------------------------------------------------------------------
+  const MAP_ROWS = [
+    '...NNN...',
+    '..NNNCEE.',
+    '.OOCCCEE.',
+    'OOOCCVEEE',
+    'LOOVVVMEE',
+    'LLOVVVMM.',
+    '.LSSSVMM.',
+    '..SSSSM..'
+  ];
+  const REGIONS = [
+    { id: 'capitale', letter: 'C', name: 'Région capitale', pop: 0.20, desc: 'Métropole jeune et diplômée, sièges des grandes entreprises.', bias: { progressistes: 1.6, jeunes: 1.5, entrepreneurs: 1.4, fonctionnaires: 1.3, ruraux: 0.1, conservateurs: 0.7 } },
+    { id: 'nord', letter: 'N', name: 'Nord industriel', pop: 0.13, desc: 'Vieux bassin ouvrier frappé par les fermetures d’usines.', bias: { ouvriers: 1.7, precaires: 1.6, ruraux: 0.8, entrepreneurs: 0.7 } },
+    { id: 'est', letter: 'E', name: 'Plaines de l’Est', pop: 0.12, desc: 'Industrie, frontière, inquiétudes sur la sécurité.', bias: { ouvriers: 1.3, conservateurs: 1.4, ruraux: 1.3 } },
+    { id: 'ouest', letter: 'O', name: 'Bocage de l’Ouest', pop: 0.13, desc: 'Classes moyennes, villes moyennes, tradition de modération.', bias: { classeMoyenne: 1.3, retraites: 1.2, ecologistes: 1.2 } },
+    { id: 'vallee', letter: 'V', name: 'Vallée centrale', pop: 0.10, desc: 'Cœur agricole du pays, villages et bourgs.', bias: { ruraux: 2.2, retraites: 1.3, conservateurs: 1.3, jeunes: 0.7 } },
+    { id: 'littoral', letter: 'L', name: 'Littoral', pop: 0.10, desc: 'Côtes touristiques et ports, très sensibles à l’environnement.', bias: { ecologistes: 1.6, retraites: 1.3, jeunes: 1.1 } },
+    { id: 'sud', letter: 'S', name: 'Midi', pop: 0.14, desc: 'Soleil, retraités, chômage élevé dans les quartiers.', bias: { retraites: 1.5, conservateurs: 1.5, precaires: 1.2 } },
+    { id: 'montagnes', letter: 'M', name: 'Montagnes', pop: 0.08, desc: 'Territoire isolé, services publics qui ferment.', bias: { ruraux: 1.8, conservateurs: 1.3, ecologistes: 1.2 } }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Médias : chacun a une orientation et une audience
+  // ---------------------------------------------------------------------------
+  const MEDIA = [
+    { id: 'quotidien', name: 'Le Quotidien', kind: 'Presse de centre gauche', ideo: { econ: -0.5, social: -0.5, eco: 0.3 }, audience: { progressistes: 0.5, fonctionnaires: 0.4, jeunes: 0.2, classeMoyenne: 0.2 } },
+    { id: 'echo', name: 'L’Écho des affaires', kind: 'Presse économique libérale', ideo: { econ: 0.7, social: 0.3, eco: -0.1 }, audience: { entrepreneurs: 0.6, retraites: 0.3, conservateurs: 0.3, classeMoyenne: 0.2 } },
+    { id: 'tele', name: 'Info 24', kind: 'Chaîne d’information continue', ideo: { econ: 0.1, social: 0.5, eco: -0.2 }, audience: { retraites: 0.5, ruraux: 0.4, ouvriers: 0.4, classeMoyenne: 0.3, conservateurs: 0.3 } },
+    { id: 'reseaux', name: 'Réseaux sociaux', kind: 'Plateformes, influenceurs', ideo: { econ: -0.2, social: -0.3, eco: 0.4 }, audience: { jeunes: 0.7, precaires: 0.4, ecologistes: 0.4 }, volatile: true }
+  ];
+  const POLLSTERS = [
+    { name: 'Institut Opinia', house: 0.01 },
+    { name: 'Vox Populi', house: -0.012 },
+    { name: 'Baromètre Cerise', house: 0.003 }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Scène internationale
+  // ---------------------------------------------------------------------------
+  const POWERS = [
+    { id: 'union', name: 'Union continentale', desc: 'Votre premier partenaire commercial et politique. Exigeante sur la dette et le climat.', ideo: { econ: 0.1, social: -0.3, eco: 0.5 }, trade: 0.5 },
+    { id: 'atlantique', name: 'Fédération atlantique', desc: 'Grande puissance libérale, alliée militaire historique.', ideo: { econ: 0.7, social: 0.1, eco: -0.2 }, trade: 0.25 },
+    { id: 'orient', name: 'Empire d’Orient', desc: 'Régime autoritaire, grand fournisseur de gaz.', ideo: { econ: 0.2, social: 0.9, eco: -0.5 }, trade: 0.15 },
+    { id: 'sud', name: 'Alliance du Sud', desc: 'Pays émergents, marchés en forte croissance.', ideo: { econ: -0.3, social: 0.1, eco: 0.1 }, trade: 0.10 }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Débat télévisé : 3 questions tirées au sort, chaque réponse a une couleur politique
+  // ---------------------------------------------------------------------------
+  const DEBATE = [
+    { id: 'pouvoir_achat', q: '« Les Français n’arrivent plus à boucler leurs fins de mois. Que proposez-vous ? »', answers: [
+      { label: 'Augmenter les salaires et taxer les plus riches', ideo: { econ: -0.9, social: -0.2, eco: 0 } },
+      { label: 'Baisser les charges pour que le travail paie mieux', ideo: { econ: 0.5, social: 0, eco: 0 } },
+      { label: 'Protéger nos emplois de la concurrence étrangère', ideo: { econ: -0.1, social: 0.8, eco: -0.2 } }] },
+    { id: 'securite', q: '« L’insécurité progresse dans les quartiers. Votre réponse ? »', answers: [
+      { label: 'Plus de policiers et des peines plus lourdes', ideo: { econ: 0.3, social: 0.9, eco: 0 } },
+      { label: 'Prévention, éducation et police de proximité', ideo: { econ: -0.4, social: -0.6, eco: 0 } },
+      { label: 'Des moyens pour la justice, sans démagogie', ideo: { econ: 0.1, social: 0, eco: 0 } }] },
+    { id: 'climat', q: '« Le climat se dérègle. Faut-il accélérer la transition, quitte à demander des efforts ? »', answers: [
+      { label: 'Oui, c’est l’urgence absolue de notre temps', ideo: { econ: -0.3, social: -0.4, eco: 1 } },
+      { label: 'Oui, mais sans punir ceux qui roulent en voiture', ideo: { econ: 0.2, social: 0.2, eco: 0.3 } },
+      { label: 'Non, l’écologie punitive tue nos emplois', ideo: { econ: 0.4, social: 0.6, eco: -0.8 } }] },
+    { id: 'dette', q: '« La dette atteint des sommets. Faut-il faire des économies ? »', answers: [
+      { label: 'Oui, l’État doit se serrer la ceinture', ideo: { econ: 0.8, social: 0.2, eco: 0 } },
+      { label: 'Non, il faut investir pour l’avenir', ideo: { econ: -0.6, social: -0.2, eco: 0.3 } },
+      { label: 'Il faut d’abord lutter contre la fraude et le gaspillage', ideo: { econ: 0.2, social: 0.5, eco: 0 } }] },
+    { id: 'immigration', q: '« Faut-il réduire l’immigration ? »', answers: [
+      { label: 'Oui, drastiquement : c’est une question de souveraineté', ideo: { econ: 0, social: 1, eco: 0 } },
+      { label: 'Il faut mieux l’organiser et mieux intégrer', ideo: { econ: 0.1, social: 0, eco: 0 } },
+      { label: 'Non, l’accueil est une richesse et un devoir', ideo: { econ: -0.4, social: -0.9, eco: 0.2 } }] },
+    { id: 'services', q: '« Hôpitaux saturés, écoles sans professeurs. Comment sauver les services publics ? »', answers: [
+      { label: 'Un plan massif d’investissement public', ideo: { econ: -0.8, social: -0.3, eco: 0 } },
+      { label: 'Les réformer et ouvrir au privé là où c’est plus efficace', ideo: { econ: 0.8, social: 0.1, eco: 0 } },
+      { label: 'Réorganiser sans dépenser plus', ideo: { econ: 0.3, social: 0, eco: 0 } }] }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Arbitrages internationaux (s'ajoutent aux dilemmes). Effet « rel » : relations diplomatiques.
+  // ---------------------------------------------------------------------------
+  const INTL_DILEMMAS = [
+    { id: 'pacte_budgetaire', intl: true, title: 'Pacte budgétaire continental', text: 'L’Union continentale demande à chaque membre de s’engager à réduire son déficit sous 3 % du PIB.',
+      options: [
+        { label: 'Signer le pacte', hint: 'Union +, rigueur', fx: { rel: { union: 0.15 }, money: 10, grp: { fonctionnaires: -0.12, entrepreneurs: 0.08 } } },
+        { label: 'Refuser de signer', hint: 'Union −', fx: { rel: { union: -0.15 }, grp: { conservateurs: 0.05, progressistes: 0.03 } } }] },
+    { id: 'sanctions', intl: true, title: 'Sanctions contre l’Empire d’Orient', text: 'L’Empire d’Orient a envahi un pays voisin. Vos alliés réclament des sanctions économiques.',
+      options: [
+        { label: 'Appliquer les sanctions', hint: 'Alliés +, énergie plus chère', fx: { rel: { orient: -0.3, union: 0.1, atlantique: 0.1 }, ind: { economie: -0.02 }, grp: { ruraux: -0.05, progressistes: 0.08 } } },
+        { label: 'Rester neutre', hint: 'Alliés −', fx: { rel: { orient: 0.1, union: -0.15, atlantique: -0.15 }, grp: { progressistes: -0.1 } } }] },
+    { id: 'libre_echange', intl: true, title: 'Accord de libre-échange', text: 'La Fédération atlantique propose un vaste accord commercial. Vos agriculteurs s’y opposent.',
+      options: [
+        { label: 'Signer l’accord', hint: 'Croissance +, ruraux −', fx: { rel: { atlantique: 0.15 }, ind: { economie: 0.02 }, grp: { ruraux: -0.2, entrepreneurs: 0.12, ecologistes: -0.08 } } },
+        { label: 'Refuser', hint: 'Ruraux +', fx: { rel: { atlantique: -0.12 }, grp: { ruraux: 0.12, entrepreneurs: -0.08 } } }] },
+    { id: 'refugies', intl: true, title: 'Afflux de réfugiés', text: 'Une guerre a jeté des centaines de milliers de personnes sur les routes. L’Union demande à chaque pays d’en accueillir une part.',
+      options: [
+        { label: 'Accueillir notre part', hint: 'Union +, conservateurs −', fx: { rel: { union: 0.12 }, money: -3, grp: { progressistes: 0.15, conservateurs: -0.2, ruraux: -0.05 } } },
+        { label: 'Fermer les frontières', hint: 'Union −, conservateurs +', fx: { rel: { union: -0.15 }, ind: { libertes: -0.02 }, grp: { conservateurs: 0.15, progressistes: -0.2 } } }] },
+    { id: 'aide_militaire', intl: true, title: 'Demande d’aide militaire', text: 'Un pays allié attaqué vous demande des armes et des munitions.',
+      options: [
+        { label: 'Envoyer une aide massive', hint: '−5 Md€, alliés +', fx: { money: -5, rel: { union: 0.1, atlantique: 0.12, orient: -0.2 }, grp: { progressistes: 0.05, conservateurs: 0.05 } } },
+        { label: 'Aide humanitaire seulement', hint: 'Prudence', fx: { money: -1, rel: { atlantique: -0.05 } } }] },
+    { id: 'sommet_climat', intl: true, title: 'Sommet mondial sur le climat', text: 'Les grandes puissances négocient de nouveaux objectifs de réduction des émissions.',
+      options: [
+        { label: 'Porter un engagement ambitieux', hint: 'Union +, écologistes +', fx: { rel: { union: 0.1, sud: 0.05 }, grp: { ecologistes: 0.2, jeunes: 0.08, entrepreneurs: -0.08 } } },
+        { label: 'Engagement minimal', hint: 'Écologistes −', fx: { rel: { union: -0.05 }, grp: { ecologistes: -0.15 } } }] },
+    { id: 'contrat_sud', intl: true, title: 'Grand contrat avec l’Alliance du Sud', text: 'L’Alliance du Sud veut acheter vos trains à grande vitesse, contre des transferts de technologie.',
+      options: [
+        { label: 'Accepter les transferts', hint: 'Emplois +, innovation −', fx: { rel: { sud: 0.15 }, ind: { emploi: 0.01, innovation: -0.01 }, grp: { ouvriers: 0.08 } } },
+        { label: 'Refuser', hint: 'Sud −', fx: { rel: { sud: -0.1 } } }] }
+  ];
+
+  // ---------------------------------------------------------------------------
+  // Succès
+  // ---------------------------------------------------------------------------
+  const ACHIEVEMENTS = [
+    { id: 'reelu', name: 'Reconduit', desc: 'Gagner une élection.', icon: 'ballot' },
+    { id: 'trois', name: 'Inamovible', desc: 'Gagner deux élections d’affilée.', icon: 'crown' },
+    { id: 'plein_emploi', name: 'Plein emploi', desc: 'Atteindre 70 en emploi.', icon: 'emploi' },
+    { id: 'equilibre', name: 'Budget à l’équilibre', desc: 'Afficher un solde positif.', icon: 'budget' },
+    { id: 'desendette', name: 'Désendetté', desc: 'Ramener la dette sous 90 % du PIB.', icon: 'piggy' },
+    { id: 'vert', name: 'Pays modèle', desc: 'Atteindre 72 en environnement.', icon: 'environnement' },
+    { id: 'fidele', name: 'Fidèle à ses idées', desc: 'Aborder une élection avec 80 de cohérence.', icon: 'compass' },
+    { id: 'tribun', name: 'Tribun', desc: 'Dépasser 65 % d’intentions de vote.', icon: 'megaphone' },
+    { id: 'rescape', name: 'Rescapé', desc: 'Survivre à une motion de censure.', icon: 'shield' },
+    { id: 'coalition', name: 'Alliance solide', desc: 'Finir un mandat sans perdre son partenaire.', icon: 'handshake' },
+    { id: 'reformateur', name: 'Réformateur', desc: 'Faire adopter 20 lois.', icon: 'laws' },
+    { id: 'diplomate', name: 'Diplomate', desc: 'Avoir de bonnes relations (75) avec toutes les puissances.', icon: 'globe' },
+    { id: 'debatteur', name: 'Débatteur', desc: 'Remporter nettement le débat télévisé.', icon: 'megaphone' },
+    { id: 'primaire', name: 'Patron du parti', desc: 'Battre son rival interne.', icon: 'swords' },
+    { id: 'mains_propres', name: 'Mains propres', desc: 'Atteindre 70 en confiance.', icon: 'handshake' },
+    { id: 'presse', name: 'Chouchou des médias', desc: 'Avoir tous les médias favorables en même temps.', icon: 'journal' }
+  ];
+
+  const DATA = { MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

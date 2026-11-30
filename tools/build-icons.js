@@ -19,7 +19,7 @@ const MAP = {
   // interface
   dashboard: 'layout-dashboard', laws: 'scroll-text', opinion: 'users-round', budget: 'wallet', parliament: 'columns-3',
   cabinet: 'briefcase-business', network: 'network', journal: 'newspaper', capital: 'zap', alert: 'triangle-alert', star: 'sparkles',
-  close: 'x', arrowUp: 'arrow-up', arrowDown: 'arrow-down', info: 'info', check: 'check', ballot: 'square-check-big', menu: 'menu', compass: 'compass', stats: 'chart-spline', megaphone: 'megaphone', split: 'split', shield: 'shield', target: 'target'
+  close: 'x', arrowUp: 'arrow-up', arrowDown: 'arrow-down', info: 'info', check: 'check', ballot: 'square-check-big', menu: 'menu', compass: 'compass', stats: 'chart-spline', megaphone: 'megaphone', split: 'split', shield: 'shield', target: 'target', crown: 'crown', piggy: 'piggy-bank', globe: 'globe', swords: 'swords', laws: 'scroll-text', map: 'map', mic: 'mic', tv: 'tv', newspaper: 'newspaper', trophy: 'trophy', flag: 'flag', handshake: 'handshake', plane: 'plane', user: 'user-round', userx: 'user-x', plus: 'plus', minus: 'minus', coins: 'coins', smartphone: 'smartphone'
 };
 const out = {};
 for (const [k, name] of Object.entries(MAP)) {

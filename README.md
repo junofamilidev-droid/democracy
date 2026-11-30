@@ -44,6 +44,23 @@ influence ; cliquer ouvre une fiche pour agir.
   contre-pouvoirs vigilants, isolement diplomatique…). La **cohérence** entre votre action et votre ligne
   mobilise ou démobilise votre base, tient vos députés, et peut provoquer une scission. Votre **position réelle**
   sur l’échiquier, calculée à partir de vos politiques, décide aussi quels électeurs vous suivent.
+- **Coalitions négociées** : au début et après chaque élection, trois partenaires possibles posent leurs
+  exigences (réformes à tenir en deux ans, un ministère). Un partenaire déçu quitte la majorité.
+- **Un rival dans votre parti**, dont l’influence grandit quand vous trahissez la ligne : il peut vous
+  défier lors d’une primaire. Cooptez-le ou recadrez-le.
+- **Une opposition incarnée** : son chef attaque chaque trimestre votre point faible et dépose des
+  propositions de loi populaires que vous devez soutenir, amender ou rejeter.
+- **Une vraie campagne** : les deux derniers trimestres, répartissez vos meetings entre groupes et régions,
+  choisissez un thème, puis affrontez votre adversaire lors d’un débat télévisé.
+- **Un pays qui change** : la taille des groupes évolue (la pollution crée des écologistes, le chômage
+  des précaires).
+- **Médias et sondages imparfaits** : quatre médias aux lignes éditoriales différentes, des unes à chaque
+  trimestre, trois instituts de sondage qui se trompent de ±2 points.
+- **Huit régions** sur une carte en hexagones, chacune avec sa sociologie, ses résultats et ses plans d’investissement.
+- **Scène internationale** : quatre puissances, des relations qui pèsent sur le commerce et les taux,
+  des crises diplomatiques à arbitrer.
+- **Succès et une de journal** : seize succès conservés d’une partie à l’autre, et un bilan final façon
+  édition spéciale.
 - **Statistiques interactives** : courbes de chaque indicateur avec prévision, soutien par groupe dans le temps,
   budget et dette, boussole politique avec la trajectoire de votre gouvernement.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
