@@ -390,7 +390,33 @@
       ] }
   ];
 
-  const DATA = { INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  // Indicateur suivi par chaque situation, avec ses seuils de déclenchement et de fin
+  const WATCH = {
+    recession: { key: 'economie', on: 0.30, off: 0.36 }, chomage_masse: { key: 'emploi', on: 0.30, off: 0.36 },
+    crise_logement: { key: 'logement', on: 0.28, off: 0.34 }, insecurite: { key: 'securite', on: 0.30, off: 0.36 },
+    deserts_medicaux: { key: 'sante', on: 0.32, off: 0.38 }, pollution: { key: 'environnement', on: 0.25, off: 0.31 },
+    crise_dette: { key: 'debtRatio', on: 1.55, off: 1.45 }, defiance: { key: 'confiance', on: 0.25, off: 0.31 },
+    greve: { key: 'greve', on: -0.8, off: -0.6 }, boom_tech: { key: 'innovation', on: 0.70, off: 0.64 },
+    age_or: { key: 'economie', on: 0.70, off: 0.62 }, pays_vert: { key: 'environnement', on: 0.72, off: 0.66 }
+  };
+  SITUATIONS.forEach(s => { s.watch = WATCH[s.id]; });
+
+  // ---------------------------------------------------------------------------
+  // Ministères (un par catégorie de politiques) et réservoir de noms fictifs
+  // ---------------------------------------------------------------------------
+  const MINISTRIES = [
+    { id: 'fiscalite', name: 'Comptes publics' },
+    { id: 'economie', name: 'Économie & Travail' },
+    { id: 'social', name: 'Solidarités' },
+    { id: 'services', name: 'Santé & Éducation' },
+    { id: 'securite', name: 'Intérieur & Justice' },
+    { id: 'ecologie', name: 'Transition écologique' },
+    { id: 'institutions', name: 'Réforme de l’État' }
+  ];
+  const FIRST_NAMES = ['Claire', 'Malik', 'Sophie', 'Thomas', 'Inès', 'Julien', 'Nadia', 'Hugo', 'Camille', 'Yanis', 'Élise', 'Bruno', 'Léa', 'Karim', 'Hélène', 'Olivier', 'Sarah', 'Paul', 'Aïcha', 'Marc', 'Lucie', 'Antoine', 'Mathilde', 'Rémi', 'Fatou', 'Guillaume', 'Agathe', 'Samir', 'Jeanne', 'Victor'];
+  const LAST_NAMES = ['Arnaud', 'Benali', 'Carpentier', 'Delmas', 'Esposito', 'Fournel', 'Garnier', 'Hamidi', 'Joly', 'Kervella', 'Lemaire', 'Morvan', 'Nguyen', 'Ollivier', 'Perrin', 'Quéré', 'Roussel', 'Sadoun', 'Tessier', 'Vidal', 'Weber', 'Barthe', 'Collin', 'Dumont', 'Faure', 'Gauthier', 'Lacombe', 'Marchand', 'Picard', 'Royer'];
+
+  const DATA = { MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

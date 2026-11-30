@@ -232,6 +232,43 @@ main { padding-block: 22px 60px; }
 .faction { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .faction .sw { width: 14px; height: 14px; border-radius: 3px; }
 
+/* ------------------------------------------------------------------ gouvernement */
+.cabinet { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.minister { border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: grid; gap: 8px; background: var(--surface-2); align-content: start; }
+.minister .who { display: flex; gap: 12px; align-items: center; }
+.minister .btn { justify-self: start; }
+.avatar { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-family: var(--font-display); font-stretch: 80%; font-weight: 800; font-size: 1.1rem; flex: none; }
+.gauge { display: grid; grid-template-columns: 84px minmax(0, 1fr) 28px; gap: 8px; align-items: center; }
+.cand-list { display: grid; gap: 8px; }
+.cand { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; border: 1px solid var(--line); border-radius: var(--r); padding: 10px; }
+.pol-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.pol-info > div { min-width: 0; }
+.opinion-strip { margin: 6px 0; }
+.opinion-strip::after { display: none; }
+.fx.fx-now { grid-template-columns: minmax(0, 1fr) 40px 52px; }
+button.sit { text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.sit:hover { box-shadow: var(--shadow); }
+
+/* ------------------------------------------------------------------ réseau de causes */
+.network { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.network .side { display: grid; gap: 6px; min-width: 0; }
+.core { border: 2px solid var(--ink); border-radius: 8px; padding: 18px; display: grid; gap: 8px; text-align: center; justify-items: center; position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--band-h, 76px) + 60px); }
+.core-val { font-family: var(--font-display); font-stretch: 70%; font-weight: 800; font-size: 3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.edge { display: grid; grid-template-columns: minmax(0, 1fr) 70px 40px; gap: 4px 8px; align-items: center; text-align: left; border: 1px solid var(--line); background: var(--surface-2); border-radius: var(--r); padding: 8px 10px; position: relative; width: 100%; font: inherit; color: inherit; }
+button.edge:hover { border-color: var(--accent); }
+.edge-note { grid-column: 1 / -1; font-size: .72rem; color: var(--muted); }
+.edge-name { font-size: .86rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edge-bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.edge-bar i { display: block; height: 100%; background: var(--muted); }
+.edge.good .edge-bar i { background: var(--good); } .edge.bad .edge-bar i { background: var(--bad); }
+.edge .num { text-align: right; }
+.edge.in { border-right: 3px solid var(--line); } .edge.out { border-left: 3px solid var(--line); }
+.edge.in.good, .edge.out.good { border-color: var(--good); } .edge.in.bad, .edge.out.bad { border-color: var(--bad); }
+.edge.in.good, .edge.in.bad { border-top-color: var(--line); border-bottom-color: var(--line); border-left-color: var(--line); }
+.edge.out.good, .edge.out.bad { border-top-color: var(--line); border-bottom-color: var(--line); border-right-color: var(--line); }
+select { border: 1px solid var(--line); background: var(--surface); border-radius: 4px; padding: 6px 8px; max-width: 100%; }
+@media (max-width: 900px) { .network { grid-template-columns: minmax(0, 1fr); } .core { position: static; order: -1; } }
+
 /* ------------------------------------------------------------------ journal */
 .log { display: grid; gap: 0; }
 .log-item { display: grid; grid-template-columns: 74px 10px minmax(0, 1fr); gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: .9rem; align-items: baseline; }

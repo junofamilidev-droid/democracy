@@ -8,7 +8,7 @@
   // ------------------------------------------------------------------ état d’interface
   let S = null;
   const ui = {
-    view: 'tableau', cat: 'all', open: null, draft: {}, drawer: null, modals: [],
+    view: 'tableau', node: 'ind:economie', cat: 'all', open: null, draft: {}, drawer: null, modals: [],
     setup: { partyId: 'centre', difficulty: 'normal', promises: ['chomage'] }, toast: null
   };
 
@@ -127,6 +127,8 @@
     { id: 'opinion', name: 'Opinion' },
     { id: 'budget', name: 'Budget' },
     { id: 'parlement', name: 'Parlement' },
+    { id: 'gouvernement', name: 'Gouvernement' },
+    { id: 'reseau', name: 'Causes & effets' },
     { id: 'journal', name: 'Journal' }
   ];
   function tabs() {
@@ -179,7 +181,7 @@
       <div class="cols">
         <section class="panel">
           <div class="panel-head"><h3>Situations en cours</h3></div>
-          ${sits.length ? `<div class="sits">${sits.map(s => `<div class="sit ${s.bad ? 'bad' : 'good'}"><b>${esc(s.name)}</b><span class="small">${esc(s.text)}</span></div>`).join('')}</div>`
+          ${sits.length ? `<div class="sits">${sits.map(s => `<button class="sit ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}"><b>${esc(s.name)}</b><span class="small">${esc(s.text)}</span><span class="small link">Voir l’évolution</span></button>`).join('')}</div>`
             : '<p class="muted small">Aucune crise ni embellie notable. Les situations apparaissent quand un indicateur franchit un seuil critique.</p>'}
         </section>
         <section class="panel">
@@ -265,7 +267,19 @@
         <button class="link" data-action="reset-draft" data-id="${p.id}">Annuler</button>
       </div>`;
     }
+    const m = S.cabinet[p.cat];
+    const pop = M.policyPopularity(S, p.id);
+    const fxNow = Object.entries(p.fx).map(([k, w]) => ({ k, now: w * S.eff[p.id], fin: w * cur }));
+    const info = `<div class="pol-info">
+      <div><div class="label">Ministre</div><p class="small"><b>${esc(m.name)}</b> · compétence ${pct(m.comp)}<br><span class="muted">${m.comp > 0.6 ? 'Applique vite et négocie à bas prix.' : m.comp < 0.45 ? 'Mesures lentes à produire leurs effets, lois plus chères.' : 'Ministre correct.'}</span></p></div>
+      <div><div class="label">Avis des électeurs</div>
+        <div class="vote-strip opinion-strip"><i style="width:${pop.pro * 100}%;background:var(--good)"></i><i style="width:${(1 - pop.pro - pop.con) * 100}%;background:var(--line)"></i><i style="width:${pop.con * 100}%;background:var(--bad)"></i></div>
+        <p class="small"><span class="good">${pct(pop.pro)} favorables</span> · <span class="bad">${pct(pop.con)} opposés</span></p></div>
+      <div><div class="label">Effet actuel → effet final</div><div class="fx-list">${fxNow.map(f => `<div class="fx fx-now"><span>${esc(M.IND[f.k].name)}</span><span class="num ${toneOf(f.now)}">${sign(f.now * 100, x => nf0.format(x))}</span><span class="num ${toneOf(f.fin)}">→ ${sign(f.fin * 100, x => nf0.format(x))}</span></div>`).join('')}</div>
+        <button class="link" data-action="explore" data-id="pol:${p.id}" style="margin-top:6px">Voir dans le réseau</button></div>
+    </div>`;
     return `<div class="editor">
+      ${info}
       <div><label class="label" for="r-${p.id}">Nouveau niveau</label>
         <div class="slider-row"><span class="small muted">Actuel ${Math.round(cur * 100)} %</span>
           <input type="range" id="r-${p.id}" min="0" max="10" step="1" value="${Math.round(to * 10)}" data-action="draft" data-id="${p.id}">
@@ -346,6 +360,107 @@
     </div></div>`;
   }
 
+  // ------------------------------------------------------------------ vue : gouvernement
+  const initials = n => n.split(' ').map(x => x[0]).join('');
+  const AV = ['#1D3DCC', '#2FA36B', '#D94A64', '#E5A53A', '#7B5BD6', '#2BB3B1', '#C0603A'];
+  function avatar(m) {
+    const h = [...m.name].reduce((a, c) => a + c.charCodeAt(0), 0);
+    return `<span class="avatar" style="background:${AV[h % AV.length]}" aria-hidden="true">${esc(initials(m.name))}</span>`;
+  }
+  function gauge(label, v) {
+    return `<div class="gauge"><span class="small muted">${label}</span><span class="meter ${lvlClass(v)}"><i style="width:${v * 100}%"></i></span><span class="num small">${Math.round(v * 100)}</span></div>`;
+  }
+  function viewGouvernement() {
+    return `<div class="view"><section class="panel">
+      <div class="panel-head"><h3>Le gouvernement</h3><p>Un ministre compétent applique plus vite les lois de son domaine et les fait voter à moindre coût. Un ministre déloyal peut démissionner avec fracas.</p></div>
+      <div class="cabinet">${D.MINISTRIES.map(mi => {
+        const m = S.cabinet[mi.id];
+        return `<article class="minister">
+          <div class="who">${avatar(m)}<div><div class="label">${esc(mi.name)}</div><b>${esc(m.name)}</b><div class="small muted">En poste depuis ${esc(M.quarterLabel(m.since))}</div></div></div>
+          ${gauge('Compétence', m.comp)}${gauge('Loyauté', m.loyalty)}
+          <p class="small"><span class="muted">Proche des :</span> ${m.sympathy.map(g => esc(M.GRP[g].name)).join(', ')}</p>
+          <button class="btn sm" data-action="reshuffle" data-id="${mi.id}">Remplacer · ${M.RESHUFFLE_COST} capital</button>
+        </article>`;
+      }).join('')}</div>
+    </section></div>`;
+  }
+  function reshuffleDrawer(cat) {
+    const mi = D.MINISTRIES.find(x => x.id === cat);
+    const cur = S.cabinet[cat];
+    const list = [...S.candidates].sort((a, b) => b.comp - a.comp);
+    return `<div><div class="label">Remaniement</div><h2>${esc(mi.name)}</h2></div>
+      <p class="small">Remplacer <b>${esc(cur.name)}</b> (compétence ${pct(cur.comp)}, loyauté ${pct(cur.loyalty)}) fâchera un peu les groupes qui lui sont proches : ${cur.sympathy.map(g => esc(M.GRP[g].name)).join(', ')}.</p>
+      <div class="cand-list">${list.map(c => `<div class="cand">${avatar(c)}<div style="min-width:0"><b>${esc(c.name)}</b>${gauge('Compétence', c.comp)}${gauge('Loyauté', Math.min(1, c.loyalty + 0.15))}<p class="small muted">Proche des ${c.sympathy.map(g => esc(M.GRP[g].name)).join(', ')}</p></div>
+        <button class="btn sm primary" data-action="appoint" data-cat="${cat}" data-id="${c.id}" ${S.capital < M.RESHUFFLE_COST ? 'disabled' : ''}>Nommer</button></div>`).join('')}</div>`;
+  }
+
+  // ------------------------------------------------------------------ vue : réseau de causes
+  function nodeLabel(key) {
+    const [t, id] = key.split(':');
+    return t === 'ind' ? M.IND[id].name : t === 'pol' ? M.POL[id].name : t === 'grp' ? M.GRP[id].name : M.SIT[id].name;
+  }
+  const TYPE_NAME = { ind: 'Indicateur', pol: 'Politique', grp: 'Groupe d’électeurs', sit: 'Situation' };
+  function viewReseau() {
+    const g = M.graph(S, ui.node);
+    const [t] = ui.node.split(':');
+    const max = Math.max(0.05, ...g.causes.map(c => Math.abs(c.value)), ...g.effects.map(c => Math.abs(c.value)));
+    const item = (c, side) => {
+      const w = Math.min(100, Math.abs(c.value) / max * 100);
+      const tone = c.value > 0.002 ? 'good' : c.value < -0.002 ? 'bad' : 'muted';
+      const pot = c.weight != null && Math.abs(c.value) < 0.002 ? `<span class="edge-note">${c.trigger ? (c.weight < 0 ? 'se déclenche si l’indicateur chute' : 'se déclenche si l’indicateur monte') : 'force ' + Math.round(Math.abs(c.weight) * 100) + (c.weight > 0 ? ' (+)' : ' (−)')}</span>` : '';
+      const fin = c.final != null && Math.abs(c.final - c.value) > 0.003 ? `<span class="edge-note">final ${sign(c.final * 100, x => nf0.format(x))}</span>` : '';
+      const tag = c.key ? 'button' : 'div';
+      return `<${tag} class="edge ${side} ${tone}" ${c.key ? `data-action="node" data-id="${c.key}"` : ''}>
+        <span class="edge-name">${esc(c.name)}</span>
+        <span class="edge-bar"><i style="width:${w}%"></i></span>
+        <span class="num small ${tone}">${sign(c.value * 100, x => nf0.format(x))}</span>${pot}${fin}${c.note ? `<span class="edge-note">${esc(c.note)}</span>` : ''}
+      </${tag}>`;
+    };
+    const opts = [
+      ['Indicateurs', D.INDICATORS.map(i => ['ind:' + i.id, i.name])],
+      ['Politiques', D.POLICIES.map(p => ['pol:' + p.id, p.name])],
+      ['Groupes', D.GROUPS.map(p => ['grp:' + p.id, p.name])],
+      ['Situations', D.SITUATIONS.map(p => ['sit:' + p.id, p.name])]
+    ];
+    const val = t === 'sit' ? (g.node.active ? 'En cours' : 'Inactive') : t === 'grp' ? sign(S.mood[ui.node.split(':')[1]] * 100, x => nf0.format(x)) : Math.round(g.node.value * 100) + (t === 'pol' ? ' %' : '');
+    return `<div class="view"><section class="panel">
+      <div class="panel-head"><h3>Causes & effets</h3>
+        <label class="small">Aller à <select id="node-select">${opts.map(([lab, list]) => `<optgroup label="${lab}">${list.map(([k, n]) => `<option value="${k}" ${k === ui.node ? 'selected' : ''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select></label></div>
+      <p class="small muted" style="margin-bottom:14px">Valeurs en points, au trimestre actuel. Cliquez sur une cause ou un effet pour remonter la chaîne.</p>
+      <div class="network">
+        <div class="side"><div class="label">Causes</div>${g.causes.map(c => item(c, 'in')).join('') || '<p class="small muted">Aucune cause modélisée.</p>'}</div>
+        <div class="core"><div class="label">${TYPE_NAME[t]}</div><h2>${esc(g.node.name)}</h2><div class="core-val">${val}</div><p class="small muted">${esc(g.node.desc)}</p>
+          ${t === 'pol' ? `<button class="btn sm" data-action="goto-policy" data-id="${ui.node.split(':')[1]}">Modifier cette politique</button>` : ''}
+          ${t === 'sit' ? `<button class="btn sm" data-action="explain-sit" data-id="${ui.node.split(':')[1]}">Voir l’évolution</button>` : ''}</div>
+        <div class="side"><div class="label">Effets</div>${g.effects.map(c => item(c, 'out')).join('') || '<p class="small muted">Aucun effet direct.</p>'}</div>
+      </div>
+    </section></div>`;
+  }
+
+  // ------------------------------------------------------------------ situation : historique et seuils
+  function sitDrawer(id) {
+    const x = M.SIT[id];
+    const w = x.watch;
+    const h = S.history;
+    let chart = '';
+    if (w) {
+      const vals = h.map(r => w.key === 'debtRatio' ? r.debtRatio : w.key === 'greve' ? (r.greve ?? 0) : r.ind[w.key]);
+      const lo = Math.min(w.on, w.off, ...vals), hi = Math.max(w.on, w.off, ...vals);
+      const pad = (hi - lo) * 0.25 + 0.02;
+      const min = lo - pad, max = hi + pad;
+      const thrLine = (v, color) => ({ values: vals.map(() => v), color, w: 1.4 });
+      chart = lineChart([thrLine(w.on, 'var(--bad)'), thrLine(w.off, 'var(--good)'), { values: vals, color: 'var(--accent)', area: false }],
+        { min, max, ticks: [min, (min + max) / 2, max], fmt: v => w.key === 'greve' ? nf1.format(v) : Math.round(v * 100) + '%', h: 200, label: 'Historique' });
+    }
+    const label = w ? (w.key === 'debtRatio' ? 'Dette / PIB' : w.key === 'greve' ? 'Humeur cumulée des agents publics et ouvriers' : M.IND[w.key].name) : '';
+    const active = S.situations[id] !== undefined;
+    return `<div><div class="label">Situation · ${active ? 'en cours' : 'inactive'}</div><h2>${esc(x.name)}</h2></div>
+      <p class="small">${esc(x.text)}</p>
+      ${w ? `<div><h3 style="margin-bottom:6px">${esc(label)}</h3>${chart}
+        <div class="legend"><span><i style="background:var(--accent)"></i>Valeur</span><span><i style="background:var(--bad)"></i>Seuil de déclenchement</span><span><i style="background:var(--good)"></i>Seuil de sortie</span></div></div>` : ''}
+      <button class="btn" data-action="explore" data-id="sit:${id}">Voir ses causes et effets</button>`;
+  }
+
   // ------------------------------------------------------------------ vue : journal
   function viewJournal() {
     return `<div class="view"><section class="panel"><div class="panel-head"><h3>Journal du gouvernement</h3></div>
@@ -365,13 +480,18 @@
   function drawer() {
     if (!ui.drawer) return '';
     let body = '';
-    if (ui.drawer.type === 'ind') {
+    if (ui.drawer.type === 'sit') {
+      body = sitDrawer(ui.drawer.id);
+    } else if (ui.drawer.type === 'reshuffle') {
+      body = reshuffleDrawer(ui.drawer.id);
+    } else if (ui.drawer.type === 'ind') {
       const i = M.IND[ui.drawer.id];
       const { t, parts } = M.targets(S);
       body = `<div><div class="label">Indicateur</div><h2>${esc(i.name)}</h2></div>
         <p class="small">${esc(i.desc)}</p>
         <div class="kpis"><div class="kpi"><div class="label">Aujourd’hui</div><div class="v">${Math.round(S.ind[i.id] * 100)}</div></div><div class="kpi"><div class="label">Se dirige vers</div><div class="v ${t[i.id] > S.ind[i.id] ? 'good' : 'bad'}">${Math.round(t[i.id] * 100)}</div></div></div>
         <div><h3 style="margin-bottom:8px">Ce qui le fait bouger</h3>${partsList(parts[i.id], 0.15)}</div>
+        <button class="btn" data-action="explore" data-id="ind:${i.id}">Explorer ses causes et effets</button>
         <p class="small muted">Les indicateurs rejoignent leur cible d’environ 30 % de l’écart par trimestre. Une mesure récemment votée n’agit pas tout de suite à plein régime.</p>`;
     } else {
       const g = M.GRP[ui.drawer.id];
@@ -382,7 +502,8 @@
         <div class="kpis"><div class="kpi"><div class="label">Soutien</div><div class="v">${pct(pl.byGroup[g.id])}</div></div><div class="kpi"><div class="label">Population</div><div class="v">${pct(M.voters(S.seed).share[g.id])}</div></div></div>
         <div><h3 style="margin-bottom:8px">Ce qui forge son humeur</h3>${partsList(parts[g.id], 0.3)}</div>
         <div><h3 style="margin-bottom:8px">Ses attentes</h3><p class="small"><b>Aime :</b> ${pol.filter(p => p.grp[g.id] > 0).map(p => esc(p.name)).join(', ') || '—'}</p><p class="small" style="margin-top:4px"><b>Rejette :</b> ${pol.filter(p => p.grp[g.id] < 0).map(p => esc(p.name)).join(', ') || '—'}</p>
-        <p class="small" style="margin-top:4px"><b>Surveille :</b> ${Object.keys(g.w).map(k => esc(M.IND[k].name)).join(', ')}</p></div>`;
+        <p class="small" style="margin-top:4px"><b>Surveille :</b> ${Object.keys(g.w).map(k => esc(M.IND[k].name)).join(', ')}</p></div>
+        <button class="btn" data-action="explore" data-id="grp:${g.id}">Explorer dans le réseau</button>`;
     }
     return `<div class="drawer-bg" data-action="close-drawer"></div><aside class="drawer" role="dialog" aria-modal="true" aria-label="Explications"><button class="btn sm close" data-action="close-drawer">Fermer</button>${body}</aside>`;
   }
@@ -416,6 +537,7 @@
       ${moves.length ? `<div><div class="label" style="margin-bottom:6px">Ce qui a bougé</div><ul class="clean report-list">${moves.map(([k, v]) => `<li>${esc(M.IND[k].name)} <b class="${toneOf(v)}">${sign(v * 100, x => nf0.format(x))}</b></li>`).join('')}</ul></div>` : ''}
       ${r.newSituations.length ? `<div class="sits">${r.newSituations.map(id => `<div class="sit ${M.SIT[id].bad ? 'bad' : 'good'}"><b>${esc(M.SIT[id].name)}</b><span class="small">${esc(M.SIT[id].text)}</span></div>`).join('')}</div>` : ''}
       ${r.censure ? `<p class="small"><b>Motion de censure</b> : ${r.censure.yes} voix pour, ${M.MAJORITY} requises. ${r.censure.passed ? 'Adoptée.' : 'Rejetée de justesse, la majorité se ressoude.'}</p>` : ''}
+      ${r.resignations && r.resignations.length ? `<div><div class="label" style="margin-bottom:6px">Démissions</div><ul class="clean report-list">${r.resignations.map(x => `<li><span class="pill bad">Démission</span> ${esc(x.name)}, remplacé par ${esc(x.by)}</li>`).join('')}</ul></div>` : ''}
       <p class="small muted">Capital politique : +${nf0.format(r.capitalGain || 0)} ce trimestre.</p>
       <div class="actions"><button class="btn primary" data-action="close-modal">Continuer</button></div>`;
   }
@@ -474,7 +596,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { tableau: viewTableau, lois: viewLois, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, journal: viewJournal };
+  const VIEWS = { gouvernement: viewGouvernement, reseau: viewReseau, tableau: viewTableau, lois: viewLois, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, journal: viewJournal };
   function render() {
     const scrollY = window.scrollY;
     if (!S) { app.innerHTML = startScreen(); renderToast(); return; }
@@ -553,6 +675,12 @@
       case 'explain-ind': ui.drawer = { type: 'ind', id }; break;
       case 'explain-grp': ui.drawer = { type: 'grp', id }; break;
       case 'close-drawer': ui.drawer = null; break;
+      case 'explain-sit': ui.drawer = { type: 'sit', id }; break;
+      case 'explore': ui.node = id; ui.view = 'reseau'; ui.drawer = null; ui.open = ui.open; window.scrollTo(0, 0); break;
+      case 'node': ui.node = id; break;
+      case 'goto-policy': ui.view = 'lois'; ui.cat = 'all'; ui.open = id; render(); { const el2 = document.querySelector(`[data-action=open][data-id="${id}"]`); if (el2) el2.scrollIntoView({ block: 'center' }); } return;
+      case 'reshuffle': ui.drawer = { type: 'reshuffle', id }; break;
+      case 'appoint': { const r = M.appointMinister(S, el.dataset.cat, id); if (!r.ok) toast(r.error); else { ui.drawer = null; toast('Nomination effectuée.'); save(); } break; }
       default: return;
     }
     render();
@@ -566,6 +694,7 @@
   });
   document.addEventListener('change', e => {
     const el = e.target;
+    if (el.id === 'node-select') { ui.node = el.value; render(); return; }
     if (el.dataset.action !== 'draft') return;
     const id = el.dataset.id;
     const v = +el.value / 10;

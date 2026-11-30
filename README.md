@@ -22,6 +22,12 @@ La partie est sauvegardée automatiquement dans le navigateur.
   (jeune *et* précaire *et* écologiste…). Les mécontents et les enthousiastes votent davantage.
 - **Réactions immédiates contre bénéfices futurs.** Les électeurs réagissent à l’annonce d’une loi,
   mais ses effets arrivent plus tard : réformer tôt dans le mandat est un vrai choix stratégique.
+- **Un gouvernement de ministres** : compétence (vitesse d’application des lois, coût politique),
+  loyauté (risque de démission fracassante) et groupes de sympathie. Remaniement possible.
+- **Un explorateur de causes et d’effets** : partez de n’importe quel indicateur, politique, groupe ou
+  situation et remontez la chaîne, avec l’intensité actuelle de chaque lien.
+- **Historique des situations** avec leurs seuils de déclenchement et de sortie.
+- **Fiche de politique** : popularité de la mesure chez les électeurs, effet actuel et effet final.
 - **Promesses de campagne** qui rapportent des soutiens dès le départ et sont jugées à l’élection.
 - **Budget crédible** : recettes liées au PIB, taux d’emprunt qui montent avec la dette, crise de la dette.
 - **Arbitrages** (grèves, scandales, épidémies, crises énergétiques…) et **situations** qui se déclenchent
