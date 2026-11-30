@@ -687,6 +687,47 @@ ul.clean { list-style: none; padding: 0; margin: 0; }
 .attacks { display: grid; gap: 4px; font-size: .84rem; }
 .attacks small { color: var(--muted); margin-right: 6px; }
 
+
+/* ------------------------------------------------------------------ parti sur mesure et congrès */
+.spectrum { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.spec-seg.custom { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--pc) 35%, var(--band)) 0 8px, color-mix(in srgb, var(--pc) 22%, var(--band)) 8px 16px); }
+.spec-seg.custom span { display: inline-flex; align-items: center; gap: 4px; }
+.spec-seg.custom.on { background: var(--pc); }
+.start-hint { color: var(--band-muted); margin-top: 8px; }
+.custom-ed { --pc: var(--gold); margin-top: 10px; border: 1px solid color-mix(in srgb, var(--pc) 60%, transparent); border-left: 6px solid var(--pc); background: rgba(255,255,255,.04); border-radius: 12px; padding: 16px 18px; display: grid; gap: 16px; }
+.ce-id { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: end; }
+.ce-field { display: grid; gap: 4px; font-size: .74rem; text-transform: uppercase; letter-spacing: .08em; color: var(--band-muted); font-weight: 650; }
+.ce-field input { text-transform: none; letter-spacing: 0; font-size: 1rem; font-weight: 600; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.2); color: var(--band-ink); border-radius: 8px; padding: 9px 11px; width: 100%; }
+.ce-field input:focus { border-color: var(--gold); outline: none; }
+.swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+.swatch { width: 28px; height: 28px; border-radius: 50%; border: 2px solid transparent; }
+.swatch.on { border-color: #fff; box-shadow: 0 0 0 2px var(--gold); }
+.ce-main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; align-items: center; }
+.ce-axes { display: grid; gap: 14px; }
+.axis-top { display: flex; justify-content: space-between; align-items: baseline; }
+.axis-top b { font-size: .92rem; } .axis-top .num { font-size: .9rem; color: var(--gold); }
+.sheet .axis-top .num { color: var(--accent); }
+.axis-ends { display: flex; justify-content: space-between; gap: 10px; font-size: .74rem; color: var(--band-muted); }
+.sheet .axis-ends { color: var(--muted); }
+.ce-prev { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.mini-cmp { width: 100%; max-width: 200px; height: auto; }
+.start .cmp-bg { fill: rgba(255,255,255,.04); stroke: rgba(255,255,255,.15); }
+.start .cmp-axis { stroke: rgba(255,255,255,.3); }
+.ce-spec { font-family: var(--font-display); font-stretch: 80%; font-size: 1.25rem; line-height: 1.15; }
+.mk-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid currentColor; border-radius: 999px; padding: 2px 9px 2px 6px; font-size: .74rem; margin: 3px 2px 0; opacity: .9; }
+.mk-chip .ico { width: 13px; height: 13px; }
+.ce-traits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.ce-tr-col { display: grid; gap: 6px; align-content: start; }
+.ce-tr-col h4 { font-family: var(--font-body); font-size: .78rem; text-transform: uppercase; letter-spacing: .1em; color: var(--band-muted); display: flex; justify-content: space-between; }
+.ce-tr-col h4 .good { color: #6EE0A6; } .ce-tr-col h4 .warn { color: var(--gold); }
+.trait-pick { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; text-align: left; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.12); color: var(--band-ink); border-radius: 8px; padding: 8px 10px; }
+.trait-pick b { display: block; font-size: .86rem; } .trait-pick small { color: var(--band-muted); font-size: .76rem; }
+.trait-pick.good .ico { color: #6EE0A6; } .trait-pick.bad .ico { color: #FF8F8F; }
+.trait-pick.on.good { border-color: #6EE0A6; background: rgba(110,224,166,.1); }
+.trait-pick.on.bad { border-color: #FF8F8F; background: rgba(255,143,143,.1); }
+.ph-pos .btn { margin-top: 8px; }
+@media (max-width: 760px) { .spectrum { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ce-id, .ce-main, .ce-traits { grid-template-columns: minmax(0, 1fr); } }
+
 /* ------------------------------------------------------------------ petits écrans */
 @media (max-width: 999px) {
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }

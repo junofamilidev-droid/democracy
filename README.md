@@ -39,6 +39,12 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Budget crédible** : recettes liées au PIB, taux d’emprunt qui montent avec la dette, crise de la dette.
 - **Arbitrages** (grèves, scandales, épidémies, crises énergétiques…) et **situations** qui se déclenchent
   quand un indicateur franchit un seuil (récession, crise du logement, essor technologique…).
+- **Un parti sur mesure** : réglez votre position sur trois axes (économie, société, écologie), choisissez
+  nom, couleur, deux atouts et deux handicaps. Votre doctrine est calculée à partir de votre ligne : une droite
+  nationale-libérale, une gauche souverainiste ou un centre écologiste sont possibles. Le parti existant le plus
+  proche vous cède sa place.
+- **Le congrès du parti**, une fois par mandat, pour déplacer votre ligne officielle (au prix de la discipline
+  et d’un rival renforcé).
 - **Une ligne politique à incarner** : six partis de l’extrême gauche à l’extrême droite, chacun avec
   sa doctrine (mesures-marqueurs), ses atouts et ses handicaps (syndicats alliés, défiance des marchés,
   contre-pouvoirs vigilants, isolement diplomatique…). La **cohérence** entre votre action et votre ligne
