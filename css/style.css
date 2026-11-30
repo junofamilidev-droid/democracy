@@ -728,6 +728,39 @@ ul.clean { list-style: none; padding: 0; margin: 0; }
 .ph-pos .btn { margin-top: 8px; }
 @media (max-width: 760px) { .spectrum { grid-template-columns: repeat(4, minmax(0, 1fr)); } .ce-id, .ce-main, .ce-traits { grid-template-columns: minmax(0, 1fr); } }
 
+
+/* ------------------------------------------------------------------ pays, démographie, référendum, fins de mandat */
+.countries { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.choice .c-tag { color: var(--gold); font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
+.choice .c-facts { font-family: var(--font-data); font-size: .7rem; color: var(--band-muted); opacity: .85; }
+.bill-chip.ref { border-style: solid; background: color-mix(in srgb, var(--c-institutions) 14%, var(--surface)); color: var(--c-institutions); border-color: color-mix(in srgb, var(--c-institutions) 40%, transparent); }
+.ref-box { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; border: 1px dashed color-mix(in srgb, var(--c-institutions) 50%, var(--line)); background: color-mix(in srgb, var(--c-institutions) 6%, var(--surface)); border-radius: 12px; padding: 12px 14px; }
+.ref-box > .btn, .ref-box > small { grid-column: 2 / -1; justify-self: start; }
+.ref-ic { width: 40px; height: 40px; border-radius: 50%; background: var(--c-institutions); color: #fff; display: grid; place-items: center; }
+.ref-odds { display: grid; justify-items: center; border-radius: 10px; padding: 6px 12px; }
+.ref-odds .num { font-family: var(--font-display); font-stretch: 75%; font-weight: 800; font-size: 1.6rem; line-height: 1; }
+.ref-odds small { font-size: .7rem; }
+.ref-odds.good { background: var(--good-soft); color: var(--good); } .ref-odds.warn { background: var(--warn-soft); color: var(--warn); } .ref-odds.bad { background: var(--bad-soft); color: var(--bad); }
+@media (max-width: 560px) { .ref-box { grid-template-columns: 40px minmax(0, 1fr); } .ref-odds { grid-column: 2; justify-self: start; } }
+.demo-line { display: flex; gap: 10px; align-items: flex-start; font-size: .86rem; background: var(--surface-2); border-radius: 8px; padding: 9px 12px; }
+.demo-line .ico { color: var(--c-social); margin-top: 2px; }
+.pyramid { width: 100%; height: auto; display: block; max-width: 560px; margin: 0 auto; }
+.pyr-lab { fill: var(--muted); font-size: 11px; font-weight: 650; font-family: var(--font-body); }
+.pyr-v { fill: var(--ink); font-size: 11px; font-family: var(--font-data); }
+.pyr-ref { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 3 2; opacity: .6; }
+.demo-why { display: grid; gap: 8px; }
+.demo-why li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: start; font-size: .86rem; }
+.demo-why .ico { color: var(--accent); margin-top: 2px; }
+.future { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); }
+.fut-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.fut { display: grid; grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 2px; text-align: left; border: 1px solid var(--line); background: var(--surface-2); border-radius: 12px; padding: 12px 14px; transition: border-color .15s, transform .1s; }
+.fut:hover:not([disabled]) { border-color: var(--accent); transform: translateY(-2px); }
+.fut[disabled] { opacity: .5; cursor: not-allowed; }
+.fut .fut-ic { grid-row: span 2; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.fut.danger .fut-ic { background: var(--bad-soft); color: var(--bad); }
+.fut b { font-size: .95rem; } .fut small { color: var(--muted); font-size: .8rem; }
+.btn.danger-fill { background: var(--bad); border-color: var(--bad); color: #fff; }
+
 /* ------------------------------------------------------------------ petits écrans */
 @media (max-width: 999px) {
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }

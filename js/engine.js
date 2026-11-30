@@ -2,10 +2,11 @@
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.MANDAT_DATA;
-  const { INDICATORS, LINKS, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS, MINISTRIES, FIRST_NAMES, LAST_NAMES, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS } = D;
+  const { INDICATORS, LINKS, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS, MINISTRIES, FIRST_NAMES, LAST_NAMES, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, COUNTRIES } = D;
+  const COUNTRY = Object.fromEntries(COUNTRIES.map(c => [c.id, c]));
   const ALL_DILEMMAS = [...DILEMMAS, ...INTL_DILEMMAS];
 
-  const VERSION = 5;
+  const VERSION = 6;
   const TERM = 16;           // trimestres par mandat
   const SEATS = 400;
   const MAJORITY = 201;
@@ -91,6 +92,7 @@
       else if (id < pCons + ruralBoost + pProg) g.add('progressistes');
       const pEco = (age === 'jeune' ? 0.22 : 0.09) + (g.has('progressistes') ? 0.12 : 0) - (g.has('conservateurs') ? 0.06 : 0);
       if (rand(s) < pEco) g.add('ecologistes');
+      if ((age === 'actif' && rand(s) < 0.42) || (age === 'jeune' && rand(s) < 0.12)) g.add('familles');
       if (g.size === 0) g.add('classeMoyenne');
       out.push({ groups: [...g], bias: gauss(s) * 0.24 });
     }
@@ -115,7 +117,7 @@
   // --------------------------------------------------------------------------- adhésion dynamique aux groupes
   const DYN = ['ecologistes', 'precaires', 'conservateurs', 'entrepreneurs'];
   function memberTargets(s) {
-    const d = k => s.ind[k] - IND[k].start;
+    const d = k => s.ind[k] - (s.indStart ? s.indStart[k] : IND[k].start);
     return {
       ecologistes: clamp(-d('environnement') * 1.8, -0.5, 0.8),
       precaires: clamp(-d('emploi') * 1.4 - d('egalite') * 0.9, -0.5, 0.8),
@@ -163,6 +165,7 @@
       if (p.cost) {
         let v = p.cost * lvl * scale;
         if (p.id === 'chomage') v *= clamp(1.5 - s.ind.emploi, 0.6, 1.4);
+        if (p.id === 'pensions' && s.demo) v *= oldShare(s) / s.demo.old0;
         spending += v; lines.spending.push({ id: p.id, name: p.name, value: v });
       }
     });
@@ -211,6 +214,7 @@
     parts.confiance.push({ kind: 'macro', label: 'Poids de la dette', value: -0.15 * Math.max(0, ratio - 1.2) });
     parts.confiance.push({ kind: 'macro', label: 'Promesses tenues / rompues', value: s.promiseTrust || 0 });
     if (hasTrait(s, 'citizen')) parts.confiance.push({ kind: 'policy', id: 'participation', label: 'Démocratie participative (savoir-faire du parti)', value: 0.06 * s.eff.participation });
+    if (s.demo && s.demo.dep0) parts.economie.push({ kind: 'macro', label: 'Vieillissement de la population', value: -0.6 * (dependency(s) - s.demo.dep0) });
     if (s.rel && s.relTrade0 !== undefined) parts.economie.push({ kind: 'macro', label: 'Relations commerciales', value: 0.12 * (tradeRel(s) - s.relTrade0) });
     if (s.calibrated && hasTrait(s, 'isolated')) parts.economie.push({ kind: 'macro', label: 'Isolement diplomatique', value: -0.02 });
     return parts;
@@ -363,7 +367,7 @@
     s.mood = moods(s).m; s.poll = poll(s).value;
     return { ok: true };
   }
-  function honeymoon(s) { return clamp((s.turn - 3) / 8, 0, 1); }
+  function honeymoon(s) { return clamp((s.turn - (s.leaderSince || 0) - 3) / 8, 0, 1); }
   function partyIdeal(s, pid, partyId) {
     const party = pty(s, partyId || s.partyId);
     if (party.doctrine && party.doctrine[pid] !== undefined) return { level: party.doctrine[pid], doctrine: true };
@@ -397,7 +401,7 @@
     const m = moodOverride || s.mood;
     const aff = partyAffinity(s);
     const thr = threshold(s);
-    const glob = 0.3 * (s.ind.confiance - 0.5) + 0.012;
+    const glob = 0.3 * (s.ind.confiance - 0.5) + 0.027;
     let yes = 0, tot = 0;
     const gYes = {}, gTot = {};
     GROUPS.forEach(g => { gYes[g.id] = 0; gTot[g.id] = 0; });
@@ -560,7 +564,7 @@
   function oppTurn(s, report) {
     const o = s.opposition;
     let worst = null, wv = Infinity;
-    INDICATORS.forEach(i => { const v = s.ind[i.id] - i.start; if (v < wv) { wv = v; worst = i.id; } });
+    INDICATORS.forEach(i => { const v = s.ind[i.id] - s.indStart[i.id]; if (v < wv) { wv = v; worst = i.id; } });
     const debtUp = s.debt / s.gdp - (s.history[0] ? s.history[0].debtRatio : 1.1);
     if (debtUp > 0.08 && debtUp * 0.5 > -wv) worst = 'dette';
     const text = ATTACKS[worst];
@@ -715,7 +719,8 @@
   }
 
   // --------------------------------------------------------------------------- campagne et débat
-  function inCampaign(s) { return !s.gameOver && s.turn % TERM >= TERM - 2; }
+  function turnsLeft(s) { return s.electionTurn - s.turn; }
+  function inCampaign(s) { return !s.gameOver && turnsLeft(s) <= 2 && turnsLeft(s) > 0 && !s.snap; }
   function campaignReset(s) { s.campaign = { pts: 10, alloc: {}, theme: null }; }
   function campaignUsed(s) { return Object.values(s.campaign.alloc).reduce((a, b) => a + b, 0); }
   function campaignSet(s, key, delta) {
@@ -832,12 +837,13 @@
     // --------------------------------------------------------------------------- création
   function createGame(opts = {}) {
     const diff = DIFFICULTY[opts.difficulty] ? opts.difficulty : 'normal';
+    const country = COUNTRY[opts.country] || COUNTRY.standard;
     const seed = (opts.seed ?? Math.floor(Math.random() * 2 ** 31)) >>> 0;
     const s = {
       version: VERSION, seed, rngState: seed, turn: 0, term: 1, difficulty: diff,
       partyId: opts.custom ? 'joueur' : (PARTY[opts.partyId] ? opts.partyId : 'centre'),
       pol: {}, polStart: {}, eff: {}, ind: {}, indBase: {}, groupBase: {}, mood: {}, moodTemp: {},
-      gdp: GDP0, debt: GDP0 * DIFFICULTY[diff].debt, baseSpend: 0, lastBalance: 0, ratePremiums: [],
+      gdp: country.gdp, debt: country.gdp * country.debt * DIFFICULTY[diff].debt / 1.10, country: country.id, electionTurn: TERM, termStart: 0, leaderSince: 0, leader: 'Vous', baseSpend: 0, lastBalance: 0, ratePremiums: [],
       capital: DIFFICULTY[diff].start, loyalty: 0.8,
       seats: {}, coalition: [], bills: [], promises: (opts.promises || []).filter(id => PROM[id]).slice(0, 3),
       promiseTrust: 0, situations: {}, history: [], log: [], dilemma: null, recentDilemmas: [],
@@ -850,7 +856,10 @@
       s.absorbed = absorbed.id;
     } else s.parties = PARTIES.map(p => p.id);
     POLICIES.forEach(p => { s.pol[p.id] = p.start; s.polStart[p.id] = p.start; s.eff[p.id] = p.start; });
-    INDICATORS.forEach(i => { s.ind[i.id] = i.start; s.indBase[i.id] = 0; });
+    INDICATORS.forEach(i => { s.ind[i.id] = country.ind[i.id] ?? i.start; s.indBase[i.id] = 0; });
+    s.indStart = { ...s.ind };
+    s.demo = { pop: country.demo.pop, ages: [...country.demo.ages] };
+    s.demo.old0 = oldShare(s); s.demo.dep0 = dependency(s); s.demo.history = [];
     GROUPS.forEach(g => { s.groupBase[g.id] = 0; s.moodTemp[g.id] = 0; });
 
     // gouvernement : un ministre par domaine, et un vivier de remplaçants
@@ -860,16 +869,16 @@
 
     // budget : déficit initial de 3,5 % du PIB
     const f0 = finances(s);
-    s.baseSpend = f0.revenue - (f0.spending - s.baseSpend * (s.gdp / GDP0)) + 0.035 * s.gdp;
+    s.baseSpend = (f0.revenue - f0.spending + country.deficit * s.gdp) / (s.gdp / GDP0);
     s.lastBalance = finances(s).balance;
 
     // calibrage : la situation de départ est un équilibre
     const parts = indicatorParts(s, false);
-    INDICATORS.forEach(i => { s.indBase[i.id] = i.start - parts[i.id].reduce((a, p) => a + p.value, 0); });
+    INDICATORS.forEach(i => { s.indBase[i.id] = s.ind[i.id] - parts[i.id].reduce((a, p) => a + p.value, 0); });
     mediaInit(s);
     const promisesSaved = s.promises; s.promises = [];
     const mp = moodParts(s);
-    GROUPS.forEach(g => { s.groupBase[g.id] = g.mood - mp[g.id].reduce((a, p) => a + p.value, 0); });
+    GROUPS.forEach(g => { s.groupBase[g.id] = g.mood + (country.mood[g.id] || 0) - mp[g.id].reduce((a, p) => a + p.value, 0); });
     s.promises = promisesSaved;
     s.mood = moods(s).m;
 
@@ -1066,15 +1075,17 @@
   }
   function runElection(s) {
     if (coherence(s) >= 0.8) unlock(s, 'fidele');
+    const snap = !!s.snap;
+    s.snap = false;
     const status = promiseStatus(s);
     const extra = {};
     status.forEach(p => PROM[p.id].groups.forEach(g => { extra[g] = (extra[g] || 0) + (p.kept ? 0.04 : -0.08); }));
     // campagne : léger bruit
-    const swing = gauss(s) * 0.015;
+    const swing = gauss(s) * 0.015 - (snap ? 0.015 : 0);
     const res = poll(s, null, extra);
     const share = clamp(res.value + swing, 0.02, 0.98);
     const won = share > 0.5;
-    const result = { turn: s.turn, term: s.term, share, turnout: res.turnout, won, promises: status };
+    const result = { turn: s.turn, term: s.term, share, turnout: res.turnout, won, promises: status, snap };
     s.elections.push({ turn: s.turn, share: round(share, 4), won });
     // conséquences des promesses
     let trust = 0;
@@ -1084,6 +1095,8 @@
     result.byRegion = res.byRegion;
     if (won) {
       if (s.coalitionHad && !s.coalitionBrokeThisTerm) unlock(s, 'coalition');
+      if (snap) unlock(s, 'dissolution');
+      s.termStart = s.turn; s.electionTurn = s.turn + TERM;
       allocateSeats(s, share);
       updateOpposition(s);
       result.seats = { ...s.seats };
@@ -1128,6 +1141,7 @@
     const report = { turn: s.turn, label: quarterLabel(s.turn), votes: [], resignations: [], newSituations: [], endedSituations: [], election: null, censure: null, dilemma: null };
     const before = { poll: s.poll, ind: { ...s.ind } };
 
+    if (s.referendum) report.referendum = resolveReferendum(s);
     resolveBills(s, report);
 
     // effets progressifs des mesures
@@ -1189,6 +1203,7 @@
     }
 
     s.turn++;
+    if (s.turn % 4 === 0) demographyYear(s, report);
     report.deltaPoll = s.poll - before.poll;
     publishPolls(s);
     mediaTurn(s, report);
@@ -1197,18 +1212,18 @@
     report.deltaInd = Object.fromEntries(INDICATORS.map(i => [i.id, s.ind[i.id] - before.ind[i.id]]));
 
     // élection
-    if (s.turn % TERM === 0) {
+    if (s.turn >= s.electionTurn) {
       report.election = runElection(s);
       if (s.gameOver) { checkAchievements(s); report.newAchievements = s.newAch; return report; }
     }
     // primaire interne, un an avant l'élection
-    if (s.turn % TERM === TERM - 4 && s.rival.infl >= 0.5) {
+    if (turnsLeft(s) === 4 && s.rival.infl >= 0.5) {
       report.primary = runPrimary(s);
       if (s.gameOver) { checkAchievements(s); report.newAchievements = s.newAch; return report; }
     }
-    if (s.turn % TERM === TERM - 2) { campaignReset(s); report.campaignStart = true; log(s, 'election', 'La campagne électorale est ouverte : six mois pour convaincre.'); }
+    if (turnsLeft(s) === 2 && !s.snap) { campaignReset(s); report.campaignStart = true; log(s, 'election', 'La campagne électorale est ouverte : six mois pour convaincre.'); }
     else if (inCampaign(s)) campaignReset(s);
-    if (s.turn % TERM === TERM - 1) { startDebate(s); report.debate = true; }
+    if (turnsLeft(s) === 1 && !s.snap) { startDebate(s); report.debate = true; }
 
     // motion de censure
     if (s.forcedRecently) s.forcedRecently--;
@@ -1273,7 +1288,7 @@
     const V = voters(s.seed).list;
     const aff = partyAffinity(s);
     const thr = threshold(s);
-    const glob = 0.3 * (s.ind.confiance - 0.5) + 0.012;
+    const glob = 0.3 * (s.ind.confiance - 0.5) + 0.027;
     const out = [];
     const step = V.length / n;
     const E = effGroups(s);
@@ -1338,6 +1353,136 @@
     return { node, causes, effects };
   }
 
+  // --------------------------------------------------------------------------- démographie
+  function oldShare(s) { return s.demo.ages[3] + s.demo.ages[4]; }
+  function dependency(s) { const a = s.demo.ages; return (a[3] + a[4]) / (a[1] + a[2]); }
+  function fertility(s) { return 1.1 + s.ind.natalite * 1.5; }
+  function netMigration(s) { return 0.25 * (1 - s.pol.immigration * 1.3) + 0.2 * (s.ind.economie - 0.5); }
+  function demographyYear(s, report) {
+    const d = s.demo;
+    const n = d.ages.map(a => a * d.pop);
+    const mort = [0.0005, 0.001, 0.004, 0.02, 0.12].map(m => m * (1.3 - 0.6 * s.ind.sante));
+    const births = (n[1] / 2) * fertility(s) / 20;
+    const next = n.map((x, i) => x * (1 - mort[i]));
+    const moved = next.map(x => x / 20);
+    for (let i = 4; i >= 0; i--) { if (i < 4) { next[i] -= moved[i]; next[i + 1] += moved[i]; } }
+    next[0] += births;
+    next[1] += netMigration(s);
+    const pop = next.reduce((a, b) => a + b, 0);
+    d.pop = pop; d.ages = next.map(x => x / pop);
+    d.history.push({ turn: s.turn, pop: round(pop, 2), old: round(oldShare(s), 4), tfr: round(fertility(s), 2), births: round(births, 3), mig: round(netMigration(s), 3) });
+    if (report) report.demo = d.history[d.history.length - 1];
+  }
+
+  // --------------------------------------------------------------------------- référendum
+  function referendumCost(s) { return (s.pol.participation >= 0.5 || hasTrait(s, 'citizen')) ? 5 : 8; }
+  function referendumForecast(s, pid, to) {
+    const p = POL[pid];
+    const from = s.pol[pid];
+    const V = voters(s.seed).list, E = effGroups(s);
+    const aff = partyAffinity(s), thr = threshold(s), glob = 0.3 * (s.ind.confiance - 0.5) + 0.027;
+    let yes = 0, tot = 0;
+    for (let i = 0; i < V.length; i++) {
+      const gs = E[i];
+      let x = 0, sc = 0;
+      for (const g of gs) { x += (p.grp[g] || 0); sc += s.mood[g] + aff[g]; }
+      x = x / gs.length * (to - from) * 3;
+      sc = sc / gs.length + V[i].bias + glob - thr;
+      const py = sigmoid((x + 0.3 * sc) / 0.06);
+      const t = 0.45 + 0.4 * Math.min(1, Math.abs(x) * 4 + Math.abs(sc));
+      yes += py * t; tot += t;
+    }
+    return { yes: yes / tot, turnout: tot / V.length };
+  }
+  function callReferendum(s, pid, to) {
+    if (s.referendum) return { ok: false, error: 'Un référendum est déjà prévu.' };
+    if (s.lastReferendum !== undefined && s.turn - s.lastReferendum < 4) return { ok: false, error: 'Un seul référendum par an.' };
+    if (s.bills.some(b => b.id === pid)) return { ok: false, error: 'Un projet de loi sur ce sujet est déjà à l’ordre du jour.' };
+    to = clamp(Math.round(to * 10) / 10, 0, 1);
+    if (Math.abs(to - s.pol[pid]) < 1e-9) return { ok: false, error: 'Aucun changement.' };
+    const cost = referendumCost(s);
+    if (s.capital < cost) return { ok: false, error: `Capital politique insuffisant (${cost} requis).` };
+    s.capital -= cost;
+    s.referendum = { pid, from: s.pol[pid], to, cost };
+    s.lastReferendum = s.turn;
+    log(s, 'election', `Vous annoncez un référendum : ${POL[pid].name} (${Math.round(s.pol[pid] * 100)} → ${Math.round(to * 100)} %).`);
+    return { ok: true };
+  }
+  function cancelReferendum(s) {
+    if (!s.referendum) return false;
+    s.capital += s.referendum.cost; s.referendum = null; s.lastReferendum = undefined;
+    return true;
+  }
+  function resolveReferendum(s) {
+    const r = s.referendum;
+    const f = referendumForecast(s, r.pid, r.to);
+    const yes = clamp(f.yes + gauss(s) * 0.03, 0.02, 0.98);
+    const won = yes > 0.5;
+    const p = POL[r.pid];
+    if (won) {
+      s.pol[r.pid] = r.to;
+      s.ind.confiance = clamp(s.ind.confiance + 0.03, 0, 1);
+      s.capital = clamp(s.capital + 5, 0, 60);
+      GROUPS.forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) + 0.02; });
+      s.stats.billsPassed++;
+      unlock(s, 'referendum');
+      log(s, 'vote-ok', `Référendum : le oui l’emporte avec ${(yes * 100).toFixed(1)} % (${p.name}).`);
+    } else {
+      s.loyalty = clamp(s.loyalty - 0.06, 0, 1);
+      s.ind.confiance = clamp(s.ind.confiance - 0.02, 0, 1);
+      GROUPS.forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) - 0.03; });
+      if (s.rival) s.rival.infl = clamp(s.rival.infl + 0.1, 0, 1);
+      log(s, 'vote-ko', `Référendum : le non l’emporte avec ${((1 - yes) * 100).toFixed(1)} %. Un désaveu personnel (${p.name}).`);
+    }
+    s.referendum = null;
+    return { pid: r.pid, name: p.name, from: r.from, to: r.to, yes, won, turnout: f.turnout };
+  }
+
+  // --------------------------------------------------------------------------- fins de mandat
+  function canDissolve(s) { return !s.gameOver && !s.snap && s.turn - s.termStart >= 4 && turnsLeft(s) > 2; }
+  function dissolve(s) {
+    if (!canDissolve(s)) return { ok: false, error: 'Dissolution impossible maintenant (au moins un an après une élection, hors campagne).' };
+    if (s.capital < 6) return { ok: false, error: 'Capital politique insuffisant (6 requis).' };
+    s.capital -= 6; s.snap = true; s.electionTurn = s.turn + 1;
+    log(s, 'election', 'Vous dissolvez l’Assemblée : des élections anticipées auront lieu à la fin du trimestre.');
+    return { ok: true };
+  }
+  function resign(s) {
+    if (s.gameOver) return { ok: false };
+    const shown = s.pollShown ?? s.poll;
+    s.newAch = [];
+    if (shown > 0.5) unlock(s, 'sortie');
+    s.gameOver = { reason: 'demission', share: shown, turn: s.turn, leader: s.leader };
+    log(s, 'election', `${s.leader === 'Vous' ? 'Vous annoncez' : s.leader + ' annonce'} votre démission. Une page se tourne.`);
+    return { ok: true, achievements: s.newAch };
+  }
+  function successors(s) {
+    const list = Object.entries(s.cabinet).filter(([, m]) => !m.party).map(([cat, m]) => ({ id: 'min:' + cat, name: m.name, comp: m.comp, loyalty: m.loyalty, kind: 'Ministre : ' + MINISTRIES.find(x => x.id === cat).name }));
+    if (s.rival && !s.rival.inCabinet) list.push({ id: 'rival', name: s.rival.name, comp: 0.6, loyalty: 0.3, kind: 'Votre rival dans le parti' });
+    return list;
+  }
+  function handOver(s, sid) {
+    if (s.relayTerm === s.term) return { ok: false, error: 'Un seul passage de relais par mandat.' };
+    if (inCampaign(s)) return { ok: false, error: 'Trop tard : la campagne a commencé.' };
+    const c = successors(s).find(x => x.id === sid);
+    if (!c) return { ok: false, error: 'Successeur introuvable.' };
+    const prev = s.leader;
+    s.leader = c.name; s.leaderSince = s.turn; s.relayTerm = s.term;
+    (s.leaders = s.leaders || [{ name: 'Vous', from: 0 }]).push({ name: c.name, from: s.turn });
+    GROUPS.forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) + 0.04; });
+    s.loyalty = clamp(s.loyalty + 0.1, 0, 1);
+    if (sid === 'rival') { s.rival = { name: genPerson(s).name, infl: 0.1, inCabinet: false }; }
+    else {
+      const cat = sid.split(':')[1];
+      const k = Math.floor(rand(s) * s.candidates.length);
+      const neu = s.candidates.splice(k, 1)[0]; neu.since = s.turn; s.cabinet[cat] = neu;
+      if (s.rival) s.rival.infl = clamp(s.rival.infl + 0.05, 0, 1);
+    }
+    log(s, 'election', `${prev === 'Vous' ? 'Vous passez' : prev + ' passe'} le relais : ${c.name} prend la tête du gouvernement.`);
+    s.mood = moods(s).m; s.poll = poll(s).value;
+    return { ok: true };
+  }
+
   function serialize(s) { return JSON.stringify(s); }
   function deserialize(str) {
     const s = JSON.parse(str);
@@ -1350,7 +1495,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, similarity, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, similarity, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

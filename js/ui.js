@@ -6,14 +6,14 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v5';
+  const SAVE_KEY = 'mandat-save-v6';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
   let S = null;
   const ui = {
     view: 'plateau', node: 'ind:economie', statInd: ['economie', 'emploi', 'confiance'], statGrp: null, statTab: 'ind', draft: {}, sheet: null, modals: [],
-    setup: { partyId: 'centre', difficulty: 'normal', promises: ['chomage'], custom: { name: 'Mon parti', short: '', color: '#E07A1F', ideo: { econ: 0.6, social: 0.8, eco: -0.2 }, traits: ['order', 'business', 'courts', 'rural'] } }, congress: null, toast: null, sideOpen: false
+    setup: { partyId: 'centre', country: 'standard', difficulty: 'normal', promises: ['chomage'], custom: { name: 'Mon parti', short: '', color: '#E07A1F', ideo: { econ: 0.6, social: 0.8, eco: -0.2 }, traits: ['order', 'business', 'courts', 'rural'] } }, congress: null, toast: null, sideOpen: false
   };
 
   // ------------------------------------------------------------------ utilitaires
@@ -27,7 +27,7 @@
   const pts = v => Math.round(Math.abs(v * 100)) === 0 ? '±0' : sign(v * 100, x => nf0.format(x));
   const lvlClass = v => v < 0.35 ? 'lv-bad' : v < 0.55 ? 'lv-mid' : 'lv-good';
   const toneOf = v => v > 0.004 ? 'good' : v < -0.004 ? 'bad' : 'muted';
-  const remaining = () => M.TERM - (S.turn % M.TERM);
+  const remaining = () => M.turnsLeft(S);
   const catName = id => (D.CATEGORIES.find(c => c.id === id) || {}).name;
 
   function save() { try { localStorage.setItem(SAVE_KEY, M.serialize(S)); } catch (e) { /* stockage indisponible */ } }
@@ -122,7 +122,7 @@
     { id: 'budget', name: 'Budget', icon: 'budget' },
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
-    { id: 'pays', name: 'Régions', icon: 'map' },
+    { id: 'pays', name: 'Pays', icon: 'map' },
     { id: 'monde', name: 'Monde', icon: 'globe' },
     { id: 'reseau', name: 'Causes', icon: 'network' },
     { id: 'journal', name: 'Journal', icon: 'journal' }
@@ -133,7 +133,7 @@
     const rem = remaining();
     return `
     <header class="band"><div class="band-inner gutter">
-      <div class="brand"><b>Mandat</b><span>${esc(M.quarterLabel(S.turn))} · mandat ${S.term}</span></div>
+      <div class="brand"><b>Mandat</b><span>${esc(M.quarterLabel(S.turn))} · mandat ${S.term}${S.leader && S.leader !== 'Vous' ? ' · ' + esc(S.leader) : ''}</span></div>
       <button class="party-chip" data-action="view" data-id="ligne" style="--pc:${M.party(S, S.partyId).color}" title="Cohérence avec la ligne du parti"><i></i><span><b>${esc(M.party(S, S.partyId).short)}</b><small>${esc(M.party(S, S.partyId).spectrum)}</small></span><span class="coh-mini ${M.coherence(S) >= 0.6 ? 'good' : M.coherence(S) >= 0.4 ? 'warn' : 'bad'}">${Math.round(M.coherence(S) * 100)}</span></button>
       <div class="ticker">
         <div class="tick"><span class="k">Recettes</span><span class="v">${md(fin.revenue)}</span></div>
@@ -144,7 +144,7 @@
       </div>
       <div class="clock" title="Trimestres avant l’élection">
         <span class="k">Élection dans ${rem} trimestre${rem > 1 ? 's' : ''}</span>
-        <span class="pips">${Array.from({ length: M.TERM }, (_, i) => `<i class="${i < M.TERM - rem ? 'on' : ''}"></i>`).join('')}</span>
+        <span class="pips">${Array.from({ length: M.TERM }, (_, i) => `<i class="${i < Math.max(0, M.TERM - rem) ? 'on' : ''}"></i>`).join('')}</span>
       </div>
       <button class="btn-end" data-action="end-turn" ${S.gameOver ? 'disabled' : ''}>Fin du trimestre</button>
     </div>
@@ -213,8 +213,9 @@
     const { t } = M.targets(S);
     const sits = Object.keys(S.situations).map(id => M.SIT[id]);
     return `<div class="board">
-      ${sits.length || S.bills.length ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum ? `<div class="board-strip">
         ${sits.map(s => `<button class="sit-chip ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}" data-key="sit:${s.id}">${I(s.bad ? 'alert' : 'star')}<span>${esc(s.name)}</span></button>`).join('')}
+        ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${Math.round(S.referendum.from * 100)} → ${Math.round(S.referendum.to * 100)} %</span></button>` : ''}
         ${S.bills.map(b => `<button class="bill-chip" data-action="open-policy" data-id="${b.id}">${I('ballot')}<span>${esc(M.POL[b.id].name)} · ${Math.round(b.from * 100)} → ${Math.round(b.to * 100)} %</span></button>`).join('')}
       </div>` : ''}
       <section class="country">
@@ -251,6 +252,8 @@
       ${partyLineFact(id, cur)}
       <div><span class="label">Ministre</span><span class="min-line">${avatar(m, 'xs')}<b>${esc(m.name)}</b></span><small>compétence ${pct(m.comp)}</small></div>
     </div>`;
+    if (S.referendum && S.referendum.pid === id) return head + `<p class="notice">${I('participation')} Référendum prévu à la fin du trimestre : ${Math.round(S.referendum.from * 100)} → ${Math.round(S.referendum.to * 100)} %. Dernière estimation du oui : ${pct(M.referendumForecast(S, id, S.referendum.to).yes)}.</p>
+      <div class="actions"><button class="btn" data-action="ref-cancel">Annuler le référendum (capital remboursé)</button></div>`;
     if (queued) return head + `<p class="notice">${I('ballot')} Un projet de loi est inscrit à l’ordre du jour : ${Math.round(queued.from * 100)} → ${Math.round(queued.to * 100)} %${queued.force ? ', adoption sans vote' : ''}.</p>
       <div class="actions"><button class="btn" data-action="withdraw" data-id="${id}">Retirer le projet (capital remboursé)</button></div>`;
 
@@ -287,7 +290,12 @@
         <button class="btn big" data-action="propose-nego" data-id="${id}" ${negoCost > S.capital ? 'disabled' : ''} title="Concessions aux groupes parlementaires : plus de chances d’adoption">Négocier <span class="cost">${I('capital')}${negoCost}</span></button>
         <button class="btn big danger" data-action="propose-force" data-id="${id}" ${forceCost > S.capital ? 'disabled' : ''} title="Adoption sans vote. Abîme la confiance et la fidélité de votre parti, et peut provoquer une motion de censure.">Passer en force <span class="cost">${I('capital')}${forceCost}</span></button>
         <button class="link" data-action="reset-draft" data-id="${id}">Annuler</button>
-      </div>`;
+      </div>
+      ${(() => { const f = M.referendumForecast(S, id, to); const cost = M.referendumCost(S); const blocked = S.referendum || (S.lastReferendum !== undefined && S.turn - S.lastReferendum < 4);
+        return `<div class="ref-box"><span class="ref-ic">${I('participation')}</span><div><b>Ou bien, le soumettre au peuple</b><p class="small muted">Un référendum contourne le Parlement. Les électeurs votent sur la mesure… et sur vous. Victoire : la mesure passe, votre légitimité grandit. Défaite : un désaveu cinglant.</p></div>
+          <div class="ref-odds ${f.yes > 0.55 ? 'good' : f.yes > 0.45 ? 'warn' : 'bad'}"><span class="num">${pct(f.yes)}</span><small>de oui estimés</small></div>
+          <button class="btn" data-action="referendum" data-id="${id}" ${blocked || cost > S.capital ? 'disabled' : ''}>Organiser le référendum <span class="cost">${I('capital')}${cost}</span></button>
+          ${blocked ? '<small class="muted">Un seul référendum par an.</small>' : ''}</div>`; })()}`;
     } else {
       const fxNow = Object.entries(p.fx).map(([k, w]) => ({ k, now: w * S.eff[id], fin: w * cur }));
       body += `<div class="forecast">
@@ -357,7 +365,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -474,7 +482,7 @@
   }
   function rivalPanel() {
     const r = S.rival, inf = r.infl;
-    const nextPrimary = M.TERM - 4 - (S.turn % M.TERM);
+    const nextPrimary = M.turnsLeft(S) - 4;
     return `<section class="panel"><div class="panel-head"><h3>Votre rival dans le parti</h3><span class="pill ${inf > 0.5 ? 'bad' : inf > 0.3 ? 'warn' : 'good'}">Influence ${pct(inf)}</span></div>
       <div class="who-line"><span class="avatar">${esc(r.name.split(' ').map(x => x[0]).join(''))}</span><div><b>${esc(r.name)}</b><small>${r.inCabinet ? 'Membre de votre gouvernement' : 'Ténor du parti'}</small></div></div>
       <div class="meter ${inf > 0.5 ? 'lv-bad' : inf > 0.3 ? 'lv-mid' : 'lv-good'}"><i style="width:${inf * 100}%"></i></div>
@@ -711,9 +719,31 @@
       <p class="small muted">Chaque trimestre, l’opposition attaque votre point le plus faible. Une conférence de presse (onglet Opinion) atténue le coup.</p></section>`;
   }
 
+  function futurePanel() {
+    const can = M.canDissolve(S);
+    return `<section class="panel future"><div class="panel-head"><h3>Votre avenir à la tête du pays</h3><span class="small muted">Chef du gouvernement : <b>${esc(S.leader === 'Vous' ? 'vous' : S.leader)}</b></span></div>
+      <div class="fut-grid">
+        <button class="fut" data-action="fut" data-id="dissolve" ${can ? '' : 'disabled'}><span class="fut-ic">${I('justice')}</span><b>Dissoudre l’Assemblée</b><small>Élections anticipées à la fin du trimestre, sans campagne. À tenter quand les sondages sont bons. ${can ? '6 de capital.' : 'Possible un an après une élection, hors campagne.'}</small></button>
+        <button class="fut" data-action="fut" data-id="relay" ${S.relayTerm === S.term || M.inCampaign(S) ? 'disabled' : ''}><span class="fut-ic">${I('relay')}</span><b>Passer le relais</b><small>Un ministre ou votre rival vous succède : effet de nouveauté, état de grâce relancé. Une fois par mandat.</small></button>
+        <button class="fut danger" data-action="fut" data-id="resign"><span class="fut-ic">${I('door')}</span><b>Démissionner</b><small>Quitter le pouvoir de vous-même. Partir populaire laisse une belle trace.</small></button>
+      </div></section>`;
+  }
+  function futureSheet(kind) {
+    if (kind === 'relay') {
+      const list = M.successors(S);
+      return `<div class="sheet-head"><span class="sheet-icon">${I('relay')}</span><div><div class="label">Passage de relais</div><h2>Choisir un successeur</h2><p class="small muted">Votre successeur hérite de votre bilan, de votre majorité et de vos promesses. Son arrivée relance l’état de grâce et donne un coup de jeune au gouvernement.</p></div></div>
+        <div class="cand-list">${list.map(c => `<div class="cand">${avatar(c)}<div style="min-width:0"><b>${esc(c.name)}</b><small class="muted">${esc(c.kind)}</small>${gauge('Compétence', c.comp)}</div><button class="btn sm primary" data-action="relay-go" data-id="${c.id}">Lui confier le pays</button></div>`).join('')}</div>`;
+    }
+    const txt = kind === 'dissolve'
+      ? { t: 'Dissoudre l’Assemblée ?', d: `Les élections auront lieu à la fin de ce trimestre, sans campagne ni débat. Sondages actuels : ${pct(S.pollShown ?? S.poll)} (±2). Les électeurs n’aiment pas l’opportunisme : léger malus. Si vous gagnez, un nouveau mandat complet commence.`, b: 'Dissoudre · 6 capital', a: 'dissolve-go' }
+      : { t: 'Démissionner ?', d: `La partie s’achève maintenant. ${(S.pollShown ?? S.poll) > 0.5 ? 'Vous partez populaire : les journaux salueront votre sortie.' : 'Vous partez impopulaire : la presse ne sera pas tendre.'}`, b: 'Confirmer la démission', a: 'resign-go' };
+    return `<div class="sheet-head"><span class="sheet-icon ${kind === 'resign' ? 'lv-bad' : ''}">${I(kind === 'dissolve' ? 'justice' : 'door')}</span><div><div class="label">Décision grave</div><h2>${txt.t}</h2><p class="small muted">${txt.d}</p></div></div>
+      <div class="sheet-actions"><button class="btn primary big ${kind === 'resign' ? 'danger-fill' : ''}" data-action="${txt.a}">${txt.b}</button><button class="btn" data-action="close-sheet">Renoncer</button></div>`;
+  }
+
   // ------------------------------------------------------------------ vue : gouvernement
   function viewGouvernement() {
-    return `<div class="page"><section class="panel">
+    return `<div class="page">${futurePanel()}<section class="panel">
       <div class="panel-head"><h3>Le gouvernement</h3><p>Un ministre compétent applique plus vite les lois de son domaine et les fait voter à moindre coût. Un ministre déloyal peut démissionner avec fracas.</p></div>
       <div class="cabinet">${D.MINISTRIES.map(mi => {
         const m = S.cabinet[mi.id];
@@ -800,10 +830,51 @@
         ${hexMap(pl.byRegion)}
         <div class="legend"><span><i style="background:${supportColor(0.3)}"></i>Hostile</span><span><i style="background:${supportColor(0.45)}"></i>Plutôt contre</span><span><i style="background:${supportColor(0.55)}"></i>Plutôt pour</span><span><i style="background:${supportColor(0.7)}"></i>Acquise</span></div>
       </section>
-      <section class="panel"><div class="panel-head"><h3>Classement</h3></div>
+      <section class="panel"><div class="panel-head"><h3>Classement des régions</h3></div>
         <div class="reg-rows">${rows.map(x => `<button class="reg-row" data-action="explain-reg" data-id="${x.rg.id}"><span class="sw" style="background:${supportColor(x.v)}"></span><span><b>${esc(x.rg.name)}</b><small>${pct(x.pop)} des électeurs${x.boost > 0.005 ? ' · plan régional en cours' : ''}</small></span><span class="num ${x.v >= 0.5 ? 'good' : 'bad'}">${pct(x.v)}</span></button>`).join('')}</div>
       </section>
-    </div></div>`;
+    </div>
+    ${demographyPanel()}</div>`;
+  }
+  function pyramid(ages, ages0) {
+    const labels = ['0-19 ans', '20-39 ans', '40-59 ans', '60-79 ans', '80 ans et +'];
+    const W = 520, rowH = 34, H = rowH * 5 + 30, cx = W / 2, max = 0.36, sc = (W / 2 - 70) / max;
+    let g = '';
+    for (let i = 0; i < 5; i++) {
+      const y = 10 + (4 - i) * rowH, v = ages[i] / 2, v0 = ages0 ? ages0[i] / 2 : null;
+      const col = i >= 3 ? 'var(--c-fiscalite)' : i === 0 ? 'var(--c-ecologie)' : 'var(--c-economie)';
+      g += `<rect x="${cx - 34 - v * sc}" y="${y}" width="${v * sc}" height="${rowH - 6}" rx="4" fill="${col}" opacity=".85"/><rect x="${cx + 34}" y="${y}" width="${v * sc}" height="${rowH - 6}" rx="4" fill="${col}" opacity=".6"/>`;
+      if (v0 != null) g += `<line x1="${cx - 34 - v0 * sc}" x2="${cx - 34 - v0 * sc}" y1="${y - 2}" y2="${y + rowH - 4}" class="pyr-ref"/><line x1="${cx + 34 + v0 * sc}" x2="${cx + 34 + v0 * sc}" y1="${y - 2}" y2="${y + rowH - 4}" class="pyr-ref"/>`;
+      g += `<text x="${cx}" y="${y + rowH / 2 + 1}" text-anchor="middle" class="pyr-lab">${labels[i].replace(' ans', '')}</text><text x="${cx - 40 - v * sc}" y="${y + rowH / 2 + 1}" text-anchor="end" class="pyr-v">${pct(ages[i])}</text>`;
+    }
+    g += `<text x="${cx - 34}" y="${H - 4}" text-anchor="end" class="pyr-lab">Femmes</text><text x="${cx + 34}" y="${H - 4}" class="pyr-lab">Hommes</text>`;
+    return `<svg class="pyramid" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pyramide des âges">${g}</svg>`;
+  }
+  function demographyPanel() {
+    const d = S.demo, hist = d.history;
+    const c0 = M.COUNTRY[S.country] || M.COUNTRY.standard;
+    const tfr = M.fertility(S), mig = M.netMigration(S), old = M.oldShare(S), dep = M.dependency(S);
+    return `<div class="cols">
+      <section class="panel"><div class="panel-head"><h3>Démographie</h3><p>Barres : aujourd’hui. Traits : au début de votre mandat. La population évolue chaque année.</p></div>
+        ${pyramid(d.ages, c0.demo.ages)}
+        <div class="kpis">
+          <div class="kpi"><div class="label">Population</div><div class="v">${d.pop.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M</div></div>
+          <div class="kpi"><div class="label">Enfants par femme</div><div class="v ${tfr >= 2.05 ? 'good' : tfr < 1.6 ? 'bad' : ''}">${tfr.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</div><div class="small muted">2,05 pour renouveler les générations</div></div>
+          <div class="kpi"><div class="label">Plus de 60 ans</div><div class="v">${pct(old)}</div></div>
+          <div class="kpi"><div class="label">Retraités pour 100 actifs</div><div class="v ${dep > d.dep0 + 0.02 ? 'bad' : ''}">${nf0.format(dep * 100)}</div></div>
+          <div class="kpi"><div class="label">Solde migratoire</div><div class="v">${sign(mig * 1000, x => nf0.format(x))} 000</div><div class="small muted">par an</div></div>
+        </div>
+      </section>
+      <section class="panel"><div class="panel-head"><h3>Ce qui fait bouger la population</h3></div>
+        <ul class="clean demo-why">
+          <li>${I('natalite')}<span><b>Natalité</b> : portée par les allocations familiales, les crèches, le congé parental, le logement et l’emploi. Indicateur actuel : ${Math.round(S.ind.natalite * 100)}.</span><button class="btn sm" data-action="explain-ind" data-id="natalite">Voir</button></li>
+          <li>${I('immigration')}<span><b>Immigration</b> : un contrôle strict réduit le solde migratoire, qui rajeunit la population active. Une économie dynamique attire.</span><button class="btn sm" data-action="open-policy" data-id="immigration">Voir</button></li>
+          <li>${I('pensions')}<span><b>Vieillissement</b> : plus de retraités pour moins d’actifs alourdit le coût des pensions et freine la croissance.</span><button class="btn sm" data-action="open-policy" data-id="pensions">Voir</button></li>
+          <li>${I('sante')}<span><b>Santé</b> : un bon système de santé allonge la vie… et augmente aussi le nombre de retraités.</span></li>
+        </ul>
+        ${hist.length >= 1 ? `<div class="label">Part des plus de 60 ans, année après année</div>` + lineChart([{ values: [M.COUNTRY[S.country].demo.ages[3] + M.COUNTRY[S.country].demo.ages[4], ...hist.map(x => x.old)], color: 'var(--c-fiscalite)', area: true }], { min: 0.1, max: 0.45, ticks: [0.1, 0.2, 0.3, 0.4], fmt: v => Math.round(v * 100) + '%', h: 150, label: 'Vieillissement' }) : '<p class="small muted">Le premier bilan démographique arrive à la fin de l’année.</p>'}
+      </section>
+    </div>`;
   }
   function regionSheet(id) {
     const k = D.REGIONS.findIndex(r => r.id === id);
@@ -927,14 +998,15 @@
 
   // ------------------------------------------------------------------ la une de fin de partie
   function grade(sc) { return sc >= 1800 ? 'A' : sc >= 1300 ? 'B' : sc >= 900 ? 'C' : sc >= 600 ? 'D' : 'E'; }
+  function duration(turns) { const y = Math.floor(turns / 4), m = (turns % 4) * 3; return [y ? `${y} an${y > 1 ? 's' : ''}` : '', m ? `${m} mois` : ''].filter(Boolean).join(' et ') || 'quelques semaines'; }
   function frontPage() {
     const g = S.gameOver, party = M.party(S, S.partyId);
     const h0 = S.history[0], wins = S.elections.filter(e => e.won).length;
     const years = S.turn / 4;
-    const head = g.reason === 'censure' ? 'Le gouvernement renversé' : g.reason === 'primaire' ? 'Désavoué par son propre camp' : wins > 0 ? `Fin de règne après ${wins + 1} campagnes` : 'Battu dès la première élection';
-    const sub = g.reason === 'censure' ? `Une motion de censure adoptée par ${g.yes} députés met fin à ${years.toLocaleString('fr-FR')} ans de pouvoir.`
+    const head = g.reason === 'demission' ? (g.share > 0.5 ? 'Une sortie par la grande porte' : 'Le chef du gouvernement jette l’éponge') : g.reason === 'censure' ? 'Le gouvernement renversé' : g.reason === 'primaire' ? 'Désavoué par son propre camp' : wins > 0 ? `Fin de règne après ${wins + 1} campagnes` : 'Battu dès la première élection';
+    const sub = g.reason === 'demission' ? `${g.leader && g.leader !== 'Vous' ? esc(g.leader) : 'Le chef du gouvernement'} annonce sa démission après ${duration(S.turn)}, crédité de ${pct(g.share)} dans les sondages.` : g.reason === 'censure' ? `Une motion de censure adoptée par ${g.yes} députés met fin à ${duration(S.turn)} de pouvoir.`
       : g.reason === 'primaire' ? `${esc(g.rival)} remporte la primaire et prendra la tête de ${esc(party.name)}.`
-      : `Avec ${pct(g.share, 1)} des voix, ${esc(party.name)} cède le pouvoir après ${years.toLocaleString('fr-FR')} ans.`;
+      : `Avec ${pct(g.share, 1)} des voix, ${esc(party.name)} cède le pouvoir après ${duration(S.turn)}.`;
     const deltas = D.INDICATORS.map(i => ({ i, d: S.ind[i.id] - h0.ind[i.id] })).sort((a, b) => b.d - a.d);
     const best = deltas.slice(0, 3), worst = deltas.slice(-3).reverse();
     const sc = M.score(S);
@@ -1016,6 +1088,8 @@
       ${r.coalitionBreak ? `<div class="sit bad"><b>Rupture de coalition</b><span class="small">${esc(r.coalitionBreak)} quitte la majorité. Vous gouvernez désormais en minorité.</span></div>` : ''}
       ${r.attack ? `<div class="attack"><span class="avatar xs" style="background:${M.party(S, r.attack.party).color}">${esc(r.attack.leader.split(' ').map(x => x[0]).join(''))}</span><span><b>${esc(r.attack.leader)}</b>, chef de l’opposition : « ${esc(r.attack.text)} »</span></div>` : ''}
       ${r.headlines ? `<div><div class="label">À la une</div><div class="unes">${r.headlines.map(hl => `<div class="une t${hl.tone}"><small>${esc(M.MED[hl.media].name)}</small><b>${esc(hl.text)}</b></div>`).join('')}</div></div>` : ''}
+      ${r.referendum ? `<div class="sit ${r.referendum.won ? 'good' : 'bad'}"><b>Référendum : le ${r.referendum.won ? 'oui' : 'non'} l’emporte (${pct(r.referendum.won ? r.referendum.yes : 1 - r.referendum.yes, 1)})</b><span class="small">${esc(r.referendum.name)} · participation ${pct(r.referendum.turnout)}. ${r.referendum.won ? 'La réforme est adoptée.' : 'Un revers personnel qui affaiblit votre autorité.'}</span></div>` : ''}
+      ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000, population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
       ${r.campaignStart ? `<div class="sit good"><b>La campagne est ouverte</b><span class="small">Deux trimestres pour convaincre : meetings, thèmes, régions. Un débat télévisé vous attend.</span></div>` : ''}
       ${r.censure ? `<p class="small"><b>Motion de censure</b> : ${r.censure.yes} voix pour, ${M.MAJORITY} requises. ${r.censure.passed ? 'Adoptée.' : 'Rejetée, la majorité se ressoude.'}</p>` : ''}
       <div class="actions"><span class="pill cap">${I('capital')} +${nf0.format(r.capitalGain || 0)} capital</span><span class="tool-spacer"></span><button class="btn primary big" data-action="close-modal">Continuer</button></div>`;
@@ -1023,7 +1097,7 @@
   function electionModal(res) {
     return `<div class="paper-top"><span class="kicker">Soirée électorale · ${esc(M.quarterLabel(res.turn - 1))}</span></div>
       <div class="result-big ${res.won ? 'good' : 'bad'}">${nf1.format(res.share * 100)}&#8239;%</div>
-      <h2>${res.won ? 'Vous êtes reconduit pour un nouveau mandat.' : 'Les électeurs vous ont congédié.'}</h2>
+      <h2>${res.won ? (res.snap ? 'Coup de poker réussi : la dissolution vous donne un nouveau mandat.' : 'Vous êtes reconduit pour un nouveau mandat.') : (res.snap ? 'La dissolution tourne au désastre.' : 'Les électeurs vous ont congédié.')}</h2>
       <p class="small muted">Participation : ${pct(res.turnout)}.</p>
       ${res.byRegion ? `<div class="elec-map">${hexMap(res.byRegion, { small: true })}<div class="reg-list">${D.REGIONS.map((rg, k) => `<span><i style="background:${supportColor(res.byRegion[k])}"></i>${esc(rg.name)} <b class="num">${nf0.format(res.byRegion[k] * 100)} %</b></span>`).join('')}</div></div>` : ''}
       ${res.promises.length ? `<div><div class="label">Bilan des promesses</div><ul class="clean report-list">${res.promises.map(p => `<li><span class="pill ${p.kept ? 'good' : 'bad'}">${p.kept ? 'Tenue' : 'Rompue'}</span> ${esc(p.name)}</li>`).join('')}</ul></div>` : ''}
@@ -1119,7 +1193,8 @@
           <ul class="clean pc-traits">${p.traits.map(t => `<li class="${t.good ? 'good' : 'bad'}">${I(t.good ? 'check' : 'alert')}<span><b>${esc(t.label)}</b> ${esc(t.text)}</span></li>`).join('')}</ul></div>`; })()}
         <p class="small start-hint">Aucun parti ne vous ressemble ? Créez le vôtre avec « Sur mesure ». Vous pourrez aussi faire évoluer votre ligne en cours de partie, lors d’un congrès.</p>
       </div>
-      <div><h3>Difficulté</h3><div class="choice-grid">${Object.entries(M.DIFFICULTY).map(([id, d]) => `<button class="choice" aria-pressed="${st.difficulty === id}" data-action="setup-diff" data-id="${id}"><b>${esc(d.label)}</b><span>Dette initiale ${Math.round(d.debt * 100)} % du PIB · ${d.start} de capital${id === 'difficile' ? ' · électeurs exigeants' : id === 'facile' ? ' · électeurs indulgents' : ''}</span></button>`).join('')}</div></div>
+      <div><h3>Le pays que vous gouvernez</h3><div class="choice-grid countries">${D.COUNTRIES.map(c => `<button class="choice" aria-pressed="${st.country === c.id}" data-action="setup-country" data-id="${c.id}"><b>${esc(c.name)}</b><span class="c-tag">${esc(c.tag)}</span><span>${esc(c.desc)}</span><span class="c-facts">PIB ${nf0.format(c.gdp)} Md€ · dette ${Math.round(c.debt * 100)} % · ${Math.round((c.demo.ages[3] + c.demo.ages[4]) * 100)} % de plus de 60 ans</span></button>`).join('')}</div></div>
+      <div><h3>Difficulté</h3><div class="choice-grid">${Object.entries(M.DIFFICULTY).map(([id, d]) => `<button class="choice" aria-pressed="${st.difficulty === id}" data-action="setup-diff" data-id="${id}"><b>${esc(d.label)}</b><span>Dette ${d.debt < 1.1 ? 'allégée' : d.debt > 1.1 ? 'alourdie' : 'normale'} · ${d.start} de capital${id === 'difficile' ? ' · électeurs exigeants' : id === 'facile' ? ' · électeurs indulgents' : ''}</span></button>`).join('')}</div></div>
       <div><h3>Promesses de campagne · ${st.promises.length}/3</h3><div class="choice-grid">${D.PROMISES.map(p => `<button class="choice" aria-pressed="${st.promises.includes(p.id)}" data-action="setup-promise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.goal)}</span></button>`).join('')}</div></div>
       <div class="start-foot">
         <button class="btn-end" data-action="start">Prendre ses fonctions</button>
@@ -1217,7 +1292,7 @@
       const nGood = c.traits.filter(t => M.TRAITS[t].good).length, nBad = c.traits.length - nGood;
       if (nGood !== 2 || nBad !== 2) { toast('Choisissez exactement 2 atouts et 2 handicaps pour votre parti.'); return; }
     }
-    S = M.createGame({ partyId: ui.setup.partyId, custom: ui.setup.partyId === 'joueur' ? ui.setup.custom : null, difficulty: ui.setup.difficulty, promises: ui.setup.promises });
+    S = M.createGame({ country: ui.setup.country, partyId: ui.setup.partyId, custom: ui.setup.partyId === 'joueur' ? ui.setup.custom : null, difficulty: ui.setup.difficulty, promises: ui.setup.promises });
     ui.view = 'plateau'; ui.modals = []; ui.sheet = null; ui.draft = {};
     save(); render(); window.scrollTo(0, 0);
   }
@@ -1293,6 +1368,13 @@
       case 'close-sheet': ui.sheet = null; break;
       case 'explore': ui.node = id; ui.view = 'reseau'; ui.sheet = null; resetMainScroll(); break;
       case 'node': ui.node = id; break;
+      case 'setup-country': ui.setup.country = id; break;
+      case 'referendum': { const r = M.callReferendum(S, id, ui.draft[id]); if (!r.ok) toast(r.error); else { delete ui.draft[id]; ui.sheet = null; toast('Référendum annoncé : le pays votera à la fin du trimestre.'); save(); } break; }
+      case 'ref-cancel': M.cancelReferendum(S); toast('Référendum annulé.'); save(); break;
+      case 'fut': ui.sheet = { type: 'future', id }; break;
+      case 'dissolve-go': { const r = M.dissolve(S); if (!r.ok) toast(r.error); else { ui.sheet = null; toast('Assemblée dissoute : élections à la fin du trimestre.'); save(); } break; }
+      case 'relay-go': { const r = M.handOver(S, id); if (!r.ok) toast(r.error); else { ui.sheet = null; toast(`${S.leader} prend la tête du gouvernement.`); save(); } break; }
+      case 'resign-go': { const r = M.resign(S); ui.sheet = null; announceAchievements(S.newAch); ui.modals.push({ type: 'gameover' }); save(); break; }
       case 'custom-trait': { const t = ui.setup.custom.traits; const i = t.indexOf(id); const good = M.TRAITS[id].good; if (i >= 0) t.splice(i, 1); else if (t.filter(x => M.TRAITS[x].good === good).length < 2) t.push(id); else toast(good ? 'Deux atouts au maximum.' : 'Deux handicaps au maximum.'); break; }
       case 'custom-color': ui.setup.custom.color = id; break;
       case 'congress': ui.congress = { ...M.party(S, S.partyId).ideo }; ui.sheet = { type: 'congress' }; break;

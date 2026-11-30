@@ -39,6 +39,13 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Budget crédible** : recettes liées au PIB, taux d’emprunt qui montent avec la dette, crise de la dette.
 - **Arbitrages** (grèves, scandales, épidémies, crises énergétiques…) et **situations** qui se déclenchent
   quand un indicateur franchit un seuil (récession, crise du logement, essor technologique…).
+- **Cinq pays de départ** : démocratie européenne classique, pays riche et vieillissant, pays émergent jeune,
+  pays en crise, pays fracturé. Économie, dette, indicateurs, humeur et pyramide des âges différents.
+- **Démographie** : natalité (allocations familiales, crèches, congé parental, logement, emploi), pyramide des âges
+  qui vieillit année après année, solde migratoire, retraites qui coûtent plus cher quand la population vieillit.
+  Nouveau groupe d’électeurs : les familles.
+- **Référendums** : soumettre une réforme au peuple plutôt qu’au Parlement. Les électeurs votent sur la mesure… et sur vous.
+- **Fins de mandat au choix** : dissolution et élections anticipées, passage de relais à un successeur, démission.
 - **Un parti sur mesure** : réglez votre position sur trois axes (économie, société, écologie), choisissez
   nom, couleur, deux atouts et deux handicaps. Votre doctrine est calculée à partir de votre ligne : une droite
   nationale-libérale, une gauche souverainiste ou un centre écologiste sont possibles. Le parti existant le plus

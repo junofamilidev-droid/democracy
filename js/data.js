@@ -16,7 +16,8 @@
     { id: 'innovation',    name: 'Innovation',        short: 'Innov.',   start: 0.45, desc: "Recherche, technologies, entreprises nouvelles." },
     { id: 'logement',      name: 'Logement',          short: 'Logem.',   start: 0.38, desc: "Accès à un logement abordable." },
     { id: 'libertes',      name: 'Libertés',          short: 'Libert.',  start: 0.60, desc: "Libertés publiques et vie privée." },
-    { id: 'confiance',     name: 'Confiance',         short: 'Conf.',    start: 0.40, desc: "Confiance des citoyens dans les institutions. Rapporte du capital politique." }
+    { id: 'confiance',     name: 'Confiance',         short: 'Conf.',    start: 0.40, desc: "Confiance des citoyens dans les institutions. Rapporte du capital politique." },
+    { id: 'natalite',      name: 'Natalité',          short: 'Natal.',   start: 0.42, desc: "Envie et possibilité d'avoir des enfants. Agit lentement sur la population active et le poids des retraites." }
   ];
 
   // Liens entre indicateurs : cible[to] += w * (valeur[from] - 0.5)
@@ -33,7 +34,10 @@
     { from: 'securite',   to: 'confiance',  w: 0.15 },
     { from: 'egalite',    to: 'confiance',  w: 0.10 },
     { from: 'economie',   to: 'logement',   w: -0.10 },
-    { from: 'emploi',     to: 'confiance',  w: 0.10 }
+    { from: 'emploi',     to: 'confiance',  w: 0.10 },
+    { from: 'logement',   to: 'natalite',   w: 0.20 },
+    { from: 'emploi',     to: 'natalite',   w: 0.15 },
+    { from: 'confiance',  to: 'natalite',   w: 0.08 }
   ];
 
   // ---------------------------------------------------------------------------
@@ -140,6 +144,19 @@
       fx: { logement: 0.10, economie: -0.03 },
       grp: { jeunes: 0.25, precaires: 0.10, classeMoyenne: 0.05, entrepreneurs: -0.15, conservateurs: -0.15 } },
 
+    { id: 'allocations_familiales', cat: 'social', name: 'Allocations familiales', start: 0.4, cost: 35, pc: 8, lag: 0.3,
+      axis: { econ: -0.4, social: 0.3 }, desc: 'Aides versées aux familles selon le nombre d’enfants.',
+      fx: { natalite: 0.18, egalite: 0.05 },
+      grp: { familles: 0.40, precaires: 0.10, conservateurs: 0.08, entrepreneurs: -0.05 } },
+    { id: 'creches', cat: 'social', name: 'Crèches et garde d’enfants', start: 0.3, cost: 15, pc: 6, lag: 0.2,
+      axis: { econ: -0.4, social: -0.3 }, desc: 'Places en crèche, assistantes maternelles, garde périscolaire.',
+      fx: { natalite: 0.12, emploi: 0.04, egalite: 0.03 },
+      grp: { familles: 0.30, jeunes: 0.10, classeMoyenne: 0.08 } },
+    { id: 'conge_parental', cat: 'social', name: 'Congé parental', start: 0.3, cost: 8, pc: 8, lag: 0.4,
+      axis: { econ: -0.5, social: -0.2 }, desc: 'Durée et indemnisation du congé à la naissance, pour les deux parents.',
+      fx: { natalite: 0.10, sante: 0.02, economie: -0.02 },
+      grp: { familles: 0.30, jeunes: 0.10, progressistes: 0.08, entrepreneurs: -0.15 } },
+
     // Santé & éducation
     { id: 'hopital', cat: 'services', name: 'Hôpital public', start: 0.5, cost: 120, pc: 8, lag: 0.3,
       axis: { econ: -0.5 }, desc: 'Lits, soignants, équipements des hôpitaux publics.',
@@ -152,7 +169,7 @@
     { id: 'ecoles', cat: 'services', name: 'Écoles', start: 0.5, cost: 80, pc: 8, lag: 0.12,
       axis: { econ: -0.4 }, desc: 'Enseignants, classes, rémunérations dans le primaire et le secondaire.',
       fx: { education: 0.25, egalite: 0.05 },
-      grp: { fonctionnaires: 0.25, jeunes: 0.15, classeMoyenne: 0.10 } },
+      grp: { fonctionnaires: 0.25, jeunes: 0.15, classeMoyenne: 0.10, familles: 0.15 } },
     { id: 'universites', cat: 'services', name: 'Universités', start: 0.4, cost: 30, pc: 6, lag: 0.12,
       axis: { econ: -0.3 }, desc: 'Moyens de l’enseignement supérieur et bourses.',
       fx: { education: 0.12, innovation: 0.10 },
@@ -238,6 +255,7 @@
     { id: 'progressistes', name: 'Progressistes', mood: 0.00, w: { egalite: 0.45, libertes: 0.35, environnement: 0.15 }, ideo: { econ: -0.6, social: -0.9, eco: 0.4 } },
     { id: 'fonctionnaires', name: 'Agents publics', mood: 0.05, w: { confiance: 0.2, education: 0.2, sante: 0.2 }, ideo: { econ: -0.5, social: -0.2, eco: 0.2 } },
     { id: 'ruraux', name: 'Ruraux', mood: -0.05, w: { economie: 0.2, sante: 0.25, emploi: 0.2 }, ideo: { econ: 0.2, social: 0.5, eco: -0.3 } },
+    { id: 'familles', name: 'Familles', mood: 0.00, w: { natalite: 0.25, logement: 0.3, education: 0.3, sante: 0.2, securite: 0.1 }, ideo: { econ: -0.1, social: 0.3, eco: 0.1 } },
     { id: 'precaires', name: 'Précaires', mood: -0.15, w: { egalite: 0.45, emploi: 0.35, logement: 0.35 }, ideo: { econ: -0.9, social: 0, eco: 0 } }
   ];
 
@@ -325,6 +343,8 @@
       check: s => s.ind.sante >= 0.62, progress: s => s.ind.sante / 0.62 },
     { id: 'logement', name: 'Un toit pour chacun', goal: 'Logement ≥ 55 %', groups: ['jeunes', 'precaires', 'classeMoyenne'],
       check: s => s.ind.logement >= 0.55, progress: s => s.ind.logement / 0.55 },
+    { id: 'natalite', name: 'Relancer la natalité', goal: 'Natalité ≥ 55 %', groups: ['familles', 'conservateurs'],
+      check: s => s.ind.natalite >= 0.55, progress: s => s.ind.natalite / 0.55 },
     { id: 'justice', name: 'Justice sociale', goal: 'Égalité ≥ 60 %', groups: ['progressistes', 'ouvriers', 'precaires'],
       check: s => s.ind.egalite >= 0.60, progress: s => s.ind.egalite / 0.60 }
   ];
@@ -351,6 +371,10 @@
       text: 'Abstention record, complotisme, rejet des élus.', fx: { securite: -0.02 }, grp: { classeMoyenne: -0.05, jeunes: -0.05 }, capital: -2 },
     { id: 'greve', name: 'Mouvement de grève', bad: true, on: s => s.mood.fonctionnaires + s.mood.ouvriers < -0.8 + (s.strikeMod || 0), off: s => s.mood.fonctionnaires + s.mood.ouvriers > -0.6 + (s.strikeMod || 0),
       text: 'Transports et écoles paralysés.', fx: { economie: -0.04 }, grp: { classeMoyenne: -0.06 }, capital: -2 },
+    { id: 'hiver_demo', name: 'Hiver démographique', bad: true, on: s => s.ind.natalite < 0.28, off: s => s.ind.natalite > 0.34,
+      text: 'Les maternités ferment, les écoles se vident.', fx: { economie: -0.02, confiance: -0.02 }, grp: { familles: -0.15, conservateurs: -0.08, retraites: -0.05 } },
+    { id: 'baby_boom', name: 'Baby-boom', bad: false, on: s => s.ind.natalite > 0.64, off: s => s.ind.natalite < 0.58,
+      text: 'Les naissances repartent nettement à la hausse.', fx: { confiance: 0.02 }, grp: { familles: 0.12, conservateurs: 0.05 } },
     { id: 'boom_tech', name: 'Essor technologique', bad: false, on: s => s.ind.innovation > 0.70, off: s => s.ind.innovation < 0.64,
       text: 'Les jeunes pousses se multiplient et attirent les capitaux.', fx: { economie: 0.05, emploi: 0.02 }, grp: { entrepreneurs: 0.10, jeunes: 0.05 } },
     { id: 'age_or', name: 'Âge d’or', bad: false, on: s => s.ind.economie > 0.70 && s.ind.emploi > 0.65, off: s => s.ind.economie < 0.62 || s.ind.emploi < 0.58,
@@ -466,7 +490,7 @@
     crise_logement: { key: 'logement', on: 0.28, off: 0.34 }, insecurite: { key: 'securite', on: 0.30, off: 0.36 },
     deserts_medicaux: { key: 'sante', on: 0.32, off: 0.38 }, pollution: { key: 'environnement', on: 0.25, off: 0.31 },
     crise_dette: { key: 'debtRatio', on: 1.55, off: 1.45 }, defiance: { key: 'confiance', on: 0.25, off: 0.31 },
-    greve: { key: 'greve', on: -0.8, off: -0.6 }, boom_tech: { key: 'innovation', on: 0.70, off: 0.64 },
+    greve: { key: 'greve', on: -0.8, off: -0.6 }, hiver_demo: { key: 'natalite', on: 0.28, off: 0.34 }, baby_boom: { key: 'natalite', on: 0.64, off: 0.58 }, boom_tech: { key: 'innovation', on: 0.70, off: 0.64 },
     age_or: { key: 'economie', on: 0.70, off: 0.62 }, pays_vert: { key: 'environnement', on: 0.72, off: 0.66 }
   };
   SITUATIONS.forEach(s => { s.watch = WATCH[s.id]; });
@@ -504,7 +528,7 @@
     { id: 'capitale', letter: 'C', name: 'Région capitale', pop: 0.20, desc: 'Métropole jeune et diplômée, sièges des grandes entreprises.', bias: { progressistes: 1.6, jeunes: 1.5, entrepreneurs: 1.4, fonctionnaires: 1.3, ruraux: 0.1, conservateurs: 0.7 } },
     { id: 'nord', letter: 'N', name: 'Nord industriel', pop: 0.13, desc: 'Vieux bassin ouvrier frappé par les fermetures d’usines.', bias: { ouvriers: 1.7, precaires: 1.6, ruraux: 0.8, entrepreneurs: 0.7 } },
     { id: 'est', letter: 'E', name: 'Plaines de l’Est', pop: 0.12, desc: 'Industrie, frontière, inquiétudes sur la sécurité.', bias: { ouvriers: 1.3, conservateurs: 1.4, ruraux: 1.3 } },
-    { id: 'ouest', letter: 'O', name: 'Bocage de l’Ouest', pop: 0.13, desc: 'Classes moyennes, villes moyennes, tradition de modération.', bias: { classeMoyenne: 1.3, retraites: 1.2, ecologistes: 1.2 } },
+    { id: 'ouest', letter: 'O', name: 'Bocage de l’Ouest', pop: 0.13, desc: 'Classes moyennes, villes moyennes, tradition de modération.', bias: { classeMoyenne: 1.3, retraites: 1.2, ecologistes: 1.2, familles: 1.25 } },
     { id: 'vallee', letter: 'V', name: 'Vallée centrale', pop: 0.10, desc: 'Cœur agricole du pays, villages et bourgs.', bias: { ruraux: 2.2, retraites: 1.3, conservateurs: 1.3, jeunes: 0.7 } },
     { id: 'littoral', letter: 'L', name: 'Littoral', pop: 0.10, desc: 'Côtes touristiques et ports, très sensibles à l’environnement.', bias: { ecologistes: 1.6, retraites: 1.3, jeunes: 1.1 } },
     { id: 'sud', letter: 'S', name: 'Midi', pop: 0.14, desc: 'Soleil, retraités, chômage élevé dans les quartiers.', bias: { retraites: 1.5, conservateurs: 1.5, precaires: 1.2 } },
@@ -517,7 +541,7 @@
   const MEDIA = [
     { id: 'quotidien', name: 'Le Quotidien', kind: 'Presse de centre gauche', ideo: { econ: -0.5, social: -0.5, eco: 0.3 }, audience: { progressistes: 0.5, fonctionnaires: 0.4, jeunes: 0.2, classeMoyenne: 0.2 } },
     { id: 'echo', name: 'L’Écho des affaires', kind: 'Presse économique libérale', ideo: { econ: 0.7, social: 0.3, eco: -0.1 }, audience: { entrepreneurs: 0.6, retraites: 0.3, conservateurs: 0.3, classeMoyenne: 0.2 } },
-    { id: 'tele', name: 'Info 24', kind: 'Chaîne d’information continue', ideo: { econ: 0.1, social: 0.5, eco: -0.2 }, audience: { retraites: 0.5, ruraux: 0.4, ouvriers: 0.4, classeMoyenne: 0.3, conservateurs: 0.3 } },
+    { id: 'tele', name: 'Info 24', kind: 'Chaîne d’information continue', ideo: { econ: 0.1, social: 0.5, eco: -0.2 }, audience: { retraites: 0.5, ruraux: 0.4, ouvriers: 0.4, classeMoyenne: 0.3, conservateurs: 0.3, familles: 0.3 } },
     { id: 'reseaux', name: 'Réseaux sociaux', kind: 'Plateformes, influenceurs', ideo: { econ: -0.2, social: -0.3, eco: 0.4 }, audience: { jeunes: 0.7, precaires: 0.4, ecologistes: 0.4 }, volatile: true }
   ];
   const POLLSTERS = [
@@ -619,10 +643,33 @@
     { id: 'debatteur', name: 'Débatteur', desc: 'Remporter nettement le débat télévisé.', icon: 'megaphone' },
     { id: 'primaire', name: 'Patron du parti', desc: 'Battre son rival interne.', icon: 'swords' },
     { id: 'mains_propres', name: 'Mains propres', desc: 'Atteindre 70 en confiance.', icon: 'handshake' },
+    { id: 'baby_boom', name: 'Baby-boom', desc: 'Déclencher un baby-boom.', icon: 'natalite' },
+    { id: 'referendum', name: 'Le peuple a parlé', desc: 'Gagner un référendum.', icon: 'participation' },
+    { id: 'dissolution', name: 'Coup de poker', desc: 'Gagner une élection anticipée.', icon: 'justice' },
+    { id: 'sortie', name: 'Sortie par la grande porte', desc: 'Quitter le pouvoir de vous-même avec plus de 50 % dans les sondages.', icon: 'door' },
     { id: 'presse', name: 'Chouchou des médias', desc: 'Avoir tous les médias favorables en même temps.', icon: 'journal' }
   ];
 
-  const DATA = { MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+
+  // ---------------------------------------------------------------------------
+  // Pays de départ
+  //  ind : valeurs de départ des indicateurs (les autres gardent leur défaut)
+  //  demo : parts de la population par tranche d'âge (0-19, 20-39, 40-59, 60-79, 80+), population en millions
+  // ---------------------------------------------------------------------------
+  const COUNTRIES = [
+    { id: 'standard', name: 'Une démocratie européenne', tag: 'Équilibré', desc: 'Économie moyenne, dette élevée, population vieillissante. Le point de départ classique.',
+      gdp: 2600, debt: 1.10, deficit: 0.035, ind: {}, mood: {}, demo: { pop: 60, ages: [0.22, 0.24, 0.26, 0.21, 0.07] } },
+    { id: 'riche', name: 'Un pays riche et vieillissant', tag: 'Prospère mais âgé', desc: 'Peu de dette, industrie de pointe, mais les berceaux sont vides et les retraites pèsent lourd.',
+      gdp: 3300, debt: 0.70, deficit: 0.015, ind: { economie: 0.55, emploi: 0.60, innovation: 0.60, confiance: 0.52, natalite: 0.28, egalite: 0.50, logement: 0.42 }, mood: { retraites: 0.08, jeunes: -0.08 }, demo: { pop: 62, ages: [0.17, 0.21, 0.27, 0.25, 0.10] } },
+    { id: 'emergent', name: 'Un pays émergent', tag: 'Jeune et pauvre', desc: 'Croissance forte et population jeune, mais services publics fragiles et fortes inégalités.',
+      gdp: 1500, debt: 0.55, deficit: 0.03, ind: { economie: 0.62, emploi: 0.42, sante: 0.38, education: 0.40, securite: 0.40, environnement: 0.35, egalite: 0.30, innovation: 0.36, confiance: 0.35, natalite: 0.68, logement: 0.32 }, mood: { jeunes: 0.05, precaires: -0.1 }, demo: { pop: 58, ages: [0.33, 0.31, 0.21, 0.12, 0.03] } },
+    { id: 'crise', name: 'Un pays en crise', tag: 'Difficile', desc: 'Sortie de récession, chômage massif, dette record et colère dans la rue.',
+      gdp: 2200, debt: 1.55, deficit: 0.06, ind: { economie: 0.30, emploi: 0.35, confiance: 0.27, securite: 0.40, logement: 0.30, natalite: 0.35 }, mood: { ouvriers: -0.1, precaires: -0.1, classeMoyenne: -0.05 }, demo: { pop: 59, ages: [0.20, 0.24, 0.27, 0.22, 0.07] } },
+    { id: 'fracture', name: 'Un pays fracturé', tag: 'Polarisé', desc: 'Métropoles prospères, campagnes délaissées, inégalités et défiance au plus haut.',
+      gdp: 2700, debt: 1.0, deficit: 0.04, ind: { egalite: 0.30, confiance: 0.30, securite: 0.42, libertes: 0.55, innovation: 0.52 }, mood: { ruraux: -0.12, precaires: -0.1, progressistes: 0.05, entrepreneurs: 0.05 }, demo: { pop: 61, ages: [0.21, 0.24, 0.26, 0.22, 0.07] } }
+  ];
+
+  const DATA = { COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
