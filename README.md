@@ -39,7 +39,14 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Budget crédible** : recettes liées au PIB, taux d’emprunt qui montent avec la dette, crise de la dette.
 - **Arbitrages** (grèves, scandales, épidémies, crises énergétiques…) et **situations** qui se déclenchent
   quand un indicateur franchit un seuil (récession, crise du logement, essor technologique…).
-- Quatre partis jouables, trois niveaux de difficulté, mobile et thème sombre.
+- **Une ligne politique à incarner** : six partis de l’extrême gauche à l’extrême droite, chacun avec
+  sa doctrine (mesures-marqueurs), ses atouts et ses handicaps (syndicats alliés, défiance des marchés,
+  contre-pouvoirs vigilants, isolement diplomatique…). La **cohérence** entre votre action et votre ligne
+  mobilise ou démobilise votre base, tient vos députés, et peut provoquer une scission. Votre **position réelle**
+  sur l’échiquier, calculée à partir de vos politiques, décide aussi quels électeurs vous suivent.
+- **Statistiques interactives** : courbes de chaque indicateur avec prévision, soutien par groupe dans le temps,
+  budget et dette, boussole politique avec la trajectoire de votre gouvernement.
+- Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure
 

@@ -4,7 +4,7 @@
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.MANDAT_DATA;
   const { INDICATORS, LINKS, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS, MINISTRIES, FIRST_NAMES, LAST_NAMES } = D;
 
-  const VERSION = 2;
+  const VERSION = 3;
   const TERM = 16;           // trimestres par mandat
   const SEATS = 400;
   const MAJORITY = 201;
@@ -128,7 +128,10 @@
     let r = 0.02 + 0.04 * Math.max(0, ratio - 0.9);
     s.ratePremiums.forEach(p => { r += p.value; });
     if (s.situations.crise_dette) r += SIT.crise_dette.rate;
-    return r;
+    if (hasTrait(s, 'markets')) r += 0.008;
+    if (hasTrait(s, 'business')) r -= 0.004;
+    if (hasTrait(s, 'isolated')) r += 0.003;
+    return Math.max(0.005, r);
   }
 
   // --------------------------------------------------------------------------- indicateurs
@@ -152,6 +155,8 @@
     parts.economie.push({ kind: 'macro', label: 'Poids de la dette', value: -0.25 * Math.max(0, ratio - 1.0) });
     parts.confiance.push({ kind: 'macro', label: 'Poids de la dette', value: -0.15 * Math.max(0, ratio - 1.2) });
     parts.confiance.push({ kind: 'macro', label: 'Promesses tenues / rompues', value: s.promiseTrust || 0 });
+    if (hasTrait(s, 'citizen')) parts.confiance.push({ kind: 'policy', id: 'participation', label: 'Démocratie participative (savoir-faire du parti)', value: 0.06 * s.eff.participation });
+    if (s.calibrated && hasTrait(s, 'isolated')) parts.economie.push({ kind: 'macro', label: 'Isolement diplomatique', value: -0.02 });
     return parts;
   }
   function targets(s) {
@@ -169,12 +174,13 @@
     GROUPS.forEach(g => {
       parts[g.id].push({ kind: 'base', label: 'Humeur de fond', value: s.groupBase[g.id] });
       Object.entries(g.w).forEach(([k, w]) => parts[g.id].push({ kind: 'ind', id: k, label: IND[k].name, value: w * (s.ind[k] - 0.5) * IND_SENS }));
-      if (DEBT_SENS[g.id]) parts[g.id].push({ kind: 'debt', label: 'Niveau de la dette', value: -DEBT_SENS[g.id] * (s.debt / s.gdp - 1) });
+      if (DEBT_SENS[g.id]) parts[g.id].push({ kind: 'debt', label: 'Niveau de la dette', value: -DEBT_SENS[g.id] * (hasTrait(s, 'spender') && (g.id === 'entrepreneurs' || g.id === 'retraites') ? 1.3 : 1) * (s.debt / s.gdp - 1) });
     });
     POLICIES.forEach(p => Object.entries(p.grp).forEach(([gid, w]) => {
       const v = w * s.pol[p.id];
       if (Math.abs(v) > 1e-6) parts[gid].push({ kind: 'policy', id: p.id, label: p.name, value: v });
     }));
+    if (hasTrait(s, 'rural')) parts.ruraux.push({ kind: 'policy', id: 'taxe_carbone', label: 'Taxe carbone (méfiance envers votre parti)', value: -0.15 * s.pol.taxe_carbone });
     Object.keys(s.situations).forEach(id => Object.entries(SIT[id].grp || {}).forEach(([gid, v]) => parts[gid].push({ kind: 'situation', id, label: SIT[id].name, value: v })));
     Object.entries(s.moodTemp).forEach(([gid, v]) => { if (Math.abs(v) > 0.003) parts[gid].push({ kind: 'event', label: 'Événements récents', value: v }); });
     Object.values(s.cabinet || {}).forEach(m => m.sympathy.forEach(gid => parts[gid].push({ kind: 'minister', id: m.id, label: 'Ministre : ' + m.name, value: 0.04 })));
@@ -192,16 +198,71 @@
   function threshold(s) {
     return DIFFICULTY[s.difficulty].thr + Math.min(0.06, 0.0025 * s.turn);
   }
+  // affinité de chaque groupe : étiquette du parti + politique réellement menée + mobilisation de la base
   function partyAffinity(s) {
     const party = PARTY[s.partyId];
-    return Object.fromEntries(GROUPS.map(g => [g.id, 0.16 * similarity(g.ideo, party.ideo)]));
+    const pos = govPosition(s);
+    const wide = hasTrait(s, 'wide');
+    const coh = coherence(s);
+    const w = honeymoon(s);
+    const mob = 0.10 * (coh - 0.5) * w * (hasTrait(s, 'base') ? 2 : 1);
+    return Object.fromEntries(GROUPS.map(g => {
+      const label = similarity(g.ideo, party.ideo);
+      let a = (wide ? 0.05 : 0.10) * label + (wide ? 0.15 : 0.10) * similarity(g.ideo, pos);
+      if (label > 0.12) a += mob;
+      return [g.id, a];
+    }));
+  }
+  function affinityParts(s, gid) {
+    const party = PARTY[s.partyId];
+    const pos = govPosition(s);
+    const wide = hasTrait(s, 'wide');
+    const label = similarity(GRP[gid].ideo, party.ideo);
+    const out = [
+      { kind: 'party', label: 'Proximité avec votre parti', value: (wide ? 0.05 : 0.10) * label },
+      { kind: 'position', label: 'Proximité avec votre politique réelle', value: (wide ? 0.15 : 0.10) * similarity(GRP[gid].ideo, pos) }
+    ];
+    if (label > 0.12) out.push({ kind: 'base', label: 'Mobilisation de la base (cohérence)', value: 0.10 * (coherence(s) - 0.5) * honeymoon(s) * (hasTrait(s, 'base') ? 2 : 1) });
+    return out;
+  }
+
+  // --------------------------------------------------------------------------- ligne politique
+  function hasTrait(s, id) { const p = PARTY[s.partyId]; return !!(p && p.traits && p.traits.some(t => t.id === id)); }
+  function honeymoon(s) { return clamp((s.turn - 3) / 8, 0, 1); }
+  function partyIdeal(s, pid, partyId) {
+    const party = PARTY[partyId || s.partyId];
+    if (party.doctrine && party.doctrine[pid] !== undefined) return { level: party.doctrine[pid], doctrine: true };
+    const ax = POL[pid].axis;
+    const dot = (ax.econ || 0) * party.ideo.econ + (ax.social || 0) * party.ideo.social + (ax.eco || 0) * party.ideo.eco;
+    if (Math.abs(dot) < 0.2) return null;
+    return { level: clamp(Math.round((POL[pid].start + 0.4 * dot) * 10) / 10, 0, 1), doctrine: false };
+  }
+  function coherence(s, partyId) {
+    let err = 0, wt = 0;
+    POLICIES.forEach(p => {
+      const id = partyIdeal(s, p.id, partyId);
+      if (!id) return;
+      const w = id.doctrine ? 3 : 1;
+      err += w * Math.abs(s.pol[p.id] - id.level); wt += w;
+    });
+    return wt ? clamp(1 - (err / wt) / 0.5, 0, 1) : 0.5;
+  }
+  const POS_BASE = { econ: 0.05, social: 0, eco: 0.1 };
+  function govPosition(s) {
+    const out = {};
+    ['econ', 'social', 'eco'].forEach(k => {
+      let num = 0, den = 0;
+      POLICIES.forEach(p => { const a = p.axis[k] || 0; if (!a) return; num += a * (s.pol[p.id] - p.start); den += Math.abs(a); });
+      out[k] = clamp(POS_BASE[k] + (den ? 3.5 * num / den : 0), -1, 1);
+    });
+    return out;
   }
   function poll(s, moodOverride, extra) {
     const V = voters(s.seed);
     const m = moodOverride || s.mood;
     const aff = partyAffinity(s);
     const thr = threshold(s);
-    const glob = 0.3 * (s.ind.confiance - 0.5);
+    const glob = 0.3 * (s.ind.confiance - 0.5) + 0.012;
     let yes = 0, tot = 0;
     const gYes = {}, gTot = {};
     GROUPS.forEach(g => { gYes[g.id] = 0; gTot[g.id] = 0; });
@@ -233,7 +294,7 @@
     factions(s).forEach(f => {
       const a = similarity(p.axis, PARTY[f.id].ideo) * 2 * delta * 5; // >0 : va dans leur sens
       let base = f.role === 'gouvernement' ? 3.2 * s.loyalty - 0.6 : f.role === 'coalition' ? 0.9 + 1.2 * (s.loyalty - 0.5) : -1.3;
-      if (opts.negotiate) base += 0.9;
+      if (opts.negotiate) base += hasTrait(s, 'broker') ? 1.2 : 0.9;
       const pr = sigmoid(base + 1.3 * a);
       res.factions.push({ ...f, p: pr, a });
       res.yes += f.seats * pr;
@@ -249,22 +310,30 @@
     const d = Math.abs(to - from);
     if (d < 1e-9) return 0;
     const m = s.cabinet && s.cabinet[p.cat];
-    const mult = m ? 1.2 - 0.4 * m.comp : 1;
+    let mult = m ? 1.2 - 0.4 * m.comp : 1;
+    if (hasTrait(s, 'services') && (p.cat === 'services' || p.cat === 'social')) mult *= 0.75;
+    if (hasTrait(s, 'green') && p.cat === 'ecologie') mult *= 0.6;
+    if (hasTrait(s, 'business') && (p.cat === 'economie' || p.cat === 'fiscalite')) mult *= 0.75;
+    if (hasTrait(s, 'order') && p.cat === 'securite') mult *= 0.75;
     return Math.ceil((p.pc * d * 1.1 + 1 + (from === 0 ? 3 : 0) + (to === 0 ? 2 : 0)) * mult);
   }
   const FORCE_COST = 12;
   const NEGOTIATE_COST = 4;
+  function negotiateCost(s) { return hasTrait(s, 'broker') ? 2 : NEGOTIATE_COST; }
 
   function allocateSeats(s, share) {
     const others = PARTIES.filter(p => p.id !== s.partyId);
     others.sort((a, b) => similarity(PARTY[s.partyId].ideo, b.ideo) - similarity(PARTY[s.partyId].ideo, a.ideo));
     const partner = others[0];
     const mine = Math.round(SEATS * clamp(share * 0.78 + (share > 0.5 ? 0.13 : 0), 0.05, 0.85));
-    const partnerSeats = Math.round(SEATS * 0.12);
+    const partnerSeats = Math.round(SEATS * (hasTrait(s, 'isolated') ? 0.08 : 0.12));
     const rest = SEATS - mine - partnerSeats;
     const seats = { [s.partyId]: mine, [partner.id]: partnerSeats };
-    const o1 = Math.round(rest * 0.56);
-    seats[others[1].id] = o1; seats[others[2].id] = rest - o1;
+    const opp = others.slice(1).reverse(); // du plus opposé au plus proche
+    const weights = [0.34, 0.27, 0.22, 0.17].slice(0, opp.length);
+    const tw = weights.reduce((a, b) => a + b, 0);
+    let left = rest;
+    opp.forEach((p, i) => { const n = i === opp.length - 1 ? left : Math.round(rest * weights[i] / tw); seats[p.id] = n; left -= n; });
     s.seats = seats;
     s.coalition = [partner.id];
   }
@@ -306,6 +375,8 @@
     s.promises = promisesSaved;
     s.mood = moods(s).m;
 
+    s.strikeMod = hasTrait(s, 'unions') ? (s.partyId === 'rupture' ? -0.5 : -0.3) : hasTrait(s, 'unions_hostile') ? 0.25 : 0;
+    s.calibrated = true;
     allocateSeats(s, 0.53);
     const pl = poll(s);
     s.poll = pl.value;
@@ -318,7 +389,9 @@
   function pushHistory(s, fin) {
     s.history.push({
       turn: s.turn, poll: round(s.poll, 4), debtRatio: round(s.debt / s.gdp, 4), balance: round(fin.balance, 1),
-      gdp: round(s.gdp, 1), greve: round((s.mood.fonctionnaires || 0) + (s.mood.ouvriers || 0), 3), ind: Object.fromEntries(INDICATORS.map(i => [i.id, round(s.ind[i.id], 4)]))
+      gdp: round(s.gdp, 1), rev: round(fin.revenue, 1), spend: round(fin.spending, 1), coh: round(coherence(s), 3),
+      pos: (() => { const p = govPosition(s); return { econ: round(p.econ, 3), social: round(p.social, 3), eco: round(p.eco, 3) }; })(),
+      grp: (() => { const b = poll(s).byGroup; return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, round(v, 3)])); })(), greve: round((s.mood.fonctionnaires || 0) + (s.mood.ouvriers || 0), 3), ind: Object.fromEntries(INDICATORS.map(i => [i.id, round(s.ind[i.id], 4)]))
     });
   }
 
@@ -382,7 +455,7 @@
     to = clamp(Math.round(to * 10) / 10, 0, 1);
     if (!POL[policyId]) return { ok: false, error: 'Politique inconnue.' };
     if (s.bills.some(b => b.id === policyId)) return { ok: false, error: 'Un projet sur ce sujet est déjà à l’ordre du jour.' };
-    const cost = billCost(s, policyId, to) + (opts.force ? FORCE_COST : 0) + (opts.negotiate ? NEGOTIATE_COST : 0);
+    const cost = billCost(s, policyId, to) + (opts.force ? FORCE_COST : 0) + (opts.negotiate ? negotiateCost(s) : 0);
     if (cost === 0) return { ok: false, error: 'Aucun changement.' };
     if (cost > s.capital) return { ok: false, error: `Capital politique insuffisant (${cost} requis).` };
     s.capital -= cost;
@@ -412,6 +485,20 @@
         passed = yes >= MAJORITY;
       }
       const mine = sup.factions.find(f => f.role === 'gouvernement');
+      let censored = false;
+      if (passed && hasTrait(s, 'courts') && (p.fx.libertes || 0) * (b.to - b.from) < 0 && rand(s) < 0.35) {
+        passed = false; censored = true;
+        log(s, 'vote-ko', `${p.name} : la Cour constitutionnelle censure la loi, jugée contraire aux libertés fondamentales.`);
+      }
+      if (passed && hasTrait(s, 'markets') && ['impot_fortune', 'impot_societes', 'nationalisations'].includes(b.id) && b.to > b.from) {
+        s.ind.economie = clamp(s.ind.economie - 0.04 * (b.to - b.from) * 5, 0.01, 0.99);
+        log(s, 'crise', `Fuite des capitaux après la loi « ${p.name} » : la croissance accuse le coup.`);
+      }
+      if (censored) {
+        s.stats.billsFailed++;
+        report.votes.push({ id: b.id, name: p.name, from: b.from, to: b.to, passed: false, yes, force: b.force, censored: true });
+        return;
+      }
       if (passed) {
         s.pol[b.id] = b.to;
         s.stats.billsPassed++;
@@ -549,13 +636,27 @@
     s.poll = poll(s).value;
 
     // capital et fidélité
-    let gain = 3 + 10 * (s.poll - 0.4) + 6 * (s.ind.confiance - 0.5) + DIFFICULTY[s.difficulty].capital;
+    const coh = coherence(s), hw = honeymoon(s);
+    let gain = 3 + 10 * (s.poll - 0.4) + 6 * (s.ind.confiance - 0.5) + DIFFICULTY[s.difficulty].capital + 3 * (coh - 0.5) * hw;
     Object.keys(s.situations).forEach(id => { gain += SIT[id].capital || 0; });
     gain = Math.max(1, gain);
     s.capital = clamp(s.capital + gain, 0, 60);
     report.capitalGain = gain;
     updateCabinet(s, report);
-    s.loyalty = clamp(s.loyalty + ((0.55 + 0.8 * (s.poll - 0.45)) - s.loyalty) * 0.08, 0, 1);
+    const pollW = hasTrait(s, 'soft') ? 1.3 : 0.8;
+    s.loyalty = clamp(s.loyalty + ((0.55 + pollW * (s.poll - 0.45) + 0.4 * (coh - 0.5) * hw) - s.loyalty) * 0.08, 0, 1);
+    // scission : des députés quittent un parti qui renie sa ligne
+    if (hw > 0.5 && coh < 0.3 && s.loyalty < 0.55 && rand(s) < 0.15) {
+      const n = Math.round((s.seats[s.partyId] || 0) * 0.12);
+      const dest = PARTIES.filter(p => p.id !== s.partyId && !s.coalition.includes(p.id))
+        .sort((a, b) => similarity(PARTY[s.partyId].ideo, b.ideo) - similarity(PARTY[s.partyId].ideo, a.ideo))[0];
+      if (n > 0 && dest) {
+        s.seats[s.partyId] -= n; s.seats[dest.id] = (s.seats[dest.id] || 0) + n;
+        s.loyalty = clamp(s.loyalty - 0.05, 0, 1);
+        report.split = { n, to: dest.name };
+        log(s, 'crise', `Scission : ${n} députés quittent ${PARTY[s.partyId].name} pour rejoindre ${dest.name}, en dénonçant l’abandon de la ligne du parti.`);
+      }
+    }
 
     s.turn++;
     pushHistory(s, fin);
@@ -622,7 +723,7 @@
     const V = voters(s.seed).list;
     const aff = partyAffinity(s);
     const thr = threshold(s);
-    const glob = 0.3 * (s.ind.confiance - 0.5);
+    const glob = 0.3 * (s.ind.confiance - 0.5) + 0.012;
     const out = [];
     const step = V.length / n;
     for (let i = 0; i < n; i++) {
@@ -696,7 +797,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, similarity, voterSample, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, similarity, voterSample, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

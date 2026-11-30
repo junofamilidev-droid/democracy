@@ -6,12 +6,12 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v2';
+  const SAVE_KEY = 'mandat-save-v3';
 
   // ------------------------------------------------------------------ état d’interface
   let S = null;
   const ui = {
-    view: 'plateau', node: 'ind:economie', draft: {}, sheet: null, modals: [],
+    view: 'plateau', node: 'ind:economie', statInd: ['economie', 'emploi', 'confiance'], statGrp: null, statTab: 'ind', draft: {}, sheet: null, modals: [],
     setup: { partyId: 'centre', difficulty: 'normal', promises: ['chomage'] }, toast: null, sideOpen: false
   };
 
@@ -115,6 +115,8 @@
   // ------------------------------------------------------------------ bandeau + navigation
   const NAV = [
     { id: 'plateau', name: 'Plateau', icon: 'dashboard' },
+    { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
+    { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
     { id: 'budget', name: 'Budget', icon: 'budget' },
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
@@ -129,6 +131,7 @@
     return `
     <header class="band"><div class="band-inner gutter">
       <div class="brand"><b>Mandat</b><span>${esc(M.quarterLabel(S.turn))} · mandat ${S.term}</span></div>
+      <button class="party-chip" data-action="view" data-id="ligne" style="--pc:${M.PARTY[S.partyId].color}" title="Cohérence avec la ligne du parti"><i></i><span><b>${esc(M.PARTY[S.partyId].short)}</b><small>${esc(M.PARTY[S.partyId].spectrum)}</small></span><span class="coh-mini ${M.coherence(S) >= 0.6 ? 'good' : M.coherence(S) >= 0.4 ? 'warn' : 'bad'}">${Math.round(M.coherence(S) * 100)}</span></button>
       <div class="ticker">
         <div class="tick"><span class="k">Recettes</span><span class="v">${md(fin.revenue)}</span></div>
         <div class="tick"><span class="k">Dépenses</span><span class="v">${md(fin.spending)}</span></div>
@@ -193,6 +196,7 @@
     return `<button class="token ${lvl === 0 ? 'off' : ''} ${queued ? 'queued' : ''}" data-action="open-policy" data-id="${p.id}" data-key="pol:${p.id}" style="--v:${lvl};--e:${eff}">
       <span class="tk-ring"><span class="tk-in">${I(p.id)}</span></span>
       ${queued ? `<span class="tk-badge" title="Au vote ce trimestre">${I('ballot')}</span>` : ''}
+      ${doctrineOf(p.id) != null ? `<span class="tk-doc ${Math.abs(lvl - doctrineOf(p.id)) <= 0.1 ? 'ok' : ''}" title="Marqueur de votre parti : niveau attendu ${Math.round(doctrineOf(p.id) * 100)} %" style="--pc:${M.PARTY[S.partyId].color}">${I('target')}</span>` : ''}
       <span class="tk-name">${esc(p.name)}</span>
       <span class="tk-lvl num">${lvl === 0 ? 'inactif' : Math.round(lvl * 100) + ' %'}</span>
     </button>`;
@@ -236,6 +240,7 @@
       <div><span class="label">Niveau</span><b>${cur === 0 ? 'Inactif' : Math.round(cur * 100) + ' %'}</b>${Math.abs(cur - S.eff[id]) > 0.01 ? `<small>mise en œuvre en cours</small>` : ''}</div>
       <div><span class="label">${p.revenue ? 'Rapporte' : 'Coûte'}</span><b class="${toneOf(fin)}">${fin === 0 ? '—' : md(Math.abs(fin))}</b><small>par an</small></div>
       <div><span class="label">Avis des électeurs</span><span class="opinion-strip"><i style="width:${pop.pro * 100}%;background:var(--good)"></i><i style="width:${Math.max(0, 1 - pop.pro - pop.con) * 100}%;background:var(--line)"></i><i style="width:${pop.con * 100}%;background:var(--bad)"></i></span><small><span class="good">${pct(pop.pro)} pour</span> · <span class="bad">${pct(pop.con)} contre</span></small></div>
+      ${partyLineFact(id, cur)}
       <div><span class="label">Ministre</span><span class="min-line">${avatar(m, 'xs')}<b>${esc(m.name)}</b></span><small>compétence ${pct(m.comp)}</small></div>
     </div>`;
     if (queued) return head + `<p class="notice">${I('ballot')} Un projet de loi est inscrit à l’ordre du jour : ${Math.round(queued.from * 100)} → ${Math.round(queued.to * 100)} %${queued.force ? ', adoption sans vote' : ''}.</p>
@@ -248,6 +253,7 @@
       <div class="slider-top"><label class="label" for="r-${id}">Nouveau niveau</label><span class="slider-val num">${Math.round(to * 100)} %</span></div>
       <input type="range" id="r-${id}" min="0" max="10" step="1" value="${Math.round(to * 10)}" data-action="draft" data-id="${id}">
       <div class="steps">${marks}</div>
+      ${M.partyIdeal(S, id) ? `<div class="ideal-track"><span style="left:${M.partyIdeal(S, id).level * 100}%;--pc:${M.PARTY[S.partyId].color}">${I('target')} ligne du parti</span></div>` : ''}
     </div>`;
     if (changed) {
       const pv = M.preview(S, id, to);
@@ -255,12 +261,13 @@
       const grpRows = Object.entries(pv.grp).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
       const sup = pv.support;
       const strip = sup.factions.map(f => `<i style="width:${f.seats * f.p / M.SEATS * 100}%;background:${f.color}" title="${esc(f.name)}"></i>`).join('');
-      const negoCost = pv.cost + M.NEGOTIATE_COST, forceCost = pv.cost + M.FORCE_COST;
+      const negoCost = pv.cost + M.negotiateCost(S), forceCost = pv.cost + M.FORCE_COST;
       body += `<div class="forecast">
         <div><div class="label">Effets à terme</div><div class="fx-list">${indRows.map(([k, v]) => fxRow(M.IND[k].name, v, 0.12)).join('') || '<span class="small muted">Aucun effet direct</span>'}</div>
           <p class="small muted">${p.lag < 0.25 ? 'Effet lent : plusieurs années.' : p.lag < 0.5 ? 'Effet en quelques trimestres.' : 'Effet rapide.'} Budget : <b class="${toneOf(pv.money)}">${sign(pv.money, md)}</b> par an.</p></div>
         <div><div class="label">Réactions immédiates</div><div class="fx-list">${grpRows.map(([k, v]) => fxRow(M.GRP[k].name, v, 0.2)).join('') || '<span class="small muted">Indifférence générale</span>'}</div>
-          <p class="small">Sondage estimé : <b class="${toneOf(pv.pollDelta)}">${sign(pv.pollDelta * 100, v => nf1.format(v))} pt</b></p></div>
+          <p class="small">Sondage estimé : <b class="${toneOf(pv.pollDelta)}">${sign(pv.pollDelta * 100, v => nf1.format(v))} pt</b></p>
+          <p class="small">Cohérence avec votre ligne : <b class="${toneOf(cohAfter(id, to) - M.coherence(S))}">${sign((cohAfter(id, to) - M.coherence(S)) * 100, v => nf0.format(v))} pts</b></p></div>
         <div class="vote-box"><div class="label">Vote au Parlement</div>
           <div class="vote-strip">${strip}</div>
           <p class="small">${nf0.format(sup.yes)} voix attendues, ${M.MAJORITY} requises</p>
@@ -305,6 +312,7 @@
     return `<div class="sheet-head"><span class="sheet-icon">${I(id)}</span><div><div class="label">Groupe d’électeurs</div><h2>${esc(g.name)}</h2></div></div>
       <div class="facts"><div><span class="label">Vote pour vous</span><b class="${pl.byGroup[id] >= 0.5 ? 'good' : 'bad'}">${pct(pl.byGroup[id])}</b></div><div><span class="label">Population</span><b>${pct(M.voters(S.seed).share[id])}</b></div><div><span class="label">Surveille</span><small>${Object.keys(g.w).map(k => esc(M.IND[k].name)).join(', ')}</small></div></div>
       <div><div class="label">Ce qui forge son humeur</div>${partsList(parts[id], 0.3)}</div>
+      <div><div class="label">Son rapport à votre camp</div>${partsList(M.affinityParts(S, id), 0.1)}</div>
       <div><div class="label">Mesures qu’il apprécie</div><div class="chips">${chips(pol.filter(p => p.grp[id] > 0))}</div></div>
       <div><div class="label">Mesures qu’il rejette</div><div class="chips">${chips(pol.filter(p => p.grp[id] < 0))}</div></div>`;
   }
@@ -344,6 +352,224 @@
     const body = type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
+  }
+
+  // ------------------------------------------------------------------ ligne politique : aides
+  function doctrineOf(pid) { const d = M.PARTY[S.partyId].doctrine; return d && d[pid] !== undefined ? d[pid] : null; }
+  function cohAfter(pid, to) { const old = S.pol[pid]; S.pol[pid] = to; const c = M.coherence(S); S.pol[pid] = old; return c; }
+  function partyLineFact(pid, cur) {
+    const ideal = M.partyIdeal(S, pid);
+    if (!ideal) return `<div><span class="label">Ligne du parti</span><b class="muted">Neutre</b><small>Pas un sujet pour votre camp</small></div>`;
+    const gap = cur - ideal.level;
+    const ok = Math.abs(gap) <= 0.1;
+    return `<div><span class="label">${ideal.doctrine ? 'Marqueur du parti' : 'Ligne du parti'}</span><b class="${ok ? 'good' : Math.abs(gap) > 0.3 ? 'bad' : 'warn'}">${Math.round(ideal.level * 100)} %</b><small>${ok ? 'Conforme à votre ligne' : gap < 0 ? 'Votre base attend plus' : 'Votre base attend moins'}</small></div>`;
+  }
+  function positionLabel(pos) {
+    const e = pos.econ, so = pos.social;
+    const h = e < -0.6 ? 'gauche radicale' : e < -0.2 ? 'gauche' : e < 0.2 ? 'centre' : e < 0.6 ? 'droite' : 'droite libérale';
+    const v = so > 0.6 ? ', très autoritaire' : so > 0.25 ? ', conservatrice' : so < -0.6 ? ', très libertaire' : so < -0.25 ? ', progressiste' : '';
+    return h + v + (pos.eco > 0.5 ? ', écologiste' : '');
+  }
+  function voterIdeo(v, i) {
+    let e = 0, so = 0;
+    v.groups.forEach(g => { e += M.GRP[g].ideo.econ; so += M.GRP[g].ideo.social; });
+    const j1 = Math.sin(i * 12.9898) * 43758.5453, j2 = Math.sin(i * 78.233) * 12543.123;
+    return { econ: Math.max(-1, Math.min(1, e / v.groups.length + ((j1 - Math.floor(j1)) - 0.5) * 0.5)), social: Math.max(-1, Math.min(1, so / v.groups.length + ((j2 - Math.floor(j2)) - 0.5) * 0.5)) };
+  }
+  function compass() {
+    const W = 520, H = 440, P = 46;
+    const x = e => W / 2 + e * 0.9 * (W / 2 - P);
+    const y = so => H / 2 - so * 0.88 * (H / 2 - P);
+    let g = `<rect x="${P}" y="${P}" width="${W - 2 * P}" height="${H - 2 * P}" rx="10" class="cmp-bg"/>`;
+    g += `<rect x="${P}" y="${P}" width="${(W - 2 * P) / 2}" height="${(H - 2 * P) / 2}" class="cmp-q q1"/><rect x="${W / 2}" y="${P}" width="${(W - 2 * P) / 2}" height="${(H - 2 * P) / 2}" class="cmp-q q2"/>`;
+    g += `<rect x="${P}" y="${H / 2}" width="${(W - 2 * P) / 2}" height="${(H - 2 * P) / 2}" class="cmp-q q3"/><rect x="${W / 2}" y="${H / 2}" width="${(W - 2 * P) / 2}" height="${(H - 2 * P) / 2}" class="cmp-q q4"/>`;
+    g += `<line x1="${W / 2}" x2="${W / 2}" y1="${P}" y2="${H - P}" class="cmp-axis"/><line x1="${P}" x2="${W - P}" y1="${H / 2}" y2="${H / 2}" class="cmp-axis"/>`;
+    g += `<text x="${P}" y="${H - P + 18}" class="cmp-lab">◀ Redistribution</text><text x="${W - P}" y="${H - P + 18}" text-anchor="end" class="cmp-lab">Marché ▶</text>`;
+    g += `<text x="${W / 2}" y="${P - 12}" text-anchor="middle" class="cmp-lab">▲ Autorité, tradition</text><text x="${W / 2}" y="${H - P + 34}" text-anchor="middle" class="cmp-lab">▼ Libertés, progressisme</text>`;
+    // électeurs
+    const V = M.voters(S.seed).list;
+    const sample = M.voterSample(S, 300);
+    const step = V.length / 300;
+    sample.forEach((sv, i) => {
+      const idx = Math.floor(i * step);
+      const vi = voterIdeo(V[idx], idx);
+      g += `<circle cx="${x(vi.econ).toFixed(1)}" cy="${y(vi.social).toFixed(1)}" r="3" class="${sv.score > 0 ? 'cmp-v yes' : 'cmp-v'}"/>`;
+    });
+    // partis
+    D.PARTIES.forEach(p => {
+      const me = p.id === S.partyId;
+      g += `<g class="cmp-party ${me ? 'me' : ''}"><circle cx="${x(p.ideo.econ)}" cy="${y(p.ideo.social)}" r="${me ? 11 : 8}" fill="${p.color}" stroke="var(--surface)" stroke-width="2"/><text x="${x(p.ideo.econ)}" y="${y(p.ideo.social) - (me ? 16 : 13)}" text-anchor="middle">${esc(p.short)}</text></g>`;
+    });
+    // trajectoire du gouvernement
+    const tr = S.history.filter(h => h.pos).map(h => h.pos);
+    if (tr.length) {
+      const pts = tr.map(p => `${x(p.econ).toFixed(1)},${y(p.social).toFixed(1)}`).join(' ');
+      g += `<polyline points="${pts}" class="cmp-trail"/>`;
+      const last = tr[tr.length - 1];
+      g += `<g class="cmp-gov"><circle cx="${x(last.econ)}" cy="${y(last.social)}" r="9" /><circle cx="${x(last.econ)}" cy="${y(last.social)}" r="3.5" class="dot"/><text x="${x(last.econ) + 14}" y="${y(last.social) + 4}">Votre politique</text></g>`;
+    }
+    return `<svg class="compass" viewBox="0 0 ${W} ${H}" role="img" aria-label="Boussole politique : électeurs, partis et position de votre gouvernement">${g}</svg>`;
+  }
+
+  // ------------------------------------------------------------------ vue : ligne politique
+  function viewLigne() {
+    const party = M.PARTY[S.partyId];
+    const coh = M.coherence(S);
+    const pos = M.govPosition(S);
+    const hw = M.honeymoon(S);
+    const base = M.hasTrait(S, 'base') ? 2 : 1;
+    const markers = Object.entries(party.doctrine).map(([pid, lvl]) => ({ p: M.POL[pid], lvl, cur: S.pol[pid] }));
+    const h = S.history;
+    const cohTone = coh >= 0.6 ? 'good' : coh >= 0.4 ? 'warn' : 'bad';
+    return `<div class="page">
+      <section class="party-hero" style="--pc:${party.color}">
+        <div class="ph-id"><span class="ph-flag"></span><div><div class="label">${esc(party.spectrum)}</div><h2>${esc(party.name)}</h2><p class="small muted">${esc(party.pitch)}</p></div></div>
+        <div class="ph-coh"><span class="coh-ring ${cohTone}" style="--v:${coh}"><span>${Math.round(coh * 100)}</span></span><div><div class="label">Cohérence avec la ligne</div><p class="small">${coh >= 0.6 ? 'Votre base se reconnaît dans votre action.' : coh >= 0.4 ? 'Votre base s’interroge.' : 'Votre base se sent trahie.'}${hw < 1 ? ` <span class="muted">État de grâce : ${Math.round((1 - hw) * 100)} % des effets encore amortis.</span>` : ''}</p></div></div>
+        <div class="ph-pos"><div class="label">Vous gouvernez</div><b>${esc(positionLabel(pos))}</b></div>
+      </section>
+      <div class="cols">
+        <section class="panel"><div class="panel-head"><h3>Boussole politique</h3><p>Chaque point est un électeur, vert s’il vous soutient. La ligne pointillée suit votre politique réelle depuis le début.</p></div>
+          ${compass()}
+        </section>
+        <div class="stack">
+          <section class="panel"><div class="panel-head"><h3>Ce que la cohérence change</h3></div>
+            <div class="effects">
+              ${effRow('megaphone', 'Mobilisation de vos électeurs', 0.10 * (coh - 0.5) * hw * base * 100, 'pts d’affinité')}
+              ${effRow('parliament', 'Discipline des députés', 0.4 * (coh - 0.5) * hw * 100, 'pts visés')}
+              ${effRow('capital', 'Capital politique', 3 * (coh - 0.5) * hw, '/ trimestre', true)}
+              <div class="eff-row ${coh < 0.3 && hw > 0.5 ? 'bad' : ''}"><span class="eff-ic">${I('split')}</span><span>Risque de scission</span><b>${coh < 0.3 && hw > 0.5 && S.loyalty < 0.55 ? '15 % / trim.' : 'nul'}</b></div>
+            </div>
+          </section>
+          <section class="panel"><div class="panel-head"><h3>Atouts et handicaps</h3></div>
+            <ul class="clean traits">${party.traits.map(t => `<li class="${t.good ? 'good' : 'bad'}"><span class="tr-ic">${I(t.good ? 'check' : 'alert')}</span><span><b>${esc(t.label)}</b><small>${esc(t.text)}</small></span></li>`).join('')}</ul>
+          </section>
+        </div>
+      </div>
+      <div class="cols">
+        <section class="panel"><div class="panel-head"><h3>Les marqueurs de votre camp</h3><p>Ce que vos militants attendent. Chaque marqueur compte triple dans la cohérence.</p></div>
+          <div class="markers">${markers.map(m => {
+            const ok = Math.abs(m.cur - m.lvl) <= 0.1;
+            return `<button class="marker z-${m.p.cat}" data-action="open-policy" data-id="${m.p.id}">
+              <span class="mk-ic">${I(m.p.id)}</span><span class="mk-name"><b>${esc(m.p.name)}</b><small>${ok ? 'Conforme' : m.cur < m.lvl ? 'À augmenter' : 'À réduire'}</small></span>
+              <span class="mk-track"><i style="width:${m.cur * 100}%"></i><b style="left:${m.lvl * 100}%"></b></span>
+              <span class="pill ${ok ? 'good' : 'warn'}">${Math.round(m.cur * 100)} → ${Math.round(m.lvl * 100)}</span>
+            </button>`;
+          }).join('')}</div>
+        </section>
+        <section class="panel"><div class="panel-head"><h3>Cohérence au fil du temps</h3></div>
+          ${iChart([{ label: 'Cohérence', color: party.color, values: h.map(x => x.coh ?? coh) }], { min: 0, max: 1, ref: 0.5, ticks: [0, 0.25, 0.5, 0.75, 1], fmt: v => Math.round(v * 100), h: 220 })}
+        </section>
+      </div>
+    </div>`;
+  }
+  function effRow(icon, label, v, unit, raw) {
+    const tone = v > 0.05 ? 'good' : v < -0.05 ? 'bad' : '';
+    return `<div class="eff-row ${tone}"><span class="eff-ic">${I(icon)}</span><span>${label}</span><b>${sign(v, x => raw ? nf1.format(x) : nf1.format(x))} ${unit}</b></div>`;
+  }
+
+  // ------------------------------------------------------------------ graphiques interactifs
+  const CHARTS = {};
+  let chartSeq = 0;
+  const SERIES_COLORS = ['#1D3DCC', '#D94A64', '#2A9450', '#E5A53A', '#7A4BCF', '#0E8F87', '#C0603A', '#3D8BD9', '#9C4F96', '#6B7A1F', '#5A6478', '#B3122E'];
+  function iChart(series, opt = {}) {
+    const id = 'ch' + (chartSeq++);
+    const W = 640, H = opt.h || 240, P = { l: 40, r: 14, t: 12, b: 24 };
+    const vis = series.filter(s => !s.hidden);
+    const n = Math.max(2, opt.bars ? opt.bars.values.length : 0, ...vis.map(s => s.values.length + (s.proj ? s.proj.length : 0)));
+    const min = opt.min ?? 0, max = opt.max ?? 1;
+    const x = i => P.l + i / (n - 1) * (W - P.l - P.r);
+    const y = v => P.t + (1 - (v - min) / (max - min)) * (H - P.t - P.b);
+    let g = '';
+    (opt.ticks || [min, max]).forEach(t => { g += `<line class="grid" x1="${P.l}" x2="${W - P.r}" y1="${y(t)}" y2="${y(t)}"/><text x="${P.l - 6}" y="${y(t) + 3}" text-anchor="end">${opt.fmt ? opt.fmt(t) : t}</text>`; });
+    if (opt.ref != null) g += `<line class="ref" x1="${P.l}" x2="${W - P.r}" y1="${y(opt.ref)}" y2="${y(opt.ref)}"/>`;
+    const turns = S.history.map(hh => hh.turn);
+    turns.forEach((t, i) => { if (t % 4 === 0) g += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${2027 + t / 4}</text>`; });
+    S.elections.forEach(e => { const i = turns.indexOf(e.turn); if (i >= 0) g += `<line x1="${x(i)}" x2="${x(i)}" y1="${P.t}" y2="${H - P.b}" class="elec"/>`; });
+    if (opt.bars) {
+      const bw = Math.max(2, (W - P.l - P.r) / n * 0.6);
+      opt.bars.values.forEach((v, i) => { const y0 = y(Math.max(min, Math.min(max, 0))), y1 = y(Math.max(min, Math.min(max, v))); g += `<rect x="${x(i) - bw / 2}" y="${Math.min(y0, y1)}" width="${bw}" height="${Math.abs(y1 - y0)}" fill="${v >= 0 ? 'var(--good)' : 'var(--bad)'}" opacity=".55"/>`; });
+    }
+    vis.forEach(s => {
+      const pts = s.values.map((v, i) => v == null ? null : `${x(i).toFixed(1)},${y(Math.max(min, Math.min(max, v))).toFixed(1)}`).filter(Boolean);
+      if (s.area && pts.length) g += `<path d="M${pts[0]} L${pts.join(' L')} L${x(s.values.length - 1)},${y(min)} L${x(0)},${y(min)} Z" fill="${s.color}" opacity=".1"/>`;
+      g += `<polyline points="${pts.join(' ')}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>`;
+      if (s.proj && s.values.length) {
+        const last = s.values.length - 1;
+        const pp = [`${x(last)},${y(s.values[last])}`, ...s.proj.map((v, k) => `${x(last + k + 1).toFixed(1)},${y(Math.max(min, Math.min(max, v))).toFixed(1)}`)];
+        g += `<polyline points="${pp.join(' ')}" fill="none" stroke="${s.color}" stroke-width="2" stroke-dasharray="4 4" opacity=".8"/>`;
+      }
+      const lv = s.values[s.values.length - 1];
+      if (lv != null) g += `<circle cx="${x(s.values.length - 1)}" cy="${y(Math.max(min, Math.min(max, lv)))}" r="3.5" fill="${s.color}"/>`;
+    });
+    if (series.some(s => s.proj)) { const xi = x(S.history.length - 1); g += `<rect x="${xi}" y="${P.t}" width="${W - P.r - xi}" height="${H - P.t - P.b}" class="proj-zone"/><text x="${W - P.r - 4}" y="${P.t + 11}" text-anchor="end">prévision</text>`; }
+    g += `<line class="xh" x1="0" x2="0" y1="${P.t}" y2="${H - P.b}" visibility="hidden"/>`;
+    CHARTS[id] = { series: vis, bars: opt.bars, n, W, P, fmt: opt.tipFmt || (v => nf1.format(v * 100)), hist: S.history.length };
+    return `<div class="ichart" data-chart="${id}"><svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.label || 'Graphique')}">${g}</svg><div class="ich-tip" hidden></div></div>`;
+  }
+  document.addEventListener('mousemove', e => {
+    const box = e.target.closest && e.target.closest('.ichart');
+    document.querySelectorAll('.ichart .ich-tip:not([hidden])').forEach(t => { if (!box || !box.contains(t)) { t.hidden = true; const l = t.parentElement.querySelector('.xh'); if (l) l.setAttribute('visibility', 'hidden'); } });
+    if (!box) return;
+    const c = CHARTS[box.dataset.chart]; if (!c) return;
+    const svg = box.querySelector('svg'); const r = svg.getBoundingClientRect();
+    const xv = (e.clientX - r.left) / r.width * c.W;
+    let i = Math.round((xv - c.P.l) / (c.W - c.P.l - c.P.r) * (c.n - 1));
+    i = Math.max(0, Math.min(c.n - 1, i));
+    const xi = c.P.l + i / (c.n - 1) * (c.W - c.P.l - c.P.r);
+    const line = box.querySelector('.xh'); line.setAttribute('x1', xi); line.setAttribute('x2', xi); line.setAttribute('visibility', 'visible');
+    const isProj = i >= c.hist;
+    const turn = isProj ? S.turn + (i - c.hist + 1) : S.history[i].turn;
+    const rows = c.series.map(s => {
+      const v = i < s.values.length ? s.values[i] : s.proj ? s.proj[i - s.values.length] : null;
+      return v == null ? '' : `<li><i style="background:${s.color}"></i><span>${esc(s.label)}</span><b>${c.fmt(v)}</b></li>`;
+    }).join('') + (c.bars && i < c.bars.values.length ? `<li><i style="background:${c.bars.values[i] >= 0 ? 'var(--good)' : 'var(--bad)'}"></i><span>${esc(c.bars.label)}</span><b>${c.fmt(c.bars.values[i])}</b></li>` : '');
+    const tip = box.querySelector('.ich-tip');
+    tip.innerHTML = `<div class="label">${esc(M.quarterLabel(turn))}${isProj ? ' · prévision' : ''}</div><ul>${rows}</ul>`;
+    tip.hidden = false;
+    const px = (xi / c.W) * r.width;
+    tip.style.left = Math.min(r.width - tip.offsetWidth - 4, Math.max(4, px + 12)) + 'px';
+  });
+
+  // ------------------------------------------------------------------ vue : statistiques
+  function projection(id, steps = 4) {
+    const { t } = M.targets(S);
+    let v = S.ind[id]; const out = [];
+    for (let k = 0; k < steps; k++) { v += (t[id] - v) * 0.3; out.push(v); }
+    return out;
+  }
+  function viewStats() {
+    const h = S.history;
+    if (!ui.statGrp) { const pl = M.poll(S).byGroup; ui.statGrp = Object.entries(pl).sort((a, b) => a[1] - b[1]).slice(0, 3).map(x => x[0]); }
+    const tabs = [['ind', 'Indicateurs'], ['grp', 'Groupes d’électeurs'], ['bud', 'Budget'], ['vote', 'Intentions de vote']];
+    let body = '';
+    if (ui.statTab === 'ind') {
+      const series = D.INDICATORS.map((ind, k) => ({ id: ind.id, label: ind.name, color: SERIES_COLORS[k], values: h.map(x => x.ind[ind.id]), proj: projection(ind.id), hidden: !ui.statInd.includes(ind.id) }));
+      body = `<div class="chips-row">${series.map(s => `<button class="s-chip" aria-pressed="${!s.hidden}" data-action="stat-toggle" data-kind="statInd" data-id="${s.id}" style="--sc:${s.color}">${I(s.id)}${esc(s.label)}</button>`).join('')}</div>
+        ${iChart(series, { min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], fmt: v => Math.round(v * 100), h: 300, label: 'Indicateurs dans le temps' })}
+        <p class="small muted">La zone grisée prolonge chaque courbe sur quatre trimestres avec vos politiques actuelles.</p>`;
+    } else if (ui.statTab === 'grp') {
+      const series = D.GROUPS.map((g, k) => ({ id: g.id, label: g.name, color: SERIES_COLORS[k], values: h.map(x => x.grp ? x.grp[g.id] : null), hidden: !ui.statGrp.includes(g.id) }));
+      body = `<div class="chips-row">${series.map(s => `<button class="s-chip" aria-pressed="${!s.hidden}" data-action="stat-toggle" data-kind="statGrp" data-id="${s.id}" style="--sc:${s.color}">${I(s.id)}${esc(s.label)}</button>`).join('')}</div>
+        ${iChart(series, { min: 0, max: 1, ref: 0.5, ticks: [0, 0.25, 0.5, 0.75, 1], fmt: v => Math.round(v * 100) + '%', h: 300, label: 'Soutien par groupe' })}
+        <p class="small muted">Part de chaque groupe prête à voter pour vous. Les traits verticaux marquent les élections.</p>`;
+    } else if (ui.statTab === 'bud') {
+      const rev = h.map(x => x.rev ?? null), sp = h.map(x => x.spend ?? null);
+      const vals = [...rev, ...sp].filter(v => v != null);
+      const hi = Math.ceil(Math.max(...vals) / 100) * 100 + 100, lo = Math.floor(Math.min(...vals) / 100) * 100 - 100;
+      body = `<div class="cols">
+        <div><div class="label">Recettes et dépenses (Md€ / an)</div>${iChart([{ label: 'Recettes', color: 'var(--good)', values: rev }, { label: 'Dépenses', color: 'var(--bad)', values: sp }], { min: lo, max: hi, ticks: [lo, (lo + hi) / 2, hi], fmt: v => nf0.format(v), tipFmt: v => md(v), h: 260 })}</div>
+        <div><div class="label">Solde annuel (Md€)</div>${iChart([], { min: Math.min(-300, ...h.map(x => x.balance)), max: Math.max(50, ...h.map(x => x.balance)), ticks: [Math.min(-300, ...h.map(x => x.balance)), 0, Math.max(50, ...h.map(x => x.balance))], ref: 0, fmt: v => nf0.format(v), tipFmt: v => sign(v, md), bars: { label: 'Solde', values: h.map(x => x.balance) }, h: 260 })}</div>
+      </div>
+      <div><div class="label">Dette publique (% du PIB)</div>${iChart([{ label: 'Dette / PIB', color: 'var(--bad)', values: h.map(x => x.debtRatio), area: true }], { min: 0.6, max: 1.8, ref: 1.55, ticks: [0.6, 1, 1.4, 1.8], fmt: v => Math.round(v * 100) + '%', tipFmt: v => pct(v), h: 220 })}</div>`;
+    } else {
+      body = `${iChart([{ label: 'Intentions de vote', color: 'var(--accent)', values: h.map(x => x.poll), area: true }, { label: 'Cohérence', color: M.PARTY[S.partyId].color, values: h.map(x => x.coh ?? null) }], { min: 0, max: 1, ref: 0.5, ticks: [0, 0.25, 0.5, 0.75, 1], fmt: v => Math.round(v * 100) + '%', h: 300 })}
+        <div class="legend"><span><i style="background:var(--accent)"></i>Intentions de vote</span><span><i style="background:${M.PARTY[S.partyId].color}"></i>Cohérence avec la ligne</span></div>`;
+    }
+    return `<div class="page"><section class="panel">
+      <div class="panel-head"><h3>Statistiques</h3><span class="small muted">Survolez les courbes pour lire les valeurs</span></div>
+      <div class="seg">${tabs.map(([id, n]) => `<button class="seg-b" aria-pressed="${ui.statTab === id}" data-action="stat-tab" data-id="${id}">${n}</button>`).join('')}</div>
+      ${body}
+    </section></div>`;
   }
 
   // ------------------------------------------------------------------ vue : opinion
@@ -513,10 +739,11 @@
     const moves = Object.entries(r.deltaInd).filter(([, v]) => Math.abs(v) >= 0.01).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6);
     return `<div class="paper-top"><span class="kicker">Bilan du trimestre · ${esc(r.label)}</span></div>
       <div class="report-hero"><span class="pop-big ${S.poll >= 0.5 ? 'good' : 'bad'}">${nf1.format(S.poll * 100)}<small>%</small></span><span class="pop-delta ${toneOf(r.deltaPoll)}">${r.deltaPoll >= 0 ? I('arrowUp') : I('arrowDown')}${nf1.format(Math.abs(r.deltaPoll * 100))} pt</span><span class="small muted">intentions de vote</span></div>
-      ${r.votes.length ? `<div><div class="label">Votes au Parlement</div><ul class="clean report-list">${r.votes.map(v => `<li><span class="pill ${v.passed ? 'good' : 'bad'}">${v.passed ? 'Adoptée' : 'Rejetée'}</span><span class="ri">${I(v.id)}</span>${esc(v.name)} <span class="num small muted">${Math.round(v.from * 100)} → ${Math.round(v.to * 100)} %${v.yes != null ? ` · ${v.yes} voix` : ' · en force'}</span></li>`).join('')}</ul></div>` : ''}
+      ${r.votes.length ? `<div><div class="label">Votes au Parlement</div><ul class="clean report-list">${r.votes.map(v => `<li><span class="pill ${v.passed ? 'good' : 'bad'}">${v.passed ? 'Adoptée' : v.censored ? 'Censurée' : 'Rejetée'}</span><span class="ri">${I(v.id)}</span>${esc(v.name)} <span class="num small muted">${Math.round(v.from * 100)} → ${Math.round(v.to * 100)} %${v.yes != null ? ` · ${v.yes} voix` : ' · en force'}</span></li>`).join('')}</ul></div>` : ''}
       ${moves.length ? `<div><div class="label">Ce qui a bougé</div><div class="move-grid">${moves.map(([k, v]) => `<span class="move ${toneOf(v)}">${I(k)}<span>${esc(M.IND[k].name)}</span><b>${pts(v)}</b></span>`).join('')}</div></div>` : ''}
       ${r.newSituations.length ? `<div class="sits">${r.newSituations.map(id => `<div class="sit ${M.SIT[id].bad ? 'bad' : 'good'}"><b>${esc(M.SIT[id].name)}</b><span class="small">${esc(M.SIT[id].text)}</span></div>`).join('')}</div>` : ''}
       ${r.resignations && r.resignations.length ? `<div><div class="label">Démissions</div><ul class="clean report-list">${r.resignations.map(x => `<li><span class="pill bad">Démission</span> ${esc(x.name)}, remplacé par ${esc(x.by)}</li>`).join('')}</ul></div>` : ''}
+      ${r.split ? `<div class="sit bad"><b>Scission</b><span class="small">${r.split.n} députés quittent votre parti pour ${esc(r.split.to)}. Votre ligne paraît trahie.</span></div>` : ''}
       ${r.censure ? `<p class="small"><b>Motion de censure</b> : ${r.censure.yes} voix pour, ${M.MAJORITY} requises. ${r.censure.passed ? 'Adoptée.' : 'Rejetée, la majorité se ressoude.'}</p>` : ''}
       <div class="actions"><span class="pill cap">${I('capital')} +${nf0.format(r.capitalGain || 0)} capital</span><span class="tool-spacer"></span><button class="btn primary big" data-action="close-modal">Continuer</button></div>`;
   }
@@ -559,7 +786,12 @@
     return `<div class="start"><div class="start-deco" aria-hidden="true">${deco}</div><div class="wrap gutter">
       <div><div class="label">Simulation politique</div><h1>Mandat</h1></div>
       <p class="lede">Vous dirigez le gouvernement d’une république de 60 millions d’habitants. <b>Chaque loi doit passer le Parlement, chaque euro se finance, et chaque électeur appartient à plusieurs groupes à la fois.</b> Tenez vos promesses, gardez votre majorité, et soyez réélu.</p>
-      <div><h3>Votre parti</h3><div class="choice-grid">${D.PARTIES.map(p => `<button class="choice" aria-pressed="${st.partyId === p.id}" data-action="setup-party" data-id="${p.id}" style="--pc:${p.color}"><b><i></i>${esc(p.name)}</b><span>${esc(p.pitch)}</span></button>`).join('')}</div></div>
+      <div><h3>Votre ligne politique</h3>
+        <div class="spectrum">${[...D.PARTIES].sort((a, b) => a.pos - b.pos).map(p => `<button class="spec-seg ${st.partyId === p.id ? 'on' : ''}" data-action="setup-party" data-id="${p.id}" style="--pc:${p.color}"><span>${esc(p.spectrum)}</span></button>`).join('')}</div>
+        ${(() => { const p = M.PARTY[st.partyId]; return `<div class="party-card" style="--pc:${p.color}"><div><b>${esc(p.name)}</b><p>${esc(p.pitch)}</p>
+          <p class="pc-doc">Marqueurs : ${Object.keys(p.doctrine).map(k => esc(M.POL[k].name)).join(' · ')}</p></div>
+          <ul class="clean pc-traits">${p.traits.map(t => `<li class="${t.good ? 'good' : 'bad'}">${I(t.good ? 'check' : 'alert')}<span><b>${esc(t.label)}</b> ${esc(t.text)}</span></li>`).join('')}</ul></div>`; })()}
+      </div>
       <div><h3>Difficulté</h3><div class="choice-grid">${Object.entries(M.DIFFICULTY).map(([id, d]) => `<button class="choice" aria-pressed="${st.difficulty === id}" data-action="setup-diff" data-id="${id}"><b>${esc(d.label)}</b><span>Dette initiale ${Math.round(d.debt * 100)} % du PIB · ${d.start} de capital${id === 'difficile' ? ' · électeurs exigeants' : id === 'facile' ? ' · électeurs indulgents' : ''}</span></button>`).join('')}</div></div>
       <div><h3>Promesses de campagne · ${st.promises.length}/3</h3><div class="choice-grid">${D.PROMISES.map(p => `<button class="choice" aria-pressed="${st.promises.includes(p.id)}" data-action="setup-promise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.goal)}</span></button>`).join('')}</div></div>
       <div class="start-foot">
@@ -576,13 +808,14 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
+  const VIEWS = { ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
     const side = app.querySelector('.sidebar');
     const sh0 = app.querySelector('.sheet');
     const keep = { main: main ? main.scrollTop : 0, side: side ? side.scrollTop : 0, win: window.scrollY, sheet: sh0 ? sh0.scrollTop : 0 };
+    chartSeq = 0; Object.keys(CHARTS).forEach(k => delete CHARTS[k]);
     if (!S) { document.body.classList.add('at-start'); app.innerHTML = startScreen(); renderToast(); return; }
     document.body.classList.remove('at-start');
     app.innerHTML = header() + `<div class="shell">${sidebar()}<main class="main">${VIEWS[ui.view]()}</main></div>` + sheet() + modal();
@@ -718,6 +951,8 @@
       case 'close-sheet': ui.sheet = null; break;
       case 'explore': ui.node = id; ui.view = 'reseau'; ui.sheet = null; resetMainScroll(); break;
       case 'node': ui.node = id; break;
+      case 'stat-tab': ui.statTab = id; break;
+      case 'stat-toggle': { const arr = ui[el.dataset.kind]; const i = arr.indexOf(id); if (i >= 0) arr.splice(i, 1); else arr.push(id); break; }
       case 'reshuffle': ui.sheet = { type: 'reshuffle', id }; break;
       case 'appoint': { const r = M.appointMinister(S, el.dataset.cat, id); if (!r.ok) toast(r.error); else { ui.sheet = null; toast('Nomination effectuée.'); save(); } break; }
       default: return;

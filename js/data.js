@@ -78,6 +78,11 @@
       fx: { egalite: 0.08, economie: -0.04, innovation: -0.02 },
       grp: { entrepreneurs: -0.30, progressistes: 0.25, ouvriers: 0.10, conservateurs: -0.10, precaires: 0.05 } },
 
+    { id: 'protectionnisme', cat: 'fiscalite', name: 'Droits de douane', start: 0.2, revenue: 15, pc: 10, lag: 0.5,
+      axis: { econ: -0.2, social: 0.6 }, desc: 'Taxes sur les importations pour protéger la production nationale.',
+      fx: { emploi: 0.03, economie: -0.06, innovation: -0.03, egalite: -0.01 },
+      grp: { ouvriers: 0.20, ruraux: 0.25, conservateurs: 0.15, entrepreneurs: -0.25, classeMoyenne: -0.05 } },
+
     // Économie & travail
     { id: 'salaire_minimum', cat: 'economie', name: 'Salaire minimum', start: 0.5, cost: 0, pc: 12, lag: 0.5,
       axis: { econ: -1 }, desc: 'Niveau du salaire plancher légal.',
@@ -107,6 +112,11 @@
       axis: { social: 0.3 }, desc: 'Aides directes aux exploitations agricoles.',
       fx: { environnement: -0.05, emploi: 0.01 },
       grp: { ruraux: 0.40, ecologistes: -0.10 } },
+
+    { id: 'nationalisations', cat: 'economie', name: 'Pôle public industriel', start: 0.2, cost: 20, pc: 14, lag: 0.3,
+      axis: { econ: -1 }, desc: 'Prise de contrôle publique d’entreprises stratégiques : énergie, rail, banques.',
+      fx: { emploi: 0.05, economie: -0.05, egalite: 0.05, innovation: -0.03 },
+      grp: { ouvriers: 0.25, fonctionnaires: 0.15, progressistes: 0.10, entrepreneurs: -0.40, classeMoyenne: -0.05 } },
 
     // Protection sociale
     { id: 'chomage', cat: 'social', name: 'Allocations chômage', start: 0.5, cost: 45, pc: 10, lag: 0.6,
@@ -165,6 +175,15 @@
       axis: { social: -1 }, desc: 'Travaux d’intérêt général, réinsertion, accompagnement des sortants.',
       fx: { securite: 0.06, libertes: 0.04 },
       grp: { progressistes: 0.20, conservateurs: -0.25 } },
+
+    { id: 'immigration', cat: 'securite', name: 'Contrôle de l’immigration', start: 0.5, cost: 6, pc: 12, lag: 0.4,
+      axis: { social: 1 }, desc: 'Visas, régularisations, contrôles aux frontières. Plus c’est haut, plus c’est restrictif.',
+      fx: { securite: 0.03, economie: -0.05, emploi: -0.02, libertes: -0.06, egalite: -0.02 },
+      grp: { conservateurs: 0.35, ruraux: 0.15, retraites: 0.10, progressistes: -0.35, jeunes: -0.10, entrepreneurs: -0.10 } },
+    { id: 'severite_penale', cat: 'securite', name: 'Sévérité pénale', start: 0.5, cost: 6, pc: 10, lag: 0.4,
+      axis: { social: 1 }, desc: 'Peines planchers, détention provisoire, durée des peines.',
+      fx: { securite: 0.08, libertes: -0.08 },
+      grp: { conservateurs: 0.30, retraites: 0.10, progressistes: -0.25, jeunes: -0.05 } },
 
     // Écologie & énergie
     { id: 'renouvelables', cat: 'ecologie', name: 'Énergies renouvelables', start: 0.3, cost: 25, pc: 8, lag: 0.2,
@@ -225,15 +244,66 @@
   // ---------------------------------------------------------------------------
   // Partis (le joueur en dirige un ; les autres siègent au Parlement)
   // ---------------------------------------------------------------------------
+  // pos : place sur l'échiquier (-3 extrême gauche … +3 extrême droite)
+  // doctrine : mesures-marqueurs et niveau attendu par la base du parti
+  // traits : atouts et handicaps propres à la ligne politique
   const PARTIES = [
-    { id: 'progres', name: 'Alliance du Progrès', short: 'Progrès', color: '#D94A64', ideo: { econ: -0.6, social: -0.6, eco: 0.3 },
-      pitch: 'Gauche sociale. Base forte chez les ouvriers, agents publics et progressistes.' },
-    { id: 'centre', name: 'Mouvement Commun', short: 'Commun', color: '#E5A53A', ideo: { econ: 0.15, social: -0.15, eco: 0.2 },
-      pitch: 'Centre pragmatique. Électorat large mais peu fidèle, alliances faciles.' },
-    { id: 'ordre', name: 'Union Républicaine', short: 'Union', color: '#3B6FD8', ideo: { econ: 0.6, social: 0.6, eco: -0.2 },
-      pitch: 'Droite libérale et sécuritaire. Soutenue par entrepreneurs, retraités, ruraux.' },
-    { id: 'vert', name: 'Pôle Vivant', short: 'Vivant', color: '#2FA36B', ideo: { econ: -0.3, social: -0.4, eco: 1.0 },
-      pitch: 'Écologie politique. Jeunes et écologistes, mais majorité plus difficile à trouver.' }
+    { id: 'rupture', name: 'La Rupture', short: 'Rupture', pos: -3, spectrum: 'Extrême gauche', color: '#A3203A',
+      ideo: { econ: -1, social: -0.7, eco: 0.5 },
+      pitch: 'Gauche radicale. Rompre avec le système économique, redistribuer massivement.',
+      doctrine: { impot_fortune: 0.9, nationalisations: 0.8, revenu_base: 0.4, salaire_minimum: 0.85, temps_travail: 0.7, aides_entreprises: 0.1, droit_travail: 0.9 },
+      traits: [
+        { id: 'base', label: 'Base militante très mobilisée', good: true, text: 'La cohérence compte double pour la mobilisation de vos électeurs.' },
+        { id: 'unions', label: 'Syndicats alliés', good: true, text: 'Les grèves éclatent beaucoup plus difficilement.' },
+        { id: 'markets', label: 'Défiance des marchés', good: false, text: 'Taux d’emprunt +0,8 pt. Taxer le capital provoque des fuites de capitaux.' },
+        { id: 'isolated', label: 'Majorité fragile', good: false, text: 'Peu d’alliés possibles : votre coalition est plus étroite.' }
+      ] },
+    { id: 'progres', name: 'Alliance du Progrès', short: 'Progrès', pos: -2, spectrum: 'Gauche', color: '#D94A64',
+      ideo: { econ: -0.6, social: -0.6, eco: 0.3 },
+      pitch: 'Gauche sociale-démocrate. Services publics, protection sociale, réformes graduelles.',
+      doctrine: { hopital: 0.75, ecoles: 0.75, logement_social: 0.7, chomage: 0.65, impot_revenu: 0.6, salaire_minimum: 0.65 },
+      traits: [
+        { id: 'unions', label: 'Dialogue avec les syndicats', good: true, text: 'Les grèves éclatent plus difficilement.' },
+        { id: 'services', label: 'Culture du service public', good: true, text: 'Lois de santé, d’éducation et de solidarité 25 % moins chères.' },
+        { id: 'spender', label: 'Réputation dépensière', good: false, text: 'Entrepreneurs et retraités jugent la dette plus sévèrement.' }
+      ] },
+    { id: 'vert', name: 'Pôle Vivant', short: 'Vivant', pos: -1, spectrum: 'Écologie', color: '#2FA36B',
+      ideo: { econ: -0.3, social: -0.4, eco: 1.0 },
+      pitch: 'Écologie politique. Transition rapide, sobriété, démocratie participative.',
+      doctrine: { taxe_carbone: 0.7, renouvelables: 0.85, nucleaire: 0.2, normes_env: 0.8, transports: 0.8, participation: 0.6 },
+      traits: [
+        { id: 'green', label: 'Expertise écologique', good: true, text: 'Lois d’écologie et d’énergie 40 % moins chères.' },
+        { id: 'citizen', label: 'Démocratie participative', good: true, text: 'Les mesures de participation rapportent plus de confiance.' },
+        { id: 'rural', label: 'Méfiance des campagnes', good: false, text: 'Les ruraux réagissent plus mal aux taxes écologiques.' }
+      ] },
+    { id: 'centre', name: 'Mouvement Commun', short: 'Commun', pos: 0, spectrum: 'Centre', color: '#E5A53A',
+      ideo: { econ: 0.15, social: -0.15, eco: 0.2 },
+      pitch: 'Centre pragmatique. Compromis, réformes ciblées, gestion rigoureuse.',
+      doctrine: { aides_entreprises: 0.55, numerique: 0.7, recherche: 0.65, anticorruption: 0.6 },
+      traits: [
+        { id: 'broker', label: 'Faiseur de compromis', good: true, text: 'Négocier coûte 2 de capital au lieu de 4 et rapporte plus de voix.' },
+        { id: 'wide', label: 'Électorat large', good: true, text: 'Votre position compte plus que votre étiquette chez les électeurs.' },
+        { id: 'soft', label: 'Base peu fidèle', good: false, text: 'Votre parti se démobilise vite quand la popularité baisse.' }
+      ] },
+    { id: 'ordre', name: 'Union Républicaine', short: 'Union', pos: 2, spectrum: 'Droite', color: '#3B6FD8',
+      ideo: { econ: 0.6, social: 0.5, eco: -0.2 },
+      pitch: 'Droite libérale et conservatrice. Baisse des impôts, ordre, liberté d’entreprendre.',
+      doctrine: { impot_societes: 0.3, impot_fortune: 0, aides_entreprises: 0.65, police: 0.7, fonction_publique: 0.45, severite_penale: 0.65 },
+      traits: [
+        { id: 'business', label: 'Confiance des milieux d’affaires', good: true, text: 'Taux d’emprunt −0,4 pt. Lois économiques et fiscales 25 % moins chères.' },
+        { id: 'order', label: 'Crédibilité sur la sécurité', good: true, text: 'Lois de sécurité et de justice 25 % moins chères.' },
+        { id: 'unions_hostile', label: 'Syndicats hostiles', good: false, text: 'Les grèves éclatent plus facilement.' }
+      ] },
+    { id: 'ligue', name: 'Ligue Souveraine', short: 'Ligue', pos: 3, spectrum: 'Extrême droite', color: '#5A3E9E',
+      ideo: { econ: 0.1, social: 1, eco: -0.4 },
+      pitch: 'Droite nationale. Souveraineté, contrôle des frontières, autorité de l’État.',
+      doctrine: { immigration: 0.9, police: 0.85, severite_penale: 0.9, protectionnisme: 0.7, surveillance: 0.7, reinsertion: 0.1 },
+      traits: [
+        { id: 'base', label: 'Base militante très mobilisée', good: true, text: 'La cohérence compte double pour la mobilisation de vos électeurs.' },
+        { id: 'order', label: 'Crédibilité sur la sécurité', good: true, text: 'Lois de sécurité et de justice 25 % moins chères.' },
+        { id: 'courts', label: 'Contre-pouvoirs vigilants', good: false, text: 'Une loi qui restreint les libertés a 35 % de risque d’être censurée par la Cour.' },
+        { id: 'isolated', label: 'Isolement diplomatique', good: false, text: 'Croissance −2 pts. Coalition plus étroite.' }
+      ] }
   ];
 
   // ---------------------------------------------------------------------------
@@ -279,7 +349,7 @@
       text: 'Les marchés doutent. Les taux d’emprunt s’envolent.', fx: { economie: -0.06, confiance: -0.05 }, grp: { entrepreneurs: -0.15, retraites: -0.10 }, rate: 0.015 },
     { id: 'defiance', name: 'Défiance généralisée', bad: true, on: s => s.ind.confiance < 0.25, off: s => s.ind.confiance > 0.31,
       text: 'Abstention record, complotisme, rejet des élus.', fx: { securite: -0.02 }, grp: { classeMoyenne: -0.05, jeunes: -0.05 }, capital: -2 },
-    { id: 'greve', name: 'Mouvement de grève', bad: true, on: s => s.mood.fonctionnaires + s.mood.ouvriers < -0.8, off: s => s.mood.fonctionnaires + s.mood.ouvriers > -0.6,
+    { id: 'greve', name: 'Mouvement de grève', bad: true, on: s => s.mood.fonctionnaires + s.mood.ouvriers < -0.8 + (s.strikeMod || 0), off: s => s.mood.fonctionnaires + s.mood.ouvriers > -0.6 + (s.strikeMod || 0),
       text: 'Transports et écoles paralysés.', fx: { economie: -0.04 }, grp: { classeMoyenne: -0.06 }, capital: -2 },
     { id: 'boom_tech', name: 'Essor technologique', bad: false, on: s => s.ind.innovation > 0.70, off: s => s.ind.innovation < 0.64,
       text: 'Les jeunes pousses se multiplient et attirent les capitaux.', fx: { economie: 0.05, emploi: 0.02 }, grp: { entrepreneurs: 0.10, jeunes: 0.05 } },

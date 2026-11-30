@@ -7,7 +7,7 @@ const MAP = {
   economie: 'trending-up', emploi: 'briefcase', sante: 'heart-pulse', education: 'graduation-cap', securite: 'shield-check',
   environnement: 'trees', egalite: 'scale', innovation: 'cpu', logement: 'house', libertes: 'bird', confiance: 'handshake',
   // politiques
-  impot_revenu: 'receipt', impot_societes: 'building-2', tva: 'shopping-cart', taxe_carbone: 'factory', impot_fortune: 'gem',
+  impot_revenu: 'receipt', impot_societes: 'building-2', tva: 'shopping-cart', taxe_carbone: 'cloud', nationalisations: 'factory', protectionnisme: 'container', immigration: 'plane-landing', severite_penale: 'lock', impot_fortune: 'gem',
   salaire_minimum: 'banknote', droit_travail: 'hard-hat', temps_travail: 'clock', aides_entreprises: 'store', recherche: 'flask-conical',
   infrastructures: 'construction', agriculture: 'wheat', chomage: 'life-buoy', pensions: 'piggy-bank', revenu_base: 'hand-coins',
   logement_social: 'building', loyers: 'key-round', hopital: 'hospital', prevention: 'brain', ecoles: 'school', universites: 'library',
@@ -19,7 +19,7 @@ const MAP = {
   // interface
   dashboard: 'layout-dashboard', laws: 'scroll-text', opinion: 'users-round', budget: 'wallet', parliament: 'columns-3',
   cabinet: 'briefcase-business', network: 'network', journal: 'newspaper', capital: 'zap', alert: 'triangle-alert', star: 'sparkles',
-  close: 'x', arrowUp: 'arrow-up', arrowDown: 'arrow-down', info: 'info', check: 'check', ballot: 'square-check-big', menu: 'menu'
+  close: 'x', arrowUp: 'arrow-up', arrowDown: 'arrow-down', info: 'info', check: 'check', ballot: 'square-check-big', menu: 'menu', compass: 'compass', stats: 'chart-spline', megaphone: 'megaphone', split: 'split', shield: 'shield', target: 'target'
 };
 const out = {};
 for (const [k, name] of Object.entries(MAP)) {
