@@ -807,6 +807,45 @@ ul.clean { list-style: none; padding: 0; margin: 0; }
 .orig-c { --oc: var(--accent); border-left: 4px solid var(--oc); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; display: grid; gap: 3px; }
 .orig-c b { font-size: .86rem; } .orig-c small { color: var(--muted); font-size: .74rem; }
 
+
+/* ------------------------------------------------------------------ réformes, loi de finances, conjoncture */
+.stock-mark { display: inline-grid; vertical-align: -2px; color: var(--muted); }
+.stock-mark .ico { width: 11px; height: 11px; }
+.reforms { display: grid; grid-template-columns: repeat(auto-fill, minmax(460px, 1fr)); gap: 16px; }
+@media (max-width: 560px) { .reforms { grid-template-columns: minmax(0, 1fr); } }
+.reform { background: var(--surface); border: 1px solid color-mix(in srgb, var(--zc) 30%, var(--line)); border-top: 4px solid var(--zc); border-radius: 14px; padding: 16px; display: grid; gap: 12px; align-content: start; box-shadow: var(--shadow-1); }
+.rf-head { display: flex; gap: 12px; align-items: flex-start; }
+.rf-ic { width: 44px; height: 44px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #fff; background: var(--zc); }
+.ref-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.ref-opt { text-align: left; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; }
+.ref-opt:hover { border-color: var(--zc); }
+.ref-opt.on { border-color: var(--zc); background: color-mix(in srgb, var(--zc) 10%, var(--surface)); box-shadow: inset 0 0 0 1px var(--zc); }
+.ref-opt b { font-size: .9rem; } .ref-opt small { color: var(--muted); font-size: .78rem; }
+.ref-money { font-family: var(--font-data); font-size: .74rem; font-weight: 600; }
+.sweets { display: grid; gap: 6px; margin-top: 6px; }
+.sweet { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; text-align: left; border: 1px dashed var(--line); background: none; border-radius: 8px; padding: 7px 10px; }
+.sweet.on { border-style: solid; border-color: var(--accent); background: var(--accent-soft); }
+.sweet[disabled] { opacity: .45; cursor: not-allowed; }
+.sweet b { font-size: .84rem; display: block; } .sweet small { color: var(--muted); font-size: .76rem; }
+.ref-foot { display: grid; gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ref-foot .btn { justify-self: start; }
+.ref-state { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+.ref-state.good { background: var(--good-soft); } .ref-state.good .ico { color: var(--good); }
+.ref-state b { display: block; font-size: .9rem; } .ref-state small { color: var(--muted); font-size: .78rem; }
+.bud-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 16px; }
+.bud-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.bud-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .88rem; }
+.bud-name > i { width: 10px; height: 10px; border-radius: 3px; background: var(--zc); }
+.bud-row .st-ctl > b { min-width: 5ch; }
+.macro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+.macro-grid > div { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; align-content: start; }
+.macro-grid b { font-family: var(--font-display); font-stretch: 78%; font-size: 1.3rem; line-height: 1.15; }
+.macro-grid small { color: var(--muted); font-size: .76rem; }
+.rating-scale { display: flex; gap: 3px; }
+.rating-scale i { font-style: normal; font-family: var(--font-data); font-size: .66rem; padding: 2px 5px; border-radius: 4px; background: var(--line); color: var(--muted); }
+.rating-scale i.danger { background: var(--bad-soft); }
+.rating-scale i.on { background: var(--ink); color: var(--surface); }
+
 /* ------------------------------------------------------------------ petits écrans */
 @media (max-width: 999px) {
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }

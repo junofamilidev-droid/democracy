@@ -9,14 +9,15 @@
     { id: 'economie',      name: 'Croissance',        short: 'Croiss.',  start: 0.48, desc: "Dynamisme de l'activité économique. Fait grossir le PIB et donc les recettes." },
     { id: 'emploi',        name: 'Emploi',            short: 'Emploi',   start: 0.50, desc: "Accès à un travail stable. L'inverse du chômage." },
     { id: 'sante',         name: 'Santé publique',    short: 'Santé',    start: 0.52, desc: "État de santé de la population et qualité de l'accès aux soins." },
-    { id: 'education',     name: 'Éducation',         short: 'Éduc.',    start: 0.50, desc: "Niveau scolaire et qualification de la population. Agit lentement." },
+    { id: 'education',     name: 'Éducation',         short: 'Éduc.',    start: 0.50, stock: [0.06, 0.09], desc: "Niveau scolaire et qualification de la population. Agit lentement." },
     { id: 'securite',      name: 'Sécurité',          short: 'Sécu.',    start: 0.48, desc: "Faible criminalité et sentiment de sécurité." },
-    { id: 'environnement', name: 'Environnement',     short: 'Envir.',   start: 0.40, desc: "Qualité de l'air, émissions, biodiversité." },
+    { id: 'environnement', name: 'Environnement',     short: 'Envir.',   start: 0.40, stock: [0.07, 0.10], desc: "Qualité de l'air, émissions, biodiversité." },
     { id: 'egalite',       name: 'Égalité',           short: 'Égal.',    start: 0.45, desc: "Écart de revenus et de patrimoine. Plus c'est haut, plus la société est égalitaire." },
-    { id: 'innovation',    name: 'Innovation',        short: 'Innov.',   start: 0.45, desc: "Recherche, technologies, entreprises nouvelles." },
+    { id: 'innovation',    name: 'Innovation',        short: 'Innov.',   start: 0.45, stock: [0.09, 0.12], desc: "Recherche, technologies, entreprises nouvelles." },
     { id: 'logement',      name: 'Logement',          short: 'Logem.',   start: 0.38, desc: "Accès à un logement abordable." },
     { id: 'libertes',      name: 'Libertés',          short: 'Libert.',  start: 0.60, desc: "Libertés publiques et vie privée." },
-    { id: 'confiance',     name: 'Confiance',         short: 'Conf.',    start: 0.40, desc: "Confiance des citoyens dans les institutions. Rapporte du capital politique." },
+    { id: 'confiance',     name: 'Confiance',         short: 'Conf.',    start: 0.40, stock: [0.12, 0.18], desc: "Confiance des citoyens dans les institutions. Rapporte du capital politique." },
+    { id: 'infrastructures', name: 'Infrastructures', short: 'Infra.',   start: 0.50, stock: [0.05, 0.08], desc: "État des routes, réseaux, ponts, réseaux d'eau et d'énergie. Se dégrade sans entretien, met des années à se reconstruire." },
     { id: 'cohesion',      name: 'Cohésion sociale',  short: 'Cohés.',   start: 0.50, desc: "Sentiment d'appartenance commune, intégration des nouveaux arrivants, apaisement entre groupes. Une cohésion faible nourrit l'insécurité et la défiance." },
     { id: 'natalite',      name: 'Natalité',          short: 'Natal.',   start: 0.42, desc: "Envie et possibilité d'avoir des enfants. Agit lentement sur la population active et le poids des retraites." }
   ];
@@ -36,6 +37,8 @@
     { from: 'egalite',    to: 'confiance',  w: 0.10 },
     { from: 'economie',   to: 'logement',   w: -0.10 },
     { from: 'emploi',     to: 'confiance',  w: 0.10 },
+    { from: 'infrastructures', to: 'economie', w: 0.20 },
+    { from: 'infrastructures', to: 'sante', w: 0.05 },
     { from: 'cohesion',   to: 'securite',   w: 0.15 },
     { from: 'cohesion',   to: 'confiance',  w: 0.12 },
     { from: 'egalite',    to: 'cohesion',   w: 0.15 },
@@ -118,7 +121,7 @@
       grp: { entrepreneurs: 0.08, jeunes: 0.10, progressistes: 0.05 } },
     { id: 'infrastructures', cat: 'economie', name: 'Grands travaux', start: 0.4, cost: 50, pc: 8, lag: 0.3,
       axis: { econ: -0.3 }, desc: 'Routes, réseaux, ponts, fibre : investissement public.',
-      fx: { economie: 0.08, emploi: 0.06, environnement: -0.04 },
+      fx: { infrastructures: 0.30, emploi: 0.05, environnement: -0.03 },
       grp: { ruraux: 0.20, ouvriers: 0.15 } },
     { id: 'agriculture', cat: 'economie', name: 'Soutien agricole', start: 0.5, cost: 15, pc: 8, lag: 0.5,
       axis: { social: 0.3 }, desc: 'Aides directes aux exploitations agricoles.',
@@ -274,14 +277,14 @@
   const GROUPS = [
     { id: 'ouvriers', name: 'Ouvriers & employés', mood: 0.00, w: { emploi: 0.5, egalite: 0.3, economie: 0.2 }, ideo: { econ: -0.6, social: 0.1, eco: 0 } },
     { id: 'classeMoyenne', name: 'Classes moyennes', mood: 0.05, w: { economie: 0.3, logement: 0.25, education: 0.2, securite: 0.15, sante: 0.15 }, ideo: { econ: 0.1, social: 0, eco: 0.1 } },
-    { id: 'entrepreneurs', name: 'Entrepreneurs', mood: 0.00, w: { economie: 0.6, innovation: 0.25, emploi: 0.1 }, ideo: { econ: 0.9, social: 0.1, eco: -0.2 } },
+    { id: 'entrepreneurs', name: 'Entrepreneurs', mood: 0.00, w: { economie: 0.55, innovation: 0.25, emploi: 0.1, infrastructures: 0.1 }, ideo: { econ: 0.9, social: 0.1, eco: -0.2 } },
     { id: 'retraites', name: 'Retraités', mood: 0.10, w: { sante: 0.5, securite: 0.3, cohesion: 0.15 }, ideo: { econ: 0.1, social: 0.4, eco: 0 } },
     { id: 'jeunes', name: 'Jeunes', mood: -0.10, w: { logement: 0.35, emploi: 0.3, education: 0.25, environnement: 0.25, libertes: 0.2 }, ideo: { econ: -0.3, social: -0.6, eco: 0.5 } },
     { id: 'ecologistes', name: 'Écologistes', mood: -0.15, w: { environnement: 0.9 }, ideo: { econ: -0.3, social: -0.4, eco: 1 } },
     { id: 'conservateurs', name: 'Conservateurs', mood: 0.00, w: { securite: 0.45, economie: 0.15, cohesion: 0.35 }, ideo: { econ: 0.5, social: 0.9, eco: -0.3 } },
     { id: 'progressistes', name: 'Progressistes', mood: 0.00, w: { egalite: 0.4, libertes: 0.35, environnement: 0.15, cohesion: 0.1 }, ideo: { econ: -0.6, social: -0.9, eco: 0.4 } },
     { id: 'fonctionnaires', name: 'Agents publics', mood: 0.05, w: { confiance: 0.2, education: 0.2, sante: 0.2 }, ideo: { econ: -0.5, social: -0.2, eco: 0.2 } },
-    { id: 'ruraux', name: 'Ruraux', mood: -0.05, w: { economie: 0.2, sante: 0.25, emploi: 0.2, cohesion: 0.15 }, ideo: { econ: 0.2, social: 0.5, eco: -0.3 } },
+    { id: 'ruraux', name: 'Ruraux', mood: -0.05, w: { economie: 0.15, sante: 0.25, emploi: 0.2, cohesion: 0.15, infrastructures: 0.2 }, ideo: { econ: 0.2, social: 0.5, eco: -0.3 } },
     { id: 'familles', name: 'Familles', mood: 0.00, w: { natalite: 0.25, logement: 0.3, education: 0.3, sante: 0.2, securite: 0.1 }, ideo: { econ: -0.1, social: 0.3, eco: 0.1 } },
     { id: 'precaires', name: 'Précaires', mood: -0.15, w: { egalite: 0.45, emploi: 0.35, logement: 0.35 }, ideo: { econ: -0.9, social: 0, eco: 0 } }
   ];
@@ -392,7 +395,7 @@
       text: 'Urgences fermées, délais de rendez-vous interminables.', fx: { confiance: -0.03 }, grp: { retraites: -0.25, ruraux: -0.20, fonctionnaires: -0.05 } },
     { id: 'pollution', name: 'Pics de pollution', bad: true, on: s => s.ind.environnement < 0.25, off: s => s.ind.environnement > 0.31,
       text: 'Alertes à la pollution à répétition dans les grandes villes.', fx: { sante: -0.05 }, grp: { ecologistes: -0.30, jeunes: -0.08 } },
-    { id: 'crise_dette', name: 'Crise de la dette', bad: true, on: s => s.debt / s.gdp > 1.55, off: s => s.debt / s.gdp < 1.45,
+    { id: 'crise_dette', name: 'Crise de la dette', bad: true, on: s => (s.macro ? s.macro.rating >= 4 : s.debt / s.gdp > 1.55), off: s => (s.macro ? s.macro.rating <= 3 : s.debt / s.gdp < 1.45),
       text: 'Les marchés doutent. Les taux d’emprunt s’envolent.', fx: { economie: -0.06, confiance: -0.05 }, grp: { entrepreneurs: -0.15, retraites: -0.10 }, rate: 0.015 },
     { id: 'defiance', name: 'Défiance généralisée', bad: true, on: s => s.ind.confiance < 0.25, off: s => s.ind.confiance > 0.31,
       text: 'Abstention record, complotisme, rejet des élus.', fx: { securite: -0.02 }, grp: { classeMoyenne: -0.05, jeunes: -0.05 }, capital: -2 },
@@ -406,6 +409,10 @@
       text: 'Les maternités ferment, les écoles se vident.', fx: { economie: -0.02, confiance: -0.02 }, grp: { familles: -0.15, conservateurs: -0.08, retraites: -0.05 } },
     { id: 'baby_boom', name: 'Baby-boom', bad: false, on: s => s.ind.natalite > 0.64, off: s => s.ind.natalite < 0.58,
       text: 'Les naissances repartent nettement à la hausse.', fx: { confiance: 0.02 }, grp: { familles: 0.12, conservateurs: 0.05 } },
+    { id: 'inflation', name: 'Flambée des prix', bad: true, on: s => s.macro && s.macro.infl > 0.055, off: s => s.macro && s.macro.infl < 0.04,
+      text: 'Les prix s’envolent, les fins de mois deviennent difficiles.', fx: { confiance: -0.03 }, grp: { retraites: -0.08, precaires: -0.1, classeMoyenne: -0.05 } },
+    { id: 'routes', name: 'Réseaux à bout de souffle', bad: true, on: s => s.ind.infrastructures < 0.32, off: s => s.ind.infrastructures > 0.38,
+      text: 'Ponts fermés, trains en retard, coupures : le pays paie des années de sous-investissement.', fx: { economie: -0.03, confiance: -0.02 }, grp: { ruraux: -0.12, entrepreneurs: -0.08 } },
     { id: 'boom_tech', name: 'Essor technologique', bad: false, on: s => s.ind.innovation > 0.70, off: s => s.ind.innovation < 0.64,
       text: 'Les jeunes pousses se multiplient et attirent les capitaux.', fx: { economie: 0.05, emploi: 0.02 }, grp: { entrepreneurs: 0.10, jeunes: 0.05 } },
     { id: 'age_or', name: 'Âge d’or', bad: false, on: s => s.ind.economie > 0.70 && s.ind.emploi > 0.65, off: s => s.ind.economie < 0.62 || s.ind.emploi < 0.58,
@@ -520,7 +527,7 @@
     recession: { key: 'economie', on: 0.30, off: 0.36 }, chomage_masse: { key: 'emploi', on: 0.30, off: 0.36 },
     crise_logement: { key: 'logement', on: 0.28, off: 0.34 }, insecurite: { key: 'securite', on: 0.30, off: 0.36 },
     deserts_medicaux: { key: 'sante', on: 0.32, off: 0.38 }, pollution: { key: 'environnement', on: 0.25, off: 0.31 },
-    crise_dette: { key: 'debtRatio', on: 1.55, off: 1.45 }, defiance: { key: 'confiance', on: 0.25, off: 0.31 },
+    crise_dette: { key: 'debtRatio', on: 1.55, off: 1.45 }, inflation: { key: 'infl', on: 0.055, off: 0.04 }, routes: { key: 'infrastructures', on: 0.32, off: 0.38 }, defiance: { key: 'confiance', on: 0.25, off: 0.31 },
     greve: { key: 'greve', on: -0.8, off: -0.6 }, hiver_demo: { key: 'natalite', on: 0.28, off: 0.34 }, tensions: { key: 'cohesion', on: 0.30, off: 0.36 }, creuset: { key: 'cohesion', on: 0.70, off: 0.64 }, baby_boom: { key: 'natalite', on: 0.64, off: 0.58 }, boom_tech: { key: 'innovation', on: 0.70, off: 0.64 },
     age_or: { key: 'economie', on: 0.70, off: 0.62 }, pays_vert: { key: 'environnement', on: 0.72, off: 0.66 }
   };
@@ -641,6 +648,20 @@
       options: [
         { label: 'Accueillir notre part', hint: 'Union +, 80 000 arrivées', fx: { rel: { union: 0.12 }, money: -3, mig: { origin: 'loin', channel: 'hum', n: 0.08 }, grp: { progressistes: 0.15, conservateurs: -0.2, ruraux: -0.05 } } },
         { label: 'Fermer les frontières', hint: 'Union −, conservateurs +', fx: { rel: { union: -0.15 }, ind: { libertes: -0.02 }, grp: { conservateurs: 0.15, progressistes: -0.2 } } }] },
+    { id: 'plan_urgence', forced: true, title: 'Les marchés ferment la porte', text: 'L’adjudication de dette d’hier a échoué : les investisseurs exigent des garanties immédiates. Sans plan d’urgence, l’État ne pourra plus payer ses fonctionnaires dans trois mois.',
+      options: [
+        { label: 'Plan de rigueur sur les dépenses', hint: 'Pensions, fonction publique, hôpital −', fx: { pol: { pensions: -0.1, fonction_publique: -0.1, hopital: -0.05 }, grp: { retraites: -0.15, fonctionnaires: -0.2 }, ind: { confiance: -0.02 }, rate: { value: -0.01, turns: 6 } } },
+        { label: 'Hausse d’impôts massive', hint: 'TVA et impôt sur le revenu +', fx: { pol: { tva: 0.1, impot_revenu: 0.1 }, grp: { classeMoyenne: -0.15, precaires: -0.1, entrepreneurs: -0.08 }, rate: { value: -0.008, turns: 6 } } },
+        { label: 'Appeler l’Union continentale à l’aide', hint: 'Prêt d’urgence, réformes imposées', fx: { rel: { union: 0.1 }, pol: { pensions: -0.1, droit_travail: -0.1 }, ind: { confiance: -0.05 }, rate: { value: -0.02, turns: 10 }, grp: { ouvriers: -0.15, conservateurs: -0.08 } } }] },
+    { id: 'choc_petrolier', intl: true, title: 'Choc pétrolier', text: 'Le prix du baril a doublé en un mois. L’inflation menace, les transporteurs bloquent les dépôts.',
+      options: [
+        { label: 'Baisser les taxes sur le carburant', hint: '−8 Md€, inflation contenue', fx: { money: -8, macro: { infl: -0.01 }, grp: { ruraux: 0.12, ecologistes: -0.1 } } },
+        { label: 'Laisser les prix monter', hint: 'Inflation +', fx: { macro: { infl: 0.015 }, grp: { ruraux: -0.12, ouvriers: -0.08 } } }] },
+    { id: 'banque_centrale', intl: true, title: 'La banque centrale hausse le ton', text: 'Le gouverneur de la banque centrale critique publiquement vos déficits et laisse entendre une hausse des taux.',
+      cond: s => s.macro && s.macro.infl > 0.035,
+      options: [
+        { label: 'Promettre un retour à l’équilibre', hint: 'Taux plus calmes, rigueur attendue', fx: { macro: { cb: -0.005 }, grp: { entrepreneurs: 0.05, fonctionnaires: -0.05 } } },
+        { label: 'Contester son indépendance', hint: 'Défiance des marchés', fx: { rate: { value: 0.006, turns: 6 }, ind: { confiance: -0.02 }, grp: { ouvriers: 0.05 } } }] },
     { id: 'penurie_soignants', intl: true, title: 'Pénurie de soignants', text: 'Les hôpitaux manquent de 40 000 infirmiers et médecins. Les fédérations hospitalières demandent d’ouvrir des visas aux soignants étrangers.',
       options: [
         { label: 'Ouvrir des visas « soignants »', hint: '+30 000 arrivées qualifiées', fx: { mig: { origin: 'sud', channel: 'qual', n: 0.03 }, ind: { sante: 0.02 }, grp: { retraites: 0.08, fonctionnaires: 0.05, conservateurs: -0.05 } } },
@@ -691,6 +712,8 @@
     { id: 'referendum', name: 'Le peuple a parlé', desc: 'Gagner un référendum.', icon: 'participation' },
     { id: 'dissolution', name: 'Coup de poker', desc: 'Gagner une élection anticipée.', icon: 'justice' },
     { id: 'sortie', name: 'Sortie par la grande porte', desc: 'Quitter le pouvoir de vous-même avec plus de 50 % dans les sondages.', icon: 'door' },
+    { id: 'aaa', name: 'Signature en or', desc: 'Obtenir la note AAA.', icon: 'budget' },
+    { id: 'grand_reformateur', name: 'Grand réformateur', desc: 'Faire adopter trois grandes réformes.', icon: 'laws' },
     { id: 'presse', name: 'Chouchou des médias', desc: 'Avoir tous les médias favorables en même temps.', icon: 'journal' }
   ];
 
@@ -757,7 +780,73 @@
   };
   POLICIES.forEach(p => { p.reg = REG_FX[p.id] || null; });
 
-  const DATA = { ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+
+  // ---------------------------------------------------------------------------
+  // Grandes réformes : une décision de conception, pas un curseur
+  //  money : Md€ par an une fois appliquée (+ = économie ou recette). pensions : multiplie le coût des pensions.
+  //  lag : vitesse de mise en œuvre. axis : couleur politique (vote au Parlement).
+  // ---------------------------------------------------------------------------
+  const REFORMS = [
+    { id: 'retraites', cat: 'social', name: 'Réforme des retraites', icon: 'pensions', why: 'Le vieillissement creuse le déficit des retraites. Il faut choisir qui paie.', options: [
+      { id: 'age', name: 'Reculer l’âge de départ', desc: 'Départ à 65 ans au lieu de 62, progressivement.', money: 22, pensions: 0.93, pc: 14, lag: 0.25, axis: { econ: 0.8 },
+        fx: { emploi: 0.02, economie: 0.02 }, grp: { ouvriers: -0.25, fonctionnaires: -0.15, classeMoyenne: -0.10, retraites: -0.03, entrepreneurs: 0.15, jeunes: 0.04 } },
+      { id: 'cotisations', name: 'Augmenter les cotisations', desc: 'Les actifs et les employeurs paient plus.', money: 20, pc: 10, lag: 0.5, axis: { econ: -0.6 },
+        fx: { economie: -0.03, emploi: -0.02 }, grp: { entrepreneurs: -0.2, ouvriers: -0.08, classeMoyenne: -0.08, retraites: 0.06 } },
+      { id: 'desindexation', name: 'Désindexer les pensions', desc: 'Les pensions augmentent moins vite que les prix.', money: 18, pc: 12, lag: 0.5, axis: { econ: 0.5 },
+        fx: { egalite: -0.03 }, grp: { retraites: -0.35, precaires: -0.05, jeunes: 0.03, entrepreneurs: 0.05 } },
+      { id: 'points', name: 'Système universel par points', desc: 'Une seule caisse, des droits calculés en points.', money: 8, pensions: 0.96, pc: 16, lag: 0.15, axis: { econ: 0.2, social: -0.2 },
+        fx: { confiance: -0.03, egalite: 0.03 }, grp: { fonctionnaires: -0.3, retraites: -0.10, jeunes: 0.08, entrepreneurs: 0.05 } }] },
+    { id: 'travail', cat: 'economie', name: 'Réforme du marché du travail', icon: 'droit_travail', why: 'Le chômage de longue durée résiste. Faut-il libérer, sécuriser ou former ?', options: [
+      { id: 'flex', name: 'Assouplir les licenciements', desc: 'Indemnités plafonnées, procédures simplifiées.', money: 0, pc: 12, lag: 0.4, axis: { econ: 0.9 },
+        fx: { emploi: 0.05, economie: 0.03, egalite: -0.05, cohesion: -0.02 }, grp: { entrepreneurs: 0.30, ouvriers: -0.30, fonctionnaires: -0.05, progressistes: -0.10 } },
+      { id: 'flexisecurite', name: 'Flexisécurité', desc: 'Souplesse pour les entreprises, accompagnement fort des chômeurs.', money: -8, pc: 12, lag: 0.3, axis: { econ: 0.3 },
+        fx: { emploi: 0.04, economie: 0.02, education: 0.02 }, grp: { entrepreneurs: 0.15, ouvriers: -0.08, classeMoyenne: 0.04 } },
+      { id: 'formation', name: 'Grand plan de formation', desc: 'Un droit à la reconversion financé par l’État.', money: -12, pc: 8, lag: 0.15, axis: { econ: -0.4 },
+        fx: { education: 0.05, emploi: 0.03, innovation: 0.02 }, grp: { ouvriers: 0.10, jeunes: 0.10, precaires: 0.08 } }] },
+    { id: 'fiscale', cat: 'fiscalite', name: 'Réforme fiscale', icon: 'impot_revenu', why: 'Un impôt illisible, des niches partout, un sentiment d’injustice.', options: [
+      { id: 'flat', name: 'Impôt à taux unique', desc: 'Un seul taux pour tous, très simple.', money: -20, pc: 14, lag: 0.5, axis: { econ: 1 },
+        fx: { economie: 0.05, egalite: -0.08, innovation: 0.02 }, grp: { entrepreneurs: 0.30, classeMoyenne: 0.05, precaires: -0.15, progressistes: -0.20 } },
+      { id: 'progressif', name: 'Plus de progressivité', desc: 'Des tranches supplémentaires pour les hauts revenus.', money: 10, pc: 12, lag: 0.5, axis: { econ: -0.9 },
+        fx: { egalite: 0.07, economie: -0.03 }, grp: { classeMoyenne: -0.10, entrepreneurs: -0.20, precaires: 0.10, progressistes: 0.15, ouvriers: 0.05 } },
+      { id: 'niches', name: 'Supprimer les niches fiscales', desc: 'Moins d’exceptions, une base plus large.', money: 18, pc: 14, lag: 0.4, axis: { econ: -0.2 },
+        fx: { confiance: 0.03, economie: -0.01 }, grp: { entrepreneurs: -0.12, classeMoyenne: -0.08, ruraux: -0.05, progressistes: 0.05 } }] },
+    { id: 'etat', cat: 'institutions', name: 'Réforme de l’État', icon: 'fonction_publique', why: 'Un État jugé lointain, coûteux et lent.', options: [
+      { id: 'decentralisation', name: 'Décentraliser vers les régions', desc: 'Compétences et budgets transférés aux régions.', money: -4, pc: 10, lag: 0.3, axis: { social: -0.2 },
+        fx: { confiance: 0.05, infrastructures: 0.03 }, grp: { ruraux: 0.12, fonctionnaires: -0.05 } },
+      { id: 'fusion', name: 'Fusionner administrations et agences', desc: 'Moins de structures, moins de postes.', money: 12, pc: 12, lag: 0.3, axis: { econ: 0.6 },
+        fx: { confiance: -0.02, sante: -0.01, education: -0.01 }, grp: { fonctionnaires: -0.30, entrepreneurs: 0.10, conservateurs: 0.05 } },
+      { id: 'proportionnelle', name: 'Scrutin proportionnel', desc: 'Chaque parti obtient des sièges selon ses voix, sans prime au vainqueur.', money: 0, pc: 14, lag: 1, axis: { social: -0.3 },
+        fx: { confiance: 0.05 }, grp: { jeunes: 0.08, ecologistes: 0.10, progressistes: 0.05 } }] },
+    { id: 'energie', cat: 'ecologie', name: 'Stratégie énergétique', icon: 'nucleaire', why: 'Le parc électrique vieillit. Il faut décider pour trente ans.', options: [
+      { id: 'sortie', name: 'Sortir du nucléaire en 15 ans', desc: 'Fermeture progressive, renouvelables et gaz en relais.', money: -6, pc: 14, lag: 0.2, axis: { eco: 1 }, setPol: { nucleaire: 0.2 },
+        fx: { environnement: -0.02, economie: -0.03 }, grp: { ecologistes: 0.35, conservateurs: -0.10, ouvriers: -0.05 } },
+      { id: 'nucleaire_neuf', name: 'Construire six réacteurs', desc: 'Un programme industriel sur vingt ans.', money: -15, pc: 12, lag: 0.08, axis: { eco: -0.4, social: 0.2 }, setPol: { nucleaire: 0.9 },
+        fx: { environnement: 0.08, economie: 0.03, infrastructures: 0.03 }, grp: { ecologistes: -0.30, conservateurs: 0.10, ouvriers: 0.08 } },
+      { id: 'sobriete', name: 'Plan national de sobriété', desc: 'Moins consommer : isolation, chauffage, transports.', money: -5, pc: 10, lag: 0.3, axis: { eco: 0.8 },
+        fx: { environnement: 0.06, economie: -0.02 }, grp: { ecologistes: 0.15, ruraux: -0.10, classeMoyenne: -0.05 } }] },
+    { id: 'ecole', cat: 'services', name: 'Réforme de l’école', icon: 'ecoles', why: 'Le niveau baisse, les professeurs manquent.', options: [
+      { id: 'moyens', name: 'Revaloriser les enseignants', desc: 'Hausse de salaire, recrutements massifs.', money: -15, pc: 8, lag: 0.1, axis: { econ: -0.5 },
+        fx: { education: 0.07 }, grp: { fonctionnaires: 0.25, familles: 0.10 } },
+      { id: 'autonomie', name: 'Autonomie des établissements', desc: 'Les chefs d’établissement recrutent et organisent.', money: 3, pc: 10, lag: 0.2, axis: { econ: 0.6 },
+        fx: { education: 0.03, egalite: -0.03 }, grp: { fonctionnaires: -0.15, classeMoyenne: 0.08, entrepreneurs: 0.05 } },
+      { id: 'fondamentaux', name: 'Recentrer sur les fondamentaux', desc: 'Lire, écrire, compter, et l’autorité du maître.', money: -3, pc: 8, lag: 0.15, axis: { social: 0.5 },
+        fx: { education: 0.04, cohesion: 0.02 }, grp: { conservateurs: 0.10, familles: 0.08, progressistes: -0.05 } }] }
+  ];
+  // Contreparties qu'on peut attacher à une réforme pour la faire passer
+  const SWEETENERS = [
+    { id: 'compensation', name: 'Compensation pour les perdants', desc: 'Une prime pour ceux qui perdent le plus. Coûte 4 Md€ par an, adoucit leur colère de 40 %.', support: 0.4, pc: 2 },
+    { id: 'progressive', name: 'Mise en œuvre très progressive', desc: 'Les effets arrivent deux fois plus lentement, mais la réforme passe mieux.', support: 0.5, pc: 1 },
+    { id: 'partenaire', name: 'Concession au partenaire', desc: 'Votre allié obtient un geste : il vote plus facilement et vous en sait gré. La réforme est un peu affaiblie (−15 %).', support: 0, partner: 1.2, pc: 2 },
+    { id: 'concertation', name: 'Grande concertation préalable', desc: 'Syndicats et élus consultés : la colère baisse, mais il faut un trimestre de plus.', support: 0.3, pc: 3 }
+  ];
+  // Ministères (catégories) et groupes qui ressentent les coupes de la loi de finances
+  const BUDGET_GROUPS = {
+    services: ['fonctionnaires', 'retraites', 'familles'], social: ['precaires', 'retraites', 'familles'], securite: ['conservateurs', 'retraites'],
+    ecologie: ['ecologistes', 'jeunes'], economie: ['entrepreneurs', 'ruraux'], institutions: ['fonctionnaires'], fiscalite: []
+  };
+  const RATINGS = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B'];
+
+  const DATA = { REFORMS, SWEETENERS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

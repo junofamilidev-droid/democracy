@@ -44,6 +44,16 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Démographie** : natalité (allocations familiales, crèches, congé parental, logement, emploi), pyramide des âges
   qui vieillit année après année, solde migratoire, retraites qui coûtent plus cher quand la population vieillit.
   Nouveau groupe d’électeurs : les familles.
+- **De vraies réformes** : retraites, marché du travail, fiscalité, État, énergie, école. Chacune se conçoit
+  (reculer l’âge, augmenter les cotisations, désindexer, passer aux points…), avec ses gagnants et ses perdants.
+  Contreparties pour la faire passer, amendements du Parlement qui l’édulcorent, abrogation coûteuse. Les gagnants
+  s’habituent vite, les perdants se souviennent longtemps.
+- **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
+  (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
+  note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.
+- **Le long terme** : éducation, environnement, innovation, confiance et un nouvel indicateur d’infrastructures sont
+  des stocks qui se construisent lentement et se dégradent plus vite. Revenir sur une mesure qu’on vient de voter
+  coûte cher (volte-face).
 - **De la nuance** : rendements décroissants (plus un indicateur est haut, plus il est dur à pousser),
   effets pervers au-delà d’un seuil (encadrement des loyers trop strict, salaire minimum trop haut, guerre
   commerciale…), évasion fiscale qui rogne les recettes des impôts trop lourds. L’immigration agit par cascade :

@@ -6,13 +6,13 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v8';
+  const SAVE_KEY = 'mandat-save-v9';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
   let S = null;
   const ui = {
-    view: 'plateau', node: 'ind:economie', statInd: ['economie', 'emploi', 'confiance'], statGrp: null, statTab: 'ind', draft: {}, sheet: null, modals: [],
+    view: 'plateau', reformPick: {}, node: 'ind:economie', statInd: ['economie', 'emploi', 'confiance'], statGrp: null, statTab: 'ind', draft: {}, sheet: null, modals: [],
     setup: { partyId: 'centre', country: 'standard', difficulty: 'normal', promises: ['chomage'], custom: { name: 'Mon parti', short: '', color: '#E07A1F', ideo: { econ: 0.6, social: 0.8, eco: -0.2 }, traits: ['order', 'business', 'courts', 'rural'] } }, congress: null, toast: null, sideOpen: false
   };
 
@@ -123,6 +123,7 @@
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
     { id: 'pays', name: 'Pays', icon: 'map' },
+    { id: 'reformes', name: 'Réformes', icon: 'laws' },
     { id: 'monde', name: 'Monde', icon: 'globe' },
     { id: 'reseau', name: 'Causes', icon: 'network' },
     { id: 'journal', name: 'Journal', icon: 'journal' }
@@ -136,8 +137,8 @@
       <div class="brand"><b>Mandat</b><span>${esc(M.quarterLabel(S.turn))} · mandat ${S.term}${S.leader && S.leader !== 'Vous' ? ' · ' + esc(S.leader) : ''}</span></div>
       <button class="party-chip" data-action="view" data-id="ligne" style="--pc:${M.party(S, S.partyId).color}" title="Cohérence avec la ligne du parti"><i></i><span><b>${esc(M.party(S, S.partyId).short)}</b><small>${esc(M.party(S, S.partyId).spectrum)}</small></span><span class="coh-mini ${M.coherence(S) >= 0.6 ? 'good' : M.coherence(S) >= 0.4 ? 'warn' : 'bad'}">${Math.round(M.coherence(S) * 100)}</span></button>
       <div class="ticker">
-        <div class="tick"><span class="k">Recettes</span><span class="v">${md(fin.revenue)}</span></div>
-        <div class="tick"><span class="k">Dépenses</span><span class="v">${md(fin.spending)}</span></div>
+        <div class="tick"><span class="k">Note</span><span class="v ${S.macro.rating >= 4 ? 'down' : S.macro.rating <= 1 ? 'up' : ''}">${D.RATINGS[S.macro.rating]}</span></div>
+        <div class="tick"><span class="k">Inflation</span><span class="v ${S.macro.infl > 0.04 ? 'down' : ''}">${nf1.format(S.macro.infl * 100)}<small>%</small></span></div>
         <div class="tick"><span class="k">Solde</span><span class="v ${fin.balance < 0 ? 'down' : 'up'}">${sign(fin.balance, md)}</span></div>
         <div class="tick"><span class="k">Dette</span><span class="v ${ratio > 1.3 ? 'down' : ''}">${pct(ratio)}<small>du PIB</small></span></div>
         <div class="tick cap"><span class="k">${I('capital')} Capital politique</span><span class="v">${nf0.format(S.capital)}</span></div>
@@ -195,7 +196,7 @@
     return `<button class="dial ${lvlClass(v)}" data-action="explain-ind" data-id="${i.id}" data-key="ind:${i.id}" style="--v:${v.toFixed(3)};--t:${tg.toFixed(3)}">
       <span class="ring"><span class="ring-in">${I(i.id)}</span><span class="ring-target"></span></span>
       <span class="dial-val num">${Math.round(v * 100)}<span class="dial-trend ${d > 0.01 ? 'good' : d < -0.01 ? 'bad' : 'muted'}">${d > 0.01 ? I('arrowUp') : d < -0.01 ? I('arrowDown') : ''}</span></span>
-      <span class="dial-name">${esc(i.name)}</span>
+      <span class="dial-name">${esc(i.name)}${i.stock ? ` <span class="stock-mark" title="Stock : évolue lentement, se reconstruit difficilement">${I('hourglass')}</span>` : ''}</span>
     </button>`;
   }
   function token(p) {
@@ -262,6 +263,8 @@
     const marks = Array.from({ length: 11 }, (_, i) => `<span class="${i === Math.round(cur * 10) ? 'cur' : ''}">${i === 0 ? 'Aucun' : i === 10 ? 'Max' : i === Math.round(cur * 10) ? 'actuel' : '·'}</span>`).join('');
     const notes = [];
     if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${Math.round(p.perverse.from * 100)} %</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
+    if (Math.abs(to - cur) > 1e-9 && M.isReversal(S, id, to)) notes.push(`<div class="nuance on">${I('alert')}<span><b>Volte-face</b> : vous avez modifié cette mesure dans l’autre sens il y a moins de deux ans. Revenir dessus coûte 50 % de capital en plus, entame la confiance et renforce votre rival.</span></div>`);
+    if (p.cost && Math.abs(M.catF(S, p.cat) - 1) > 1e-6) notes.push(`<div class="nuance ${M.catF(S, p.cat) < 1 ? 'on' : ''}">${I('budget')}<span><b>Loi de finances</b> : le budget de ce ministère est à ${pct(M.catF(S, p.cat))} de la normale. Coût et efficacité de la mesure en dépendent.</span></div>`);
     if (p.revenue && M.evasion(id, to) < 0.98) notes.push(`<div class="nuance on">${I('alert')}<span><b>Évasion fiscale</b> : à ce niveau, ${pct(1 - M.evasion(id, to))} des recettes théoriques s’évaporent (fraude, exil, optimisation). Chaque hausse rapporte de moins en moins.</span></div>`);
     if (id === 'immigration') notes.push(`<div class="nuance">${I('info')}<span><b>Des effets en cascade</b> : moins de contrôle, c’est plus d’arrivées, donc une population plus jeune et plus de main-d’œuvre, mais une cohésion fragilisée si l’intégration ne suit pas. Plus de contrôle, c’est l’inverse : cohésion préservée, mais population qui vieillit et pénuries de travailleurs. Arrivées actuelles : ${nf0.format(M.grossImmigration(S) * 1000)} 000 par an${Math.abs(to - cur) > 1e-9 ? (() => { const o = S.pol.immigration; S.pol.immigration = to; const g = M.grossImmigration(S); S.pol.immigration = o; return `, <b>${nf0.format(g * 1000)} 000</b> avec ce niveau`; })() : ''}.</span></div>`);
     const flowNote = () => { const f0 = M.migrationFlows(S); const o = S.pol[id]; S.pol[id] = to; const f1 = M.migrationFlows(S); S.pol[id] = o;
@@ -337,6 +340,7 @@
     return `<div class="sheet-head"><span class="sheet-icon ${lvlClass(S.ind[id])}">${I(id)}</span><div><div class="label">Indicateur</div><h2>${esc(i.name)}</h2><p class="small muted">${esc(i.desc)}</p></div></div>
       <div class="facts"><div><span class="label">Aujourd’hui</span><b>${Math.round(S.ind[id] * 100)}</b></div><div><span class="label">Se dirige vers</span><b class="${t[id] > S.ind[id] + 0.005 ? 'good' : t[id] < S.ind[id] - 0.005 ? 'bad' : ''}">${Math.round(t[id] * 100)}</b></div></div>
       ${lineChart([{ values: h.map(x => x.ind[id]), color: 'var(--accent)', area: true }], { min: 0, max: 1, ticks: [0, 0.5, 1], fmt: v => Math.round(v * 100), h: 130, label: 'Historique' })}
+      ${i.stock ? `<div class="nuance">${I('hourglass')}<span><b>Un stock, pas un flux</b> : cet indicateur se construit sur des années. Il monte de ${pct(i.stock[0])} de l’écart par trimestre, mais se dégrade plus vite (${pct(i.stock[1])}). Ce que vous négligez aujourd’hui pèsera sur le mandat suivant.</span></div>` : ''}
       <div><div class="label">Ce qui le fait bouger</div>${partsList(parts[id], 0.15)}</div>
       <p class="small muted">${I('info')} Rendements décroissants : plus un indicateur est déjà haut, plus chaque effort supplémentaire compte peu (et inversement, il est dur de tomber tout en bas).</p>
       <div class="actions"><button class="link" data-action="explore" data-id="ind:${id}">${I('network')} Explorer ses causes et effets</button></div>`;
@@ -665,6 +669,81 @@
       </section></div>`;
   }
 
+  // ------------------------------------------------------------------ vue : grandes réformes
+  function viewReformes() {
+    const pending = Object.fromEntries((S.reformBills || []).map(b => [b.rid, b]));
+    return `<div class="page">
+      <section class="panel"><div class="panel-head"><h3>Les grandes réformes</h3><p>Pas de curseur ici : chaque réforme est un choix de conception, avec ses gagnants et ses perdants. Ajoutez des contreparties pour la faire passer. Le Parlement peut l’édulcorer, et revenir dessus coûte cher.</p></div></section>
+      <div class="reforms">${D.REFORMS.map(rf => {
+        const cur = S.reforms[rf.id], pend = pending[rf.id], pick = ui.reformPick[rf.id];
+        let body;
+        if (cur) {
+          const o = M.reformOpt(rf.id, cur.opt);
+          body = `<div class="ref-state good">${I('check')}<span><b>En vigueur : ${esc(o.name)}</b><small>Adoptée en ${esc(M.quarterLabel(cur.since))} · mise en œuvre ${pct(cur.eff)}${cur.scale < 1 ? ` · portée ${pct(cur.scale)}` : ''}${cur.comp ? ' · avec compensation' : ''}</small></span></div>
+            ${refEffects(o, cur.scale)}
+            <div class="actions"><button class="btn sm danger" data-action="ref-repeal" data-id="${rf.id}" ${S.capital < 8 ? 'disabled' : ''}>Abroger · 8 capital</button><span class="small muted">Ceux qui l’avaient acceptée se sentiront floués.</span></div>`;
+        } else if (pend) {
+          const o = M.reformOpt(rf.id, pend.oid);
+          body = `<div class="ref-state">${I('ballot')}<span><b>Devant le Parlement : ${esc(o.name)}</b><small>${pend.wait ? 'Concertation en cours, vote au trimestre suivant.' : 'Vote à la fin du trimestre.'} Chances : ${pct(M.reformSupport(S, rf.id, pend.oid, pend.sw).prob)}</small></span><button class="btn sm" data-action="ref-withdraw" data-id="${rf.id}">Retirer</button></div>`;
+        } else {
+          body = `<div class="ref-opts">${rf.options.map(o => `<button class="ref-opt ${pick && pick.opt === o.id ? 'on' : ''}" data-action="ref-opt" data-rid="${rf.id}" data-id="${o.id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small><span class="ref-money ${toneOf(o.money || 0)}">${o.money ? (o.money > 0 ? '+' : '−') + nf0.format(Math.abs(o.money)) + ' Md€/an' : 'neutre pour le budget'}</span></button>`).join('')}</div>`;
+          if (pick) {
+            const o = M.reformOpt(rf.id, pick.opt);
+            const sup = M.reformSupport(S, rf.id, pick.opt, pick.sw), cost = M.reformCost(S, rf.id, pick.opt, pick.sw);
+            body += `${refEffects(o, 1)}
+              <div><div class="label">Contreparties</div><div class="sweets">${D.SWEETENERS.map(w => `<button class="sweet ${pick.sw.includes(w.id) ? 'on' : ''}" data-action="ref-sw" data-rid="${rf.id}" data-id="${w.id}" ${w.id === 'partenaire' && !S.deal ? 'disabled' : ''}>${I(pick.sw.includes(w.id) ? 'check' : 'plus')}<span><b>${esc(w.name)}</b><small>${esc(w.desc)}</small></span></button>`).join('')}</div></div>
+              <div class="ref-foot"><div class="vote-strip">${sup.factions.map(f => `<i style="width:${f.seats * f.p / M.SEATS * 100}%;background:${f.color}" title="${esc(f.name)}"></i>`).join('')}</div>
+                <span class="small">${nf0.format(sup.yes)} voix attendues · <b class="${sup.prob > 0.6 ? 'good' : sup.prob > 0.35 ? 'warn' : 'bad'}">${pct(sup.prob)}</b> de chances${sup.yes < 230 ? ' · risque d’amendements' : ''}</span>
+                <button class="btn primary" data-action="ref-go" data-id="${rf.id}" ${cost > S.capital ? 'disabled' : ''}>Déposer la réforme <span class="cost">${I('capital')}${cost}</span></button></div>`;
+          }
+        }
+        return `<article class="reform z-${rf.cat}"><div class="rf-head"><span class="rf-ic">${I(rf.icon)}</span><div><h3>${esc(rf.name)}</h3><p class="small muted">${esc(rf.why)}</p></div></div>${body}</article>`;
+      }).join('')}</div>
+    </div>`;
+  }
+  function refEffects(o, scale) {
+    const ind = Object.entries(o.fx || {}).map(([k, v]) => fxRow(M.IND[k].name, v * scale, 0.08)).join('');
+    const grp = Object.entries(o.grp || {}).sort((a, b) => a[1] - b[1]).map(([k, v]) => fxRow(M.GRP[k].name, v * scale, 0.3)).join('');
+    return `<div class="forecast"><div><div class="label">Effets à terme</div><div class="fx-list">${ind || '<span class="small muted">Surtout budgétaires</span>'}</div>${o.pensions ? `<p class="small muted">Coût des pensions ${sign((o.pensions - 1) * 100 * scale, v => nf0.format(v))} %.</p>` : ''}</div>
+      <div><div class="label">Gagnants et perdants</div><div class="fx-list">${grp}</div><p class="small muted">Les gagnants s’habituent vite, les perdants s’en souviennent longtemps.</p></div></div>`;
+  }
+
+  // ------------------------------------------------------------------ loi de finances
+  function budgetLawModal() {
+    const L = S.budgetLaw, pv = M.budgetPreview(S), sup = pv.support;
+    const partnerCat = S.deal ? S.deal.ministry : null;
+    return `<div class="paper-top"><span class="kicker">Loi de finances ${L.year}</span><span class="pill">Note actuelle ${D.RATINGS[S.macro.rating]}</span></div>
+      <h2>Le budget de l’an prochain</h2>
+      <p class="small muted">Pour chaque ministère, coupez ou augmentez l’enveloppe (de −20 % à +20 %). Les coupes soulagent la dette mais affaiblissent les politiques du ministère et fâchent ceux qui en dépendent, deux fois plus qu’une hausse ne les réjouit.</p>
+      <div class="bud-grid">${D.CATEGORIES.filter(c => c.id !== 'fiscalite').map(c => { const f = L.draft[c.id], d = f - 1; return `<div class="bud-row z-${c.id}">
+        <span class="bud-name"><i></i><b>${esc(D.MINISTRIES.find(m => m.id === c.id).name)}</b>${c.id === partnerCat ? `<small class="pill" style="color:${M.party(S, S.deal.partner).color}">tenu par ${esc(M.party(S, S.deal.partner).short)}</small>` : ''}</span>
+        <span class="st-ctl"><button class="st-b" data-action="bud" data-id="${c.id}" data-d="-0.05" ${f <= 0.8 ? 'disabled' : ''} aria-label="Couper">${I('minus')}</button><b class="num ${d < 0 ? 'bad' : d > 0 ? 'good' : ''}">${d === 0 ? '±0' : sign(d * 100, v => nf0.format(v))} %</b><button class="st-b" data-action="bud" data-id="${c.id}" data-d="0.05" ${f >= 1.2 ? 'disabled' : ''} aria-label="Augmenter">${I('plus')}</button></span>
+      </div>`; }).join('')}</div>
+      <div class="facts"><div><span class="label">Solde actuel</span><b class="${toneOf(pv.balanceNow)}">${sign(pv.balanceNow, md)}</b></div><div><span class="label">Avec ce budget</span><b class="${toneOf(pv.balanceNew)}">${sign(pv.balanceNew, md)}</b><small>${sign(pv.balanceNew - pv.balanceNow, md)}</small></div>
+        <div><span class="label">Chances d’adoption</span><b class="${sup.prob > 0.6 ? 'good' : sup.prob > 0.35 ? 'warn' : 'bad'}">${pct(sup.prob)}</b><small>${nf0.format(sup.yes)} voix attendues</small></div></div>
+      <div class="vote-strip">${sup.factions.map(f => `<i style="width:${f.seats * f.p / M.SEATS * 100}%;background:${f.color}" title="${esc(f.name)}"></i>`).join('')}</div>
+      <div class="actions"><button class="btn primary big" data-action="bud-vote" data-mode="vote">Soumettre au vote</button><button class="btn big danger" data-action="bud-vote" data-mode="force" ${S.capital < M.FORCE_COST ? 'disabled' : ''}>Passer en force <span class="cost">${I('capital')}${M.FORCE_COST}</span></button></div>
+      <p class="small muted">Rejeté, le budget de l’an dernier est reconduit et votre autorité en prend un coup.</p>`;
+  }
+  function macroPanel() {
+    const m = S.macro, h = S.history;
+    const cyc = m.cycle > 0.15 ? 'Croissance mondiale soutenue' : m.cycle < -0.15 ? 'Ralentissement mondial' : 'Conjoncture mondiale moyenne';
+    return `<div class="cols">
+      <section class="panel"><div class="panel-head"><h3>Conjoncture et marchés</h3><p>Ce que vous ne contrôlez pas, et qui pèse sur tout le reste.</p></div>
+        <div class="macro-grid">
+          <div><span class="label">Économie mondiale</span><b class="${m.cycle > 0.1 ? 'good' : m.cycle < -0.1 ? 'bad' : ''}">${cyc}</b><small>${m.gap < -0.1 ? 'Économie en sous-régime : une relance serait efficace.' : m.gap > 0.1 ? 'Économie en surchauffe : relancer créera surtout de l’inflation.' : 'Économie proche de son potentiel.'}</small></div>
+          <div><span class="label">Inflation</span><b class="${m.infl > 0.04 ? 'bad' : m.infl < 0.01 ? 'warn' : 'good'}">${nf1.format(m.infl * 100)} %</b><small>Cible de la banque centrale : 2 %. L’inflation grignote le pouvoir d’achat mais allège la dette.</small></div>
+          <div><span class="label">Taux de la banque centrale</span><b>${nf1.format(m.cb * 100)} %</b><small>Indépendante : elle monte ses taux si l’économie chauffe, ce qui freine la croissance.</small></div>
+          <div><span class="label">Note souveraine</span><b class="${m.rating >= 4 ? 'bad' : m.rating <= 1 ? 'good' : ''}">${D.RATINGS[m.rating]}</b><span class="rating-scale">${D.RATINGS.map((r, k) => `<i class="${k === m.rating ? 'on' : ''} ${k >= 4 ? 'danger' : ''}">${r}</i>`).join('')}</span><small>Revue chaque année. À BB, les marchés peuvent fermer la porte et imposer un plan d’urgence.</small></div>
+        </div>
+      </section>
+      <section class="panel"><div class="panel-head"><h3>Prix et taux</h3></div>
+        ${iChart([{ label: 'Inflation', color: 'var(--c-social)', values: h.map(x => x.infl ?? 0.02) }, { label: 'Taux banque centrale', color: 'var(--c-economie)', values: h.map(x => x.cb ?? 0.02) }, { label: 'Taux d’emprunt de l’État', color: 'var(--c-fiscalite)', values: h.map(x => x.eff ?? 0.03) }], { min: 0, max: 0.1, ticks: [0, 0.025, 0.05, 0.075, 0.1], fmt: v => nf1.format(v * 100) + '%', tipFmt: v => nf1.format(v * 100) + ' %', h: 200 })}
+        <div class="legend"><span><i style="background:var(--c-social)"></i>Inflation</span><span><i style="background:var(--c-economie)"></i>Banque centrale</span><span><i style="background:var(--c-fiscalite)"></i>Emprunt de l’État</span></div>
+      </section>
+    </div>`;
+  }
+
   // ------------------------------------------------------------------ vue : budget
   const PALETTE = ['#1D3DCC', '#3D8BD9', '#2FA36B', '#E5A53A', '#D94A64', '#7B5BD6', '#2BB3B1', '#9AA3B2'];
   function viewBudget() {
@@ -684,6 +763,7 @@
         <div class="kpi"><div class="label">Taux d’emprunt</div><div class="v">${nf1.format(fin.rate * 100)}&#8239;%</div><div class="small muted">${md(fin.interest)} d’intérêts</div></div>
         <div class="kpi"><div class="label">PIB</div><div class="v">${md(S.gdp)}</div></div>
       </div>
+      ${macroPanel()}
       <div class="cols">
         <section class="panel"><div class="panel-head"><h3>Recettes et dépenses</h3><p>Montants annuels au rythme actuel.</p></div>
           <div class="budget-bars"><div><div class="label">Recettes</div>${bar(rev, fin.revenue)}</div><div><div class="label">Dépenses</div>${bar(sp, fin.spending)}</div></div>
@@ -1076,6 +1156,8 @@
           <p class="small">Dette : ${pct(h0.debtRatio)} → <b>${pct(S.debt / S.gdp)}</b> du PIB. ${S.stats.billsPassed} lois adoptées, ${S.stats.billsFailed} rejetées${S.stats.forced ? `, ${S.stats.forced} passages en force` : ''}.</p>
         </div>
         <div class="np-col">
+          <h4>Ce que vous laissez</h4>
+          <ul class="clean np-list">${D.INDICATORS.filter(i => i.stock).map(i => { const d = S.ind[i.id] - h0.ind[i.id]; return `<li><span>${esc(i.name)}</span><b class="${toneOf(d)}">${pts(d)}</b></li>`; }).join('')}<li><span>Note souveraine</span><b>${D.RATINGS[S.macro.rating0]} → ${D.RATINGS[S.macro.rating]}</b></li></ul>
           <h4>Une ligne politique</h4>
           <p class="small">Élu sous la bannière de ${esc(party.name)} (${esc(party.spectrum.toLowerCase())}), le gouvernement a fini par mener une politique classée « ${esc(positionLabel(pos))} ». Cohérence finale : <b>${Math.round(M.coherence(S) * 100)}</b> sur 100.</p>
           <h4>Les sondages</h4>
@@ -1103,6 +1185,7 @@
     const m = ui.modals[0];
     if (!m && S) {
       if (S.coalitionOffers) return wrapModal(coalitionModal(), 'wide');
+      if (S.budgetLaw) return wrapModal(budgetLawModal(), 'wide');
       if (S.debate) return wrapModal(debateModal(), 'debate');
       if (S.oppBill) return wrapModal(oppBillModal());
       if (S.dilemma) return dilemmaModal();
@@ -1133,7 +1216,7 @@
     const moves = Object.entries(r.deltaInd).filter(([, v]) => Math.abs(v) >= 0.01).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6);
     return `<div class="paper-top"><span class="kicker">Bilan du trimestre · ${esc(r.label)}</span></div>
       <div class="report-hero"><span class="pop-big ${(S.pollShown ?? S.poll) >= 0.5 ? 'good' : 'bad'}">${nf1.format((S.pollShown ?? S.poll) * 100)}<small>%</small></span><span class="pop-delta ${toneOf(r.deltaPoll)}">${r.deltaPoll >= 0 ? I('arrowUp') : I('arrowDown')}${nf1.format(Math.abs(r.deltaPoll * 100))} pt</span><span class="small muted">dans les sondages</span></div>
-      ${r.votes.length ? `<div><div class="label">Votes au Parlement</div><ul class="clean report-list">${r.votes.map(v => `<li><span class="pill ${v.passed ? 'good' : 'bad'}">${v.passed ? 'Adoptée' : v.censored ? 'Censurée' : 'Rejetée'}</span><span class="ri">${I(v.id)}</span>${esc(v.name)} <span class="num small muted">${Math.round(v.from * 100)} → ${Math.round(v.to * 100)} %${v.yes != null ? ` · ${v.yes} voix` : ' · en force'}</span></li>`).join('')}</ul></div>` : ''}
+      ${r.votes.length ? `<div><div class="label">Votes au Parlement</div><ul class="clean report-list">${r.votes.map(v => v.reform ? `<li><span class="pill ${v.passed ? (v.amended ? 'warn' : 'good') : 'bad'}">${v.passed ? (v.amended ? 'Amendée' : 'Adoptée') : 'Rejetée'}</span><span class="ri">${I(v.icon)}</span><b>${esc(v.name)}</b> <span class="num small muted">${v.yes} voix${v.amended ? ' · édulcorée, effets −25 %' : ''}</span></li>` : `<li><span class="pill ${v.passed ? 'good' : 'bad'}">${v.passed ? 'Adoptée' : v.censored ? 'Censurée' : 'Rejetée'}</span><span class="ri">${I(v.id)}</span>${esc(v.name)} <span class="num small muted">${Math.round(v.from * 100)} → ${Math.round(v.to * 100)} %${v.yes != null ? ` · ${v.yes} voix` : ' · en force'}</span></li>`).join('')}</ul></div>` : ''}
       ${moves.length ? `<div><div class="label">Ce qui a bougé</div><div class="move-grid">${moves.map(([k, v]) => `<span class="move ${toneOf(v)}">${I(k)}<span>${esc(M.IND[k].name)}</span><b>${pts(v)}</b></span>`).join('')}</div></div>` : ''}
       ${r.newSituations.length ? `<div class="sits">${r.newSituations.map(id => `<div class="sit ${M.SIT[id].bad ? 'bad' : 'good'}"><b>${esc(M.SIT[id].name)}</b><span class="small">${esc(M.SIT[id].text)}</span></div>`).join('')}</div>` : ''}
       ${r.resignations && r.resignations.length ? `<div><div class="label">Démissions</div><ul class="clean report-list">${r.resignations.map(x => `<li><span class="pill bad">Démission</span> ${esc(x.name)}, remplacé par ${esc(x.by)}</li>`).join('')}</ul></div>` : ''}
@@ -1143,6 +1226,9 @@
       ${r.headlines ? `<div><div class="label">À la une</div><div class="unes">${r.headlines.map(hl => `<div class="une t${hl.tone}"><small>${esc(M.MED[hl.media].name)}</small><b>${esc(hl.text)}</b></div>`).join('')}</div></div>` : ''}
       ${r.referendum ? `<div class="sit ${r.referendum.won ? 'good' : 'bad'}"><b>Référendum : le ${r.referendum.won ? 'oui' : 'non'} l’emporte (${pct(r.referendum.won ? r.referendum.yes : 1 - r.referendum.yes, 1)})</b><span class="small">${esc(r.referendum.name)} · participation ${pct(r.referendum.turnout)}. ${r.referendum.won ? 'La réforme est adoptée.' : 'Un revers personnel qui affaiblit votre autorité.'}</span></div>` : ''}
       ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000 (${nf0.format((r.demo.gross || 0) * 1000)} 000 arrivées), population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
+      ${r.shock ? `<div class="sit ${r.shock === 'boom' ? 'good' : 'bad'}"><b>${r.shock === 'recession' ? 'Récession mondiale' : r.shock === 'boom' ? 'Reprise mondiale' : 'Choc énergétique'}</b><span class="small">${r.shock === 'recession' ? 'La demande étrangère s’effondre : relancer maintenant est efficace, mais coûte cher.' : r.shock === 'boom' ? 'Le vent porte l’économie : c’est le moment de réduire les déficits.' : 'Les prix de l’énergie s’envolent : l’inflation va grimper pendant plusieurs trimestres.'}</span></div>` : ''}
+      ${r.rating ? `<div class="sit ${r.rating.to > r.rating.from ? 'bad' : 'good'}"><b>Note souveraine : ${D.RATINGS[r.rating.from]} → ${D.RATINGS[r.rating.to]}</b><span class="small">${r.rating.to > r.rating.from ? 'Les agences s’inquiètent : vos emprunts vont coûter plus cher.' : 'Les agences saluent vos efforts : vos emprunts coûteront moins cher.'}</span></div>` : ''}
+      ${r.budgetLaw ? `<div class="sit"><b>La loi de finances arrive</b><span class="small">Préparez le budget de l’an prochain : ministère par ministère, coupes ou hausses, puis vote au Parlement.</span></div>` : ''}
       ${r.campaignStart ? `<div class="sit good"><b>La campagne est ouverte</b><span class="small">Deux trimestres pour convaincre : meetings, thèmes, régions. Un débat télévisé vous attend.</span></div>` : ''}
       ${r.censure ? `<p class="small"><b>Motion de censure</b> : ${r.censure.yes} voix pour, ${M.MAJORITY} requises. ${r.censure.passed ? 'Adoptée.' : 'Rejetée, la majorité se ressoude.'}</p>` : ''}
       <div class="actions"><span class="pill cap">${I('capital')} +${nf0.format(r.capitalGain || 0)} capital</span><span class="tool-spacer"></span><button class="btn primary big" data-action="close-modal">Continuer</button></div>`;
@@ -1263,7 +1349,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
+  const VIEWS = { reformes: viewReformes, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
@@ -1332,7 +1418,7 @@
   }
   const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
   document.addEventListener('mouseover', e => {
-    if (!canHover || !S || ui.sheet || ui.modals.length || S.dilemma || S.coalitionOffers || S.debate || S.oppBill) return;
+    if (!canHover || !S || ui.sheet || ui.modals.length || S.dilemma || S.coalitionOffers || S.debate || S.oppBill || S.budgetLaw) return;
     const el = e.target.closest('.board [data-key], .sidebar [data-key]');
     if (el) showHover(el); else if (hoverKey) hideTip();
   });
@@ -1421,6 +1507,13 @@
       case 'close-sheet': ui.sheet = null; break;
       case 'explore': ui.node = id; ui.view = 'reseau'; ui.sheet = null; resetMainScroll(); break;
       case 'node': ui.node = id; break;
+      case 'bud': M.budgetSet(S, id, +el.dataset.d); break;
+      case 'bud-vote': { const r = M.budgetVote(S, el.dataset.mode); if (!r.ok) toast(r.error); else toast(r.passed ? `Loi de finances ${r.year} adoptée.` : `Loi de finances rejetée : le budget est reconduit.`); save(); break; }
+      case 'ref-opt': ui.reformPick[el.dataset.rid] = { opt: id, sw: (ui.reformPick[el.dataset.rid] || {}).sw || [] }; break;
+      case 'ref-sw': { const pk = ui.reformPick[el.dataset.rid]; if (pk) { const i = pk.sw.indexOf(id); if (i >= 0) pk.sw.splice(i, 1); else pk.sw.push(id); } break; }
+      case 'ref-go': { const pk = ui.reformPick[id]; const r = M.proposeReform(S, id, pk.opt, pk.sw); if (!r.ok) toast(r.error); else { delete ui.reformPick[id]; toast('Réforme déposée : vote à la fin du trimestre.'); save(); } break; }
+      case 'ref-withdraw': M.withdrawReform(S, id); toast('Projet retiré, capital remboursé.'); save(); break;
+      case 'ref-repeal': { const r = M.repealReform(S, id); if (!r.ok) toast(r.error); else { toast('Réforme abrogée.'); save(); } break; }
       case 'setup-country': ui.setup.country = id; break;
       case 'referendum': { const r = M.callReferendum(S, id, ui.draft[id]); if (!r.ok) toast(r.error); else { delete ui.draft[id]; ui.sheet = null; toast('Référendum annoncé : le pays votera à la fin du trimestre.'); save(); } break; }
       case 'ref-cancel': M.cancelReferendum(S); toast('Référendum annulé.'); save(); break;
