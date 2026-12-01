@@ -123,7 +123,6 @@
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
     { id: 'pays', name: 'Pays', icon: 'map' },
-    { id: 'reformes', name: 'Réformes', icon: 'laws' },
     { id: 'monde', name: 'Monde', icon: 'globe' },
     { id: 'reseau', name: 'Causes', icon: 'network' },
     { id: 'journal', name: 'Journal', icon: 'journal' }
@@ -227,7 +226,7 @@
         const m = S.cabinet[c.id];
         return `<section class="zone z-${c.id}">
           <div class="zone-head"><h3>${esc(c.name)}</h3>${m ? `<button class="zone-min" data-action="view" data-id="gouvernement" title="${esc(m.name)}, compétence ${Math.round(m.comp * 100)} %">${avatar(m, 'xs')}<span>${esc(m.name.split(' ')[1] || m.name)}</span></button>` : ''}</div>
-          <div class="tokens">${D.POLICIES.filter(p => p.cat === c.id).map(token).join('')}</div>
+          <div class="tokens">${D.REFORMS.filter(rf => rf.cat === c.id).map(reformToken).join('')}${D.POLICIES.filter(p => p.cat === c.id).map(token).join('')}</div>
         </section>`;
       }).join('')}</div>
       <p class="hint">${I('info')} Survolez un élément pour voir ce qu’il influence (vert : effet positif, rouge : négatif). Cliquez pour agir.</p>
@@ -263,6 +262,8 @@
     const marks = Array.from({ length: 11 }, (_, i) => `<span class="${i === Math.round(cur * 10) ? 'cur' : ''}">${i === 0 ? 'Aucun' : i === 10 ? 'Max' : i === Math.round(cur * 10) ? 'actuel' : '·'}</span>`).join('');
     const notes = [];
     if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${Math.round(p.perverse.from * 100)} %</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
+    const lr = D.REFORMS.find(rf => rf.icon === id);
+    if (lr) notes.push(`<div class="nuance">${I('laws')}<span><b>Grande réforme liée</b> : ${esc(lr.name)}${S.reforms[lr.id] ? ` (en vigueur : ${esc(M.reformOpt(lr.id, S.reforms[lr.id].opt).name)})` : ''}. Elle va plus loin qu’un réglage du curseur. <button class="link" data-action="open-reform" data-id="${lr.id}">Ouvrir la réforme</button></span></div>`);
     if (Math.abs(to - cur) > 1e-9 && M.isReversal(S, id, to)) notes.push(`<div class="nuance on">${I('alert')}<span><b>Volte-face</b> : vous avez modifié cette mesure dans l’autre sens il y a moins de deux ans. Revenir dessus coûte 50 % de capital en plus, entame la confiance et renforce votre rival.</span></div>`);
     if (p.cost && Math.abs(M.catF(S, p.cat) - 1) > 1e-6) notes.push(`<div class="nuance ${M.catF(S, p.cat) < 1 ? 'on' : ''}">${I('budget')}<span><b>Loi de finances</b> : le budget de ce ministère est à ${pct(M.catF(S, p.cat))} de la normale. Coût et efficacité de la mesure en dépendent.</span></div>`);
     if (p.revenue && M.evasion(id, to) < 0.98) notes.push(`<div class="nuance on">${I('alert')}<span><b>Évasion fiscale</b> : à ce niveau, ${pct(1 - M.evasion(id, to))} des recettes théoriques s’évaporent (fraude, exil, optimisation). Chaque hausse rapporte de moins en moins.</span></div>`);
@@ -391,7 +392,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'reform' ? reformSheet(id) : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -670,36 +671,54 @@
   }
 
   // ------------------------------------------------------------------ vue : grandes réformes
-  function viewReformes() {
-    const pending = Object.fromEntries((S.reformBills || []).map(b => [b.rid, b]));
-    return `<div class="page">
-      <section class="panel"><div class="panel-head"><h3>Les grandes réformes</h3><p>Pas de curseur ici : chaque réforme est un choix de conception, avec ses gagnants et ses perdants. Ajoutez des contreparties pour la faire passer. Le Parlement peut l’édulcorer, et revenir dessus coûte cher.</p></div></section>
-      <div class="reforms">${D.REFORMS.map(rf => {
-        const cur = S.reforms[rf.id], pend = pending[rf.id], pick = ui.reformPick[rf.id];
-        let body;
-        if (cur) {
-          const o = M.reformOpt(rf.id, cur.opt);
-          body = `<div class="ref-state good">${I('check')}<span><b>En vigueur : ${esc(o.name)}</b><small>Adoptée en ${esc(M.quarterLabel(cur.since))} · mise en œuvre ${pct(cur.eff)}${cur.scale < 1 ? ` · portée ${pct(cur.scale)}` : ''}${cur.comp ? ' · avec compensation' : ''}</small></span></div>
-            ${refEffects(o, cur.scale)}
-            <div class="actions"><button class="btn sm danger" data-action="ref-repeal" data-id="${rf.id}" ${S.capital < 8 ? 'disabled' : ''}>Abroger · 8 capital</button><span class="small muted">Ceux qui l’avaient acceptée se sentiront floués.</span></div>`;
-        } else if (pend) {
-          const o = M.reformOpt(rf.id, pend.oid);
-          body = `<div class="ref-state">${I('ballot')}<span><b>Devant le Parlement : ${esc(o.name)}</b><small>${pend.wait ? 'Concertation en cours, vote au trimestre suivant.' : 'Vote à la fin du trimestre.'} Chances : ${pct(M.reformSupport(S, rf.id, pend.oid, pend.sw).prob)}</small></span><button class="btn sm" data-action="ref-withdraw" data-id="${rf.id}">Retirer</button></div>`;
-        } else {
-          body = `<div class="ref-opts">${rf.options.map(o => `<button class="ref-opt ${pick && pick.opt === o.id ? 'on' : ''}" data-action="ref-opt" data-rid="${rf.id}" data-id="${o.id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small><span class="ref-money ${toneOf(o.money || 0)}">${o.money ? (o.money > 0 ? '+' : '−') + nf0.format(Math.abs(o.money)) + ' Md€/an' : 'neutre pour le budget'}</span></button>`).join('')}</div>`;
-          if (pick) {
-            const o = M.reformOpt(rf.id, pick.opt);
-            const sup = M.reformSupport(S, rf.id, pick.opt, pick.sw), cost = M.reformCost(S, rf.id, pick.opt, pick.sw);
-            body += `${refEffects(o, 1)}
-              <div><div class="label">Contreparties</div><div class="sweets">${D.SWEETENERS.map(w => `<button class="sweet ${pick.sw.includes(w.id) ? 'on' : ''}" data-action="ref-sw" data-rid="${rf.id}" data-id="${w.id}" ${w.id === 'partenaire' && !S.deal ? 'disabled' : ''}>${I(pick.sw.includes(w.id) ? 'check' : 'plus')}<span><b>${esc(w.name)}</b><small>${esc(w.desc)}</small></span></button>`).join('')}</div></div>
-              <div class="ref-foot"><div class="vote-strip">${sup.factions.map(f => `<i style="width:${f.seats * f.p / M.SEATS * 100}%;background:${f.color}" title="${esc(f.name)}"></i>`).join('')}</div>
-                <span class="small">${nf0.format(sup.yes)} voix attendues · <b class="${sup.prob > 0.6 ? 'good' : sup.prob > 0.35 ? 'warn' : 'bad'}">${pct(sup.prob)}</b> de chances${sup.yes < 230 ? ' · risque d’amendements' : ''}</span>
-                <button class="btn primary" data-action="ref-go" data-id="${rf.id}" ${cost > S.capital ? 'disabled' : ''}>Déposer la réforme <span class="cost">${I('capital')}${cost}</span></button></div>`;
-          }
-        }
-        return `<article class="reform z-${rf.cat}"><div class="rf-head"><span class="rf-ic">${I(rf.icon)}</span><div><h3>${esc(rf.name)}</h3><p class="small muted">${esc(rf.why)}</p></div></div>${body}</article>`;
-      }).join('')}</div>
-    </div>`;
+  // ------------------------------------------------------------------ grandes réformes (bulles du plateau)
+  function reformState(rid) {
+    if (S.reforms[rid]) return 'on';
+    if ((S.reformBills || []).some(b => b.rid === rid)) return 'vote';
+    return 'idle';
+  }
+  function reformToken(rf) {
+    const st = reformState(rf.id), cur = S.reforms[rf.id];
+    const sub = st === 'on' ? M.reformOpt(rf.id, cur.opt).name : st === 'vote' ? 'au Parlement' : `${rf.options.length} options`;
+    return `<button class="token reform-tk st-${st}" data-action="open-reform" data-id="${rf.id}" style="--e:${cur ? cur.eff : 0}" title="${esc(rf.why)}">
+      <span class="rk-shape"><span class="rk-in">${I(rf.icon)}</span></span>
+      ${st === 'on' ? `<span class="tk-badge ok" title="En vigueur">${I('check')}</span>` : st === 'vote' ? `<span class="tk-badge" title="Au vote ce trimestre">${I('ballot')}</span>` : ''}
+      <span class="rk-tag">Réforme</span>
+      <span class="tk-name">${esc(rf.name.replace(/^Réforme (des |du |de l’|de la )?/, '').replace(/^./, c => c.toUpperCase()))}</span>
+      <span class="tk-lvl">${esc(sub)}</span>
+    </button>`;
+  }
+  function reformBody(rf) {
+    const cur = S.reforms[rf.id], pend = (S.reformBills || []).find(b => b.rid === rf.id), pick = ui.reformPick[rf.id];
+    let body;
+    if (cur) {
+      const o = M.reformOpt(rf.id, cur.opt);
+      body = `<div class="ref-state good">${I('check')}<span><b>En vigueur : ${esc(o.name)}</b><small>Adoptée en ${esc(M.quarterLabel(cur.since))} · mise en œuvre ${pct(cur.eff)}${cur.scale < 1 ? ` · portée ${pct(cur.scale)}` : ''}${cur.comp ? ' · avec compensation' : ''}</small></span></div>
+        ${refEffects(o, cur.scale)}
+        <div class="actions"><button class="btn sm danger" data-action="ref-repeal" data-id="${rf.id}" ${S.capital < 8 ? 'disabled' : ''}>Abroger · 8 capital</button><span class="small muted">Ceux qui l’avaient acceptée se sentiront floués.</span></div>`;
+    } else if (pend) {
+      const o = M.reformOpt(rf.id, pend.oid);
+      body = `<div class="ref-state">${I('ballot')}<span><b>Devant le Parlement : ${esc(o.name)}</b><small>${pend.wait ? 'Concertation en cours, vote au trimestre suivant.' : 'Vote à la fin du trimestre.'} Chances : ${pct(M.reformSupport(S, rf.id, pend.oid, pend.sw).prob)}</small></span><button class="btn sm" data-action="ref-withdraw" data-id="${rf.id}">Retirer</button></div>`;
+    } else {
+      body = `<div><div class="label">Choisissez une voie</div><div class="ref-opts">${rf.options.map(o => `<button class="ref-opt ${pick && pick.opt === o.id ? 'on' : ''}" data-action="ref-opt" data-rid="${rf.id}" data-id="${o.id}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small><span class="ref-money ${toneOf(o.money || 0)}">${o.money ? (o.money > 0 ? '+' : '−') + nf0.format(Math.abs(o.money)) + ' Md€/an' : 'neutre pour le budget'}</span></button>`).join('')}</div></div>`;
+      if (pick) {
+        const o = M.reformOpt(rf.id, pick.opt);
+        const sup = M.reformSupport(S, rf.id, pick.opt, pick.sw), cost = M.reformCost(S, rf.id, pick.opt, pick.sw);
+        body += `${refEffects(o, 1)}
+          <div><div class="label">Contreparties pour la faire passer</div><div class="sweets">${D.SWEETENERS.map(w => `<button class="sweet ${pick.sw.includes(w.id) ? 'on' : ''}" data-action="ref-sw" data-rid="${rf.id}" data-id="${w.id}" ${w.id === 'partenaire' && !S.deal ? 'disabled' : ''}>${I(pick.sw.includes(w.id) ? 'check' : 'plus')}<span><b>${esc(w.name)}</b><small>${esc(w.desc)}</small></span></button>`).join('')}</div></div>
+          <div class="ref-foot"><div class="vote-strip">${sup.factions.map(f => `<i style="width:${f.seats * f.p / M.SEATS * 100}%;background:${f.color}" title="${esc(f.name)}"></i>`).join('')}</div>
+            <span class="small">${nf0.format(sup.yes)} voix attendues · <b class="${sup.prob > 0.6 ? 'good' : sup.prob > 0.35 ? 'warn' : 'bad'}">${pct(sup.prob)}</b> de chances${sup.yes < 230 ? ' · risque d’amendements qui l’édulcorent' : ''}</span>
+            <button class="btn primary big" data-action="ref-go" data-id="${rf.id}" ${cost > S.capital ? 'disabled' : ''}>${I('ballot')} Déposer la réforme <span class="cost">${I('capital')}${cost}</span></button></div>`;
+      }
+    }
+    return body;
+  }
+  function reformSheet(rid) {
+    const rf = M.REF[rid];
+    const linked = M.POL[rf.icon];
+    return `<div class="sheet-head z-${rf.cat}"><span class="sheet-icon reform-icon">${I(rf.icon)}</span><div><div class="label">Grande réforme · ${esc(catName(rf.cat))}</div><h2>${esc(rf.name)}</h2><p class="small muted">${esc(rf.why)} Pas de curseur : un choix de conception, avec ses gagnants et ses perdants. Le Parlement peut l’édulcorer et revenir dessus coûte cher.</p></div></div>
+      <div class="z-${rf.cat} ref-wrap">${reformBody(rf)}</div>
+      ${linked ? `<div class="actions"><button class="link" data-action="open-policy" data-id="${linked.id}">${I(linked.id)} Mesure liée : ${esc(linked.name)}</button></div>` : ''}`;
   }
   function refEffects(o, scale) {
     const ind = Object.entries(o.fx || {}).map(([k, v]) => fxRow(M.IND[k].name, v * scale, 0.08)).join('');
@@ -1349,7 +1368,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { reformes: viewReformes, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
+  const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
@@ -1511,7 +1530,8 @@
       case 'bud-vote': { const r = M.budgetVote(S, el.dataset.mode); if (!r.ok) toast(r.error); else toast(r.passed ? `Loi de finances ${r.year} adoptée.` : `Loi de finances rejetée : le budget est reconduit.`); save(); break; }
       case 'ref-opt': ui.reformPick[el.dataset.rid] = { opt: id, sw: (ui.reformPick[el.dataset.rid] || {}).sw || [] }; break;
       case 'ref-sw': { const pk = ui.reformPick[el.dataset.rid]; if (pk) { const i = pk.sw.indexOf(id); if (i >= 0) pk.sw.splice(i, 1); else pk.sw.push(id); } break; }
-      case 'ref-go': { const pk = ui.reformPick[id]; const r = M.proposeReform(S, id, pk.opt, pk.sw); if (!r.ok) toast(r.error); else { delete ui.reformPick[id]; toast('Réforme déposée : vote à la fin du trimestre.'); save(); } break; }
+      case 'open-reform': ui.sheet = { type: 'reform', id }; break;
+      case 'ref-go': { const pk = ui.reformPick[id]; const r = M.proposeReform(S, id, pk.opt, pk.sw); if (!r.ok) toast(r.error); else { delete ui.reformPick[id]; ui.sheet = null; toast('Réforme déposée : vote à la fin du trimestre.'); save(); } break; }
       case 'ref-withdraw': M.withdrawReform(S, id); toast('Projet retiré, capital remboursé.'); save(); break;
       case 'ref-repeal': { const r = M.repealReform(S, id); if (!r.ok) toast(r.error); else { toast('Réforme abrogée.'); save(); } break; }
       case 'setup-country': ui.setup.country = id; break;

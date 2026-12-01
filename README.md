@@ -44,7 +44,7 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Démographie** : natalité (allocations familiales, crèches, congé parental, logement, emploi), pyramide des âges
   qui vieillit année après année, solde migratoire, retraites qui coûtent plus cher quand la population vieillit.
   Nouveau groupe d’électeurs : les familles.
-- **De vraies réformes** : retraites, marché du travail, fiscalité, État, énergie, école. Chacune se conçoit
+- **De vraies réformes**, présentes sur le plateau sous forme de grosses bulles carrées dans l’îlot de leur ministère : retraites, marché du travail, fiscalité, État, énergie, école. Chacune se conçoit
   (reculer l’âge, augmenter les cotisations, désindexer, passer aux points…), avec ses gagnants et ses perdants.
   Contreparties pour la faire passer, amendements du Parlement qui l’édulcorent, abrogation coûteuse. Les gagnants
   s’habituent vite, les perdants se souviennent longtemps.

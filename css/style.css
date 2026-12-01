@@ -846,6 +846,24 @@ ul.clean { list-style: none; padding: 0; margin: 0; }
 .rating-scale i.danger { background: var(--bad-soft); }
 .rating-scale i.on { background: var(--ink); color: var(--surface); }
 
+
+/* bulles de réforme : plus grandes, forme carrée arrondie, anneau double */
+.token.reform-tk { gap: 2px; }
+.rk-shape { width: 70px; height: 70px; border-radius: 22px; display: grid; place-items: center; position: relative;
+  background: conic-gradient(var(--zc) calc(var(--e) * 360deg), color-mix(in srgb, var(--zc) 22%, var(--surface)) 0);
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--zc) 45%, transparent); transition: box-shadow .15s, transform .15s; }
+.rk-in { width: 56px; height: 56px; border-radius: 17px; background: var(--zc); color: #fff; display: grid; place-items: center; }
+.rk-in .ico { width: 26px; height: 26px; }
+.reform-tk.st-idle .rk-in { background: var(--surface); color: var(--zc); border: 2px dashed color-mix(in srgb, var(--zc) 60%, transparent); }
+.reform-tk.st-vote .rk-shape { outline: 2px dashed var(--accent); outline-offset: 4px; }
+.reform-tk:hover .rk-shape { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--zc), 0 8px 18px color-mix(in srgb, var(--zc) 35%, transparent); }
+.reform-tk .tk-badge { right: calc(50% - 44px); }
+.tk-badge.ok { background: var(--good); }
+.rk-tag { font-size: .58rem; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; color: var(--zc); margin-top: 3px; }
+.reform-tk .tk-name { font-weight: 750; }
+.sheet-icon.reform-icon { border-radius: 20px; }
+.ref-wrap { display: grid; gap: 16px; }
+
 /* ------------------------------------------------------------------ petits écrans */
 @media (max-width: 999px) {
   .sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
