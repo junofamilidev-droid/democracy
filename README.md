@@ -44,10 +44,12 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Démographie** : natalité (allocations familiales, crèches, congé parental, logement, emploi), pyramide des âges
   qui vieillit année après année, solde migratoire, retraites qui coûtent plus cher quand la population vieillit.
   Nouveau groupe d’électeurs : les familles.
-- **De vraies réformes**, présentes sur le plateau sous forme de grosses bulles carrées dans l’îlot de leur ministère : retraites, marché du travail, fiscalité, État, énergie, école. Chacune se conçoit
-  (reculer l’âge, augmenter les cotisations, désindexer, passer aux points…), avec ses gagnants et ses perdants.
-  Contreparties pour la faire passer, amendements du Parlement qui l’édulcorent, abrogation coûteuse. Les gagnants
-  s’habituent vite, les perdants se souviennent longtemps.
+- **De vraies réformes, réglables librement** : six grandes politiques (Retraites, Droit du travail, Impôt sur le revenu,
+  Fonction publique et État, Énergie et nucléaire, Écoles) apparaissent en grosses bulles carrées et portent des sous-curseurs.
+  Par exemple, les retraites combinent le niveau des pensions, l’âge légal (60 à 67 ans), les cotisations, l’indexation et le
+  passage aux points. Tous les réglages modifiés partent en un seul projet de loi. Le coût en capital dépend de l’ampleur
+  des changements ; des contreparties aident à les faire passer ; une adoption de justesse est édulcorée par amendement.
+  Les gagnants s’habituent vite, les perdants se souviennent longtemps.
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.

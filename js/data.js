@@ -103,7 +103,7 @@
       fx: { egalite: 0.12, emploi: -0.08, sante: 0.02 },
       perverse: { from: 0.7, fx: { emploi: -0.10, egalite: -0.03 }, text: 'Trop élevé, il pousse vers le travail au noir et ferme la porte aux moins qualifiés.' },
       grp: { ouvriers: 0.35, precaires: 0.25, jeunes: 0.10, entrepreneurs: -0.30 } },
-    { id: 'droit_travail', cat: 'economie', name: 'Protection des salariés', start: 0.6, cost: 0, pc: 12, lag: 0.4,
+    { id: 'droit_travail', cat: 'economie', name: 'Droit du travail', start: 0.6, cost: 0, pc: 12, lag: 0.4,
       axis: { econ: -1 }, desc: 'Encadrement des licenciements, des contrats et des horaires.',
       fx: { emploi: -0.06, egalite: 0.06, sante: 0.02 },
       grp: { ouvriers: 0.30, fonctionnaires: 0.05, entrepreneurs: -0.35 } },
@@ -139,8 +139,8 @@
       fx: { egalite: 0.10, emploi: -0.04, securite: 0.03 },
       perverse: { from: 0.75, fx: { emploi: -0.06 }, text: 'Des allocations très longues retardent le retour à l’emploi.' },
       grp: { precaires: 0.40, ouvriers: 0.15, classeMoyenne: -0.05, conservateurs: -0.10 } },
-    { id: 'pensions', cat: 'social', name: 'Niveau des pensions', start: 0.6, cost: 330, pc: 16, lag: 0.7,
-      axis: { econ: -0.5 }, desc: 'Montant des retraites versées.',
+    { id: 'pensions', cat: 'social', name: 'Retraites', start: 0.6, cost: 330, pc: 16, lag: 0.7,
+      axis: { econ: -0.5 }, desc: 'Le système de retraite : niveau des pensions (curseur principal), âge de départ, cotisations, indexation, mode de calcul.',
       fx: { egalite: 0.04, economie: -0.03, sante: 0.02 },
       grp: { retraites: 0.60, jeunes: -0.10 } },
     { id: 'revenu_base', cat: 'social', name: 'Revenu de base', start: 0.0, cost: 250, pc: 16, lag: 0.4,
@@ -237,7 +237,7 @@
       axis: { eco: 1 }, desc: 'Éolien, solaire, réseaux de chaleur.',
       fx: { environnement: 0.20, innovation: 0.05, emploi: 0.02 },
       grp: { ecologistes: 0.40, ruraux: -0.05 } },
-    { id: 'nucleaire', cat: 'ecologie', name: 'Parc nucléaire', start: 0.7, cost: 15, pc: 12, lag: 0.2,
+    { id: 'nucleaire', cat: 'ecologie', name: 'Énergie et nucléaire', start: 0.7, cost: 15, pc: 12, lag: 0.2,
       axis: { eco: -0.6, social: 0.2 }, desc: 'Entretien et construction de réacteurs.',
       fx: { environnement: 0.08, economie: 0.04 },
       grp: { ecologistes: -0.35, conservateurs: 0.10 } },
@@ -259,7 +259,7 @@
       axis: { social: -0.5 }, desc: 'Référendums d’initiative citoyenne, conventions tirées au sort.',
       fx: { confiance: 0.12, libertes: 0.05, cohesion: 0.04 },
       grp: { jeunes: 0.15, ecologistes: 0.10, conservateurs: -0.05 } },
-    { id: 'fonction_publique', cat: 'institutions', name: 'Fonction publique', start: 0.6, cost: 150, pc: 12, lag: 0.5,
+    { id: 'fonction_publique', cat: 'institutions', name: 'Fonction publique et État', start: 0.6, cost: 150, pc: 12, lag: 0.5,
       axis: { econ: -0.8 }, desc: 'Effectifs et salaires des agents de l’État.',
       fx: { sante: 0.04, education: 0.04, confiance: 0.03, economie: -0.02, emploi: 0.03 },
       grp: { fonctionnaires: 0.55, entrepreneurs: -0.15, conservateurs: -0.10 } },
@@ -782,57 +782,68 @@
 
 
   // ---------------------------------------------------------------------------
-  // Grandes réformes : une décision de conception, pas un curseur
-  //  money : Md€ par an une fois appliquée (+ = économie ou recette). pensions : multiplie le coût des pensions.
-  //  lag : vitesse de mise en œuvre. axis : couleur politique (vote au Parlement).
+  // Sous-curseurs : les réglages fins des grandes mesures, votés avec elles dans un même projet de loi.
+  //  Les effets sont donnés par unité de la valeur (par an d'âge, par point de cotisation, par %…).
+  //  money : Md€/an (+ = économie ou recette). pensions : variation relative du coût des pensions.
+  //  span : ampleur d'un « grand » changement (sert au vote et au capital). pc : capital pour un span.
   // ---------------------------------------------------------------------------
-  const REFORMS = [
-    { id: 'retraites', cat: 'social', name: 'Réforme des retraites', icon: 'pensions', why: 'Le vieillissement creuse le déficit des retraites. Il faut choisir qui paie.', options: [
-      { id: 'age', name: 'Reculer l’âge de départ', desc: 'Départ à 65 ans au lieu de 62, progressivement.', money: 22, pensions: 0.93, pc: 14, lag: 0.25, axis: { econ: 0.8 },
-        fx: { emploi: 0.02, economie: 0.02 }, grp: { ouvriers: -0.25, fonctionnaires: -0.15, classeMoyenne: -0.10, retraites: -0.03, entrepreneurs: 0.15, jeunes: 0.04 } },
-      { id: 'cotisations', name: 'Augmenter les cotisations', desc: 'Les actifs et les employeurs paient plus.', money: 20, pc: 10, lag: 0.5, axis: { econ: -0.6 },
-        fx: { economie: -0.03, emploi: -0.02 }, grp: { entrepreneurs: -0.2, ouvriers: -0.08, classeMoyenne: -0.08, retraites: 0.06 } },
-      { id: 'desindexation', name: 'Désindexer les pensions', desc: 'Les pensions augmentent moins vite que les prix.', money: 18, pc: 12, lag: 0.5, axis: { econ: 0.5 },
-        fx: { egalite: -0.03 }, grp: { retraites: -0.35, precaires: -0.05, jeunes: 0.03, entrepreneurs: 0.05 } },
-      { id: 'points', name: 'Système universel par points', desc: 'Une seule caisse, des droits calculés en points.', money: 8, pensions: 0.96, pc: 16, lag: 0.15, axis: { econ: 0.2, social: -0.2 },
-        fx: { confiance: -0.03, egalite: 0.03 }, grp: { fonctionnaires: -0.3, retraites: -0.10, jeunes: 0.08, entrepreneurs: 0.05 } }] },
-    { id: 'travail', cat: 'economie', name: 'Réforme du marché du travail', icon: 'droit_travail', why: 'Le chômage de longue durée résiste. Faut-il libérer, sécuriser ou former ?', options: [
-      { id: 'flex', name: 'Assouplir les licenciements', desc: 'Indemnités plafonnées, procédures simplifiées.', money: 0, pc: 12, lag: 0.4, axis: { econ: 0.9 },
-        fx: { emploi: 0.05, economie: 0.03, egalite: -0.05, cohesion: -0.02 }, grp: { entrepreneurs: 0.30, ouvriers: -0.30, fonctionnaires: -0.05, progressistes: -0.10 } },
-      { id: 'flexisecurite', name: 'Flexisécurité', desc: 'Souplesse pour les entreprises, accompagnement fort des chômeurs.', money: -8, pc: 12, lag: 0.3, axis: { econ: 0.3 },
-        fx: { emploi: 0.04, economie: 0.02, education: 0.02 }, grp: { entrepreneurs: 0.15, ouvriers: -0.08, classeMoyenne: 0.04 } },
-      { id: 'formation', name: 'Grand plan de formation', desc: 'Un droit à la reconversion financé par l’État.', money: -12, pc: 8, lag: 0.15, axis: { econ: -0.4 },
-        fx: { education: 0.05, emploi: 0.03, innovation: 0.02 }, grp: { ouvriers: 0.10, jeunes: 0.10, precaires: 0.08 } }] },
-    { id: 'fiscale', cat: 'fiscalite', name: 'Réforme fiscale', icon: 'impot_revenu', why: 'Un impôt illisible, des niches partout, un sentiment d’injustice.', options: [
-      { id: 'flat', name: 'Impôt à taux unique', desc: 'Un seul taux pour tous, très simple.', money: -20, pc: 14, lag: 0.5, axis: { econ: 1 },
-        fx: { economie: 0.05, egalite: -0.08, innovation: 0.02 }, grp: { entrepreneurs: 0.30, classeMoyenne: 0.05, precaires: -0.15, progressistes: -0.20 } },
-      { id: 'progressif', name: 'Plus de progressivité', desc: 'Des tranches supplémentaires pour les hauts revenus.', money: 10, pc: 12, lag: 0.5, axis: { econ: -0.9 },
-        fx: { egalite: 0.07, economie: -0.03 }, grp: { classeMoyenne: -0.10, entrepreneurs: -0.20, precaires: 0.10, progressistes: 0.15, ouvriers: 0.05 } },
-      { id: 'niches', name: 'Supprimer les niches fiscales', desc: 'Moins d’exceptions, une base plus large.', money: 18, pc: 14, lag: 0.4, axis: { econ: -0.2 },
-        fx: { confiance: 0.03, economie: -0.01 }, grp: { entrepreneurs: -0.12, classeMoyenne: -0.08, ruraux: -0.05, progressistes: 0.05 } }] },
-    { id: 'etat', cat: 'institutions', name: 'Réforme de l’État', icon: 'fonction_publique', why: 'Un État jugé lointain, coûteux et lent.', options: [
-      { id: 'decentralisation', name: 'Décentraliser vers les régions', desc: 'Compétences et budgets transférés aux régions.', money: -4, pc: 10, lag: 0.3, axis: { social: -0.2 },
-        fx: { confiance: 0.05, infrastructures: 0.03 }, grp: { ruraux: 0.12, fonctionnaires: -0.05 } },
-      { id: 'fusion', name: 'Fusionner administrations et agences', desc: 'Moins de structures, moins de postes.', money: 12, pc: 12, lag: 0.3, axis: { econ: 0.6 },
-        fx: { confiance: -0.02, sante: -0.01, education: -0.01 }, grp: { fonctionnaires: -0.30, entrepreneurs: 0.10, conservateurs: 0.05 } },
-      { id: 'proportionnelle', name: 'Scrutin proportionnel', desc: 'Chaque parti obtient des sièges selon ses voix, sans prime au vainqueur.', money: 0, pc: 14, lag: 1, axis: { social: -0.3 },
-        fx: { confiance: 0.05 }, grp: { jeunes: 0.08, ecologistes: 0.10, progressistes: 0.05 } }] },
-    { id: 'energie', cat: 'ecologie', name: 'Stratégie énergétique', icon: 'nucleaire', why: 'Le parc électrique vieillit. Il faut décider pour trente ans.', options: [
-      { id: 'sortie', name: 'Sortir du nucléaire en 15 ans', desc: 'Fermeture progressive, renouvelables et gaz en relais.', money: -6, pc: 14, lag: 0.2, axis: { eco: 1 }, setPol: { nucleaire: 0.2 },
-        fx: { environnement: -0.02, economie: -0.03 }, grp: { ecologistes: 0.35, conservateurs: -0.10, ouvriers: -0.05 } },
-      { id: 'nucleaire_neuf', name: 'Construire six réacteurs', desc: 'Un programme industriel sur vingt ans.', money: -15, pc: 12, lag: 0.08, axis: { eco: -0.4, social: 0.2 }, setPol: { nucleaire: 0.9 },
-        fx: { environnement: 0.08, economie: 0.03, infrastructures: 0.03 }, grp: { ecologistes: -0.30, conservateurs: 0.10, ouvriers: 0.08 } },
-      { id: 'sobriete', name: 'Plan national de sobriété', desc: 'Moins consommer : isolation, chauffage, transports.', money: -5, pc: 10, lag: 0.3, axis: { eco: 0.8 },
-        fx: { environnement: 0.06, economie: -0.02 }, grp: { ecologistes: 0.15, ruraux: -0.10, classeMoyenne: -0.05 } }] },
-    { id: 'ecole', cat: 'services', name: 'Réforme de l’école', icon: 'ecoles', why: 'Le niveau baisse, les professeurs manquent.', options: [
-      { id: 'moyens', name: 'Revaloriser les enseignants', desc: 'Hausse de salaire, recrutements massifs.', money: -15, pc: 8, lag: 0.1, axis: { econ: -0.5 },
-        fx: { education: 0.07 }, grp: { fonctionnaires: 0.25, familles: 0.10 } },
-      { id: 'autonomie', name: 'Autonomie des établissements', desc: 'Les chefs d’établissement recrutent et organisent.', money: 3, pc: 10, lag: 0.2, axis: { econ: 0.6 },
-        fx: { education: 0.03, egalite: -0.03 }, grp: { fonctionnaires: -0.15, classeMoyenne: 0.08, entrepreneurs: 0.05 } },
-      { id: 'fondamentaux', name: 'Recentrer sur les fondamentaux', desc: 'Lire, écrire, compter, et l’autorité du maître.', money: -3, pc: 8, lag: 0.15, axis: { social: 0.5 },
-        fx: { education: 0.04, cohesion: 0.02 }, grp: { conservateurs: 0.10, familles: 0.08, progressistes: -0.05 } }] }
+  const LEVERS = [
+    // Retraites
+    { id: 'age', host: 'pensions', name: 'Âge légal de départ', min: 60, max: 67, step: 1, start: 62, unit: ' ans', span: 3, pc: 10, lag: 0.3, axis: { econ: 0.8 },
+      desc: 'Chaque année de plus fait travailler davantage les seniors et réduit le coût des pensions.',
+      pensions: -0.025, fx: { emploi: 0.006, economie: 0.005 }, grp: { ouvriers: -0.07, fonctionnaires: -0.04, classeMoyenne: -0.03, retraites: -0.01, entrepreneurs: 0.04, jeunes: 0.01 } },
+    { id: 'cotisations', host: 'pensions', name: 'Cotisations retraite', min: -3, max: 3, step: 0.5, start: 0, unit: ' pt', signed: true, span: 3, pc: 9, lag: 0.5, axis: { econ: -0.6 },
+      desc: 'Plus de cotisations financent les pensions mais pèsent sur le travail et les entreprises.',
+      money: 9, fx: { economie: -0.01, emploi: -0.007 }, grp: { entrepreneurs: -0.06, ouvriers: -0.03, classeMoyenne: -0.03, retraites: 0.02 } },
+    { id: 'indexation', host: 'pensions', name: 'Indexation sur les prix', min: 0, max: 100, step: 10, start: 100, unit: ' %', span: 50, pc: 10, lag: 0.5, axis: { econ: -0.5 },
+      desc: 'Sous 100 %, les pensions augmentent moins vite que les prix : économies silencieuses, retraités qui s’appauvrissent.',
+      pensions: 0.001, fx: { egalite: 0.0005 }, grp: { retraites: 0.005, precaires: 0.001 } },
+    { id: 'points', host: 'pensions', name: 'Système universel par points', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 12, lag: 0.15, axis: { econ: 0.2, social: -0.2 },
+      desc: 'Une seule caisse, des droits en points : plus juste et pilotable, mais une transition qui inquiète.',
+      pensions: -0.04, fx: { confiance: -0.03, egalite: 0.03 }, grp: { fonctionnaires: -0.30, retraites: -0.10, jeunes: 0.08, entrepreneurs: 0.05 } },
+    // Droit du travail
+    { id: 'indemnites', host: 'droit_travail', name: 'Plafonner les indemnités de licenciement', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 9, lag: 0.4, axis: { econ: 0.9 },
+      desc: 'Licencier coûte moins cher et devient prévisible : les entreprises embauchent plus facilement.',
+      fx: { emploi: 0.025, economie: 0.015, egalite: -0.025, cohesion: -0.01 }, grp: { entrepreneurs: 0.15, ouvriers: -0.15, progressistes: -0.05 } },
+    { id: 'formation', host: 'droit_travail', name: 'Formation des chômeurs', min: 0, max: 15, step: 1, start: 2, unit: ' Md€/an', span: 8, pc: 6, lag: 0.15, axis: { econ: -0.4 },
+      desc: 'Reconversion, apprentissage, accompagnement : lent mais durable.',
+      money: -1, fx: { education: 0.003, emploi: 0.002, innovation: 0.001 }, grp: { ouvriers: 0.006, jeunes: 0.006, precaires: 0.005 } },
+    // Impôt sur le revenu
+    { id: 'tranches', host: 'impot_revenu', name: 'Nombre de tranches', min: 1, max: 9, step: 1, start: 5, unit: ' tranches', span: 4, pc: 10, lag: 0.5, axis: { econ: -0.9 },
+      desc: 'Une seule tranche, c’est un impôt à taux unique. Beaucoup de tranches, un impôt très progressif.',
+      money: 2.5, fx: { egalite: 0.01, economie: -0.004 }, grp: { classeMoyenne: -0.015, entrepreneurs: -0.025, precaires: 0.012, progressistes: 0.02 } },
+    { id: 'niches', host: 'impot_revenu', name: 'Niches fiscales supprimées', min: 0, max: 100, step: 10, start: 0, unit: ' %', span: 50, pc: 8, lag: 0.4, axis: { econ: -0.2 },
+      desc: 'Moins d’exceptions, une base plus large, mais chaque niche a ses défenseurs.',
+      money: 0.2, fx: { confiance: 0.0003, economie: -0.0001 }, grp: { entrepreneurs: -0.0012, classeMoyenne: -0.0008, ruraux: -0.0005, progressistes: 0.0005 } },
+    // Fonction publique et État
+    { id: 'decentralisation', host: 'fonction_publique', name: 'Décentralisation', min: 0, max: 100, step: 10, start: 0, unit: ' %', span: 50, pc: 6, lag: 0.3, axis: { social: -0.2 },
+      desc: 'Transférer compétences et budgets aux régions : plus de proximité, une transition qui coûte.',
+      money: -0.04, fx: { confiance: 0.0005, infrastructures: 0.0003 }, grp: { ruraux: 0.0012, fonctionnaires: -0.0005 } },
+    { id: 'agences', host: 'fonction_publique', name: 'Fusion des agences et administrations', min: 0, max: 100, step: 10, start: 0, unit: ' %', span: 50, pc: 7, lag: 0.3, axis: { econ: 0.6 },
+      desc: 'Moins de structures, moins de postes : des économies, et des services parfois désorganisés.',
+      money: 0.12, fx: { confiance: -0.0002, sante: -0.0001, education: -0.0001 }, grp: { fonctionnaires: -0.003, entrepreneurs: 0.001, conservateurs: 0.0005 } },
+    { id: 'proportionnelle', host: 'fonction_publique', name: 'Part de proportionnelle aux législatives', min: 0, max: 100, step: 25, start: 0, unit: ' %', span: 50, pc: 8, lag: 1, axis: { social: -0.3 },
+      desc: 'Plus de proportionnelle : une Assemblée plus fidèle aux votes, mais des majorités plus difficiles. S’applique à la prochaine élection.',
+      fx: { confiance: 0.0005 }, grp: { jeunes: 0.0008, ecologistes: 0.001, progressistes: 0.0005 } },
+    // Énergie
+    { id: 'reacteurs', host: 'nucleaire', name: 'Nouveaux réacteurs', min: 0, max: 10, step: 1, start: 0, unit: ' réacteurs', span: 5, pc: 8, lag: 0.08, axis: { eco: -0.4, social: 0.2 },
+      desc: 'Un programme industriel sur vingt ans : électricité décarbonée, chantier coûteux.',
+      money: -2.5, fx: { environnement: 0.012, economie: 0.004, infrastructures: 0.004 }, grp: { ecologistes: -0.05, conservateurs: 0.015, ouvriers: 0.012 } },
+    { id: 'sobriete', host: 'nucleaire', name: 'Plan de sobriété énergétique', min: 0, max: 10, step: 1, start: 0, unit: ' Md€/an', span: 5, pc: 6, lag: 0.3, axis: { eco: 0.8 },
+      desc: 'Isolation, chauffage, transports : moins consommer plutôt que produire plus.',
+      money: -1, fx: { environnement: 0.012, economie: -0.003 }, grp: { ecologistes: 0.03, ruraux: -0.015, classeMoyenne: -0.008 } },
+    // École
+    { id: 'salaires_profs', host: 'ecoles', name: 'Salaire des enseignants', min: -10, max: 30, step: 5, start: 0, unit: ' %', signed: true, span: 20, pc: 6, lag: 0.1, axis: { econ: -0.5 },
+      desc: 'Mieux payer pour recruter et garder les professeurs.',
+      money: -0.5, fx: { education: 0.0025 }, grp: { fonctionnaires: 0.008, familles: 0.003 } },
+    { id: 'autonomie', host: 'ecoles', name: 'Autonomie des établissements', min: 0, max: 100, step: 10, start: 0, unit: ' %', span: 50, pc: 6, lag: 0.2, axis: { econ: 0.6 },
+      desc: 'Les chefs d’établissement recrutent et organisent : plus d’agilité, plus d’écarts entre écoles.',
+      money: 0.03, fx: { education: 0.0003, egalite: -0.0003 }, grp: { fonctionnaires: -0.0015, classeMoyenne: 0.0008, entrepreneurs: 0.0005 } },
+    { id: 'fondamentaux', host: 'ecoles', name: 'Heures de français et de maths', min: -2, max: 4, step: 1, start: 0, unit: ' h/semaine', signed: true, span: 3, pc: 5, lag: 0.15, axis: { social: 0.5 },
+      desc: 'Plus d’heures sur les fondamentaux, au détriment d’autres enseignements.',
+      money: -0.5, fx: { education: 0.008, cohesion: 0.004 }, grp: { conservateurs: 0.02, familles: 0.015, progressistes: -0.008 } }
   ];
-  // Contreparties qu'on peut attacher à une réforme pour la faire passer
+  // Contreparties qu'on peut attacher à un projet de loi qui touche des sous-curseurs
   const SWEETENERS = [
     { id: 'compensation', name: 'Compensation pour les perdants', desc: 'Une prime pour ceux qui perdent le plus. Coûte 4 Md€ par an, adoucit leur colère de 40 %.', support: 0.4, pc: 2 },
     { id: 'progressive', name: 'Mise en œuvre très progressive', desc: 'Les effets arrivent deux fois plus lentement, mais la réforme passe mieux.', support: 0.5, pc: 1 },
@@ -846,7 +857,7 @@
   };
   const RATINGS = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B'];
 
-  const DATA = { REFORMS, SWEETENERS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { LEVERS, SWEETENERS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
