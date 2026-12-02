@@ -44,12 +44,19 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Démographie** : natalité (allocations familiales, crèches, congé parental, logement, emploi), pyramide des âges
   qui vieillit année après année, solde migratoire, retraites qui coûtent plus cher quand la population vieillit.
   Nouveau groupe d’électeurs : les familles.
-- **De vraies réformes, réglables librement** : six grandes politiques (Retraites, Droit du travail, Impôt sur le revenu,
-  Fonction publique et État, Énergie et nucléaire, Écoles) apparaissent en grosses bulles carrées et portent des sous-curseurs.
-  Par exemple, les retraites combinent le niveau des pensions, l’âge légal (60 à 67 ans), les cotisations, l’indexation et le
-  passage aux points. Tous les réglages modifiés partent en un seul projet de loi. Le coût en capital dépend de l’ampleur
-  des changements ; des contreparties aident à les faire passer ; une adoption de justesse est édulcorée par amendement.
-  Les gagnants s’habituent vite, les perdants se souviennent longtemps.
+- **Des réglages en vraies unités** : chaque mesure se règle dans son unité réelle (taux de TVA en %, pension moyenne
+  en €/mois, policiers et gendarmes, élèves par classe, part du nucléaire…). Une vingtaine de mesures ont des réglages
+  supplémentaires (âge légal, durée de cotisation, revalorisation des pensions, taux réduit de TVA, chèque carbone,
+  médecins formés, quota de logements sociaux…), combinables librement et votés en un seul projet de loi. Les refontes
+  (retraite par points, capitalisation partielle) demandent des années de transition et un double financement.
+- **Un vrai parcours parlementaire** : sur chaque curseur, des repères montrent où chaque groupe bascule (lignes
+  rouges). Après le dépôt, les groupes hésitants proposent des amendements (recul partiel, accompagnement chiffré
+  des perdants) à accepter ou refuser. L’ordre du jour est limité à trois textes par trimestre. Le Sénat peut
+  imposer une navette : compromis ou dernier mot à l’Assemblée. Le Conseil constitutionnel censure les mesures
+  confiscatoires ou liberticides.
+- **Des indicateurs qui interagissent** : 19 indicateurs, dont pouvoir d’achat, énergie, compétitivité, industrie et
+  agriculture, reliés entre eux. Certaines mesures se renforcent ou se gênent : taxe carbone et transports publics,
+  police et justice, crèches et congé parental, mix électrique, âge de départ et formation des seniors, etc.
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.

@@ -6,13 +6,13 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v10';
+  const SAVE_KEY = 'mandat-save-v11';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
   let S = null;
   const ui = {
-    view: 'plateau', levDraft: {}, swDraft: {}, node: 'ind:economie', statInd: ['economie', 'emploi', 'confiance'], statGrp: null, statTab: 'ind', draft: {}, sheet: null, modals: [],
+    view: 'plateau', levDraft: {}, node: 'ind:economie', statInd: ['economie', 'emploi', 'confiance'], statGrp: null, statTab: 'ind', draft: {}, sheet: null, modals: [],
     setup: { partyId: 'centre', country: 'standard', difficulty: 'normal', promises: ['chomage'], custom: { name: 'Mon parti', short: '', color: '#E07A1F', ideo: { econ: 0.6, social: 0.8, eco: -0.2 }, traits: ['order', 'business', 'courts', 'rural'] } }, congress: null, toast: null, sideOpen: false
   };
 
@@ -208,17 +208,17 @@
         <span class="rk-shape"><span class="rk-in">${I(p.id)}</span></span>
         ${queued ? `<span class="tk-badge" title="Au vote ce trimestre">${I('ballot')}</span>` : ''}
         ${doctrineOf(p.id) != null ? `<span class="tk-doc ${Math.abs(lvl - doctrineOf(p.id)) <= 0.1 ? 'ok' : ''}" title="Marqueur de votre parti" style="--pc:${M.party(S, S.partyId).color}">${I('target')}</span>` : ''}
-        <span class="rk-tag">${levs.length} réglages${moved ? ` · ${moved} modifié${moved > 1 ? 's' : ''}` : ''}</span>
+        <span class="rk-tag">${levs.length + 1} réglages${moved ? ` · ${moved} modifié${moved > 1 ? 's' : ''}` : ''}</span>
         <span class="tk-name">${esc(p.name)}</span>
-        <span class="tk-lvl num">${Math.round(lvl * 100)} % · ${esc(M.fmtLev(levs[0].id, S.lev[levs[0].id]))}</span>
+        <span class="tk-lvl num">${esc(M.fmtPol(p.id, lvl))}</span>
       </button>`;
     }
     return `<button class="token ${lvl === 0 ? 'off' : ''} ${queued ? 'queued' : ''}" data-action="open-policy" data-id="${p.id}" data-key="pol:${p.id}" style="--v:${lvl};--e:${eff}">
       <span class="tk-ring"><span class="tk-in">${I(p.id)}</span></span>
       ${queued ? `<span class="tk-badge" title="Au vote ce trimestre">${I('ballot')}</span>` : ''}
-      ${doctrineOf(p.id) != null ? `<span class="tk-doc ${Math.abs(lvl - doctrineOf(p.id)) <= 0.1 ? 'ok' : ''}" title="Marqueur de votre parti : niveau attendu ${Math.round(doctrineOf(p.id) * 100)} %" style="--pc:${M.party(S, S.partyId).color}">${I('target')}</span>` : ''}
+      ${doctrineOf(p.id) != null ? `<span class="tk-doc ${Math.abs(lvl - doctrineOf(p.id)) <= 0.1 ? 'ok' : ''}" title="Marqueur de votre parti : ${esc(M.fmtPol(p.id, doctrineOf(p.id)))} attendus" style="--pc:${M.party(S, S.partyId).color}">${I('target')}</span>` : ''}
       <span class="tk-name">${esc(p.name)}</span>
-      <span class="tk-lvl num">${lvl === 0 ? 'inactif' : Math.round(lvl * 100) + ' %'}</span>
+      <span class="tk-lvl num">${lvl === 0 && p.u[0] === 0 ? 'inactif' : esc(M.fmtPol(p.id, lvl))}</span>
     </button>`;
   }
   function viewPlateau() {
@@ -226,9 +226,10 @@
     const sits = Object.keys(S.situations).map(id => M.SIT[id]);
     return `<div class="board">
       ${sits.length || S.bills.length || S.referendum ? `<div class="board-strip">
+        ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${sits.map(s => `<button class="sit-chip ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}" data-key="sit:${s.id}">${I(s.bad ? 'alert' : 'star')}<span>${esc(s.name)}</span></button>`).join('')}
-        ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${Math.round(S.referendum.from * 100)} → ${Math.round(S.referendum.to * 100)} %</span></button>` : ''}
-        ${S.bills.map(b => `<button class="bill-chip" data-action="open-policy" data-id="${b.id}">${I('ballot')}<span>${esc(M.POL[b.id].name)}${Math.abs(b.to - b.from) > 1e-9 ? ` · ${Math.round(b.from * 100)} → ${Math.round(b.to * 100)} %` : ''}${b.levers && Object.keys(b.levers).length ? ` · ${Object.keys(b.levers).length} réglage${Object.keys(b.levers).length > 1 ? 's' : ''}` : ''}</span></button>`).join('')}
+        ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${esc(M.fmtPol(S.referendum.pid, S.referendum.from))} → ${esc(M.fmtPol(S.referendum.pid, S.referendum.to))}</span></button>` : ''}
+        ${S.bills.map(b => `<button class="bill-chip ${b.stage === 'cmp' ? 'cmp' : ''}" data-action="open-policy" data-id="${b.id}">${I('ballot')}<span>${b.stage === 'cmp' ? 'Navette · ' : ''}${esc(M.POL[b.id].name)}${Math.abs(b.to - b.from) > 1e-9 ? ` · ${esc(M.fmtPol(b.id, b.from))} → ${esc(M.fmtPol(b.id, b.to))}` : ''}${(b.amends || []).some(a => a.state === 'open') ? ' · amendements à trancher' : ''}${b.levers && Object.keys(b.levers).length ? ` · ${Object.keys(b.levers).length} réglage${Object.keys(b.levers).length > 1 ? 's' : ''}` : ''}</span></button>`).join('')}
       </div>` : ''}
       <section class="country">
         <div class="zone-head"><h3>Le pays</h3><span class="small muted">L’anneau montre la valeur, le repère la direction prise</span></div>
@@ -245,6 +246,95 @@
     </div>`;
   }
 
+
+  // ------------------------------------------------------------------ réglages en vraies unités, lignes rouges
+  function redLineBits(id, to, levDraft, ctrl, min, max, fmtAt) {
+    const rl = M.redLines(S, id, to, levDraft, ctrl);
+    const pos = v => Math.max(0, Math.min(100, (v - min) / (max - min) * 100));
+    const ticks = rl.filter(f => f.at != null).map(f => `<i class="rl-tick ${f.side}" style="left:${pos(f.at)}%;--pc:${f.color}" title="${esc(f.name)} : vote pour ${f.side === 'above' ? 'à partir de' : 'jusqu’à'} ${esc(fmtAt(f.at, f.side))}"></i>`).join('');
+    const chips = rl.filter(f => f.seats >= 8 && (f.at != null || f.role !== 'gouvernement')).sort((a, b) => b.seats - a.seats).map(f => {
+      const txt = f.at != null ? `${f.side === 'above' ? 'dès' : 'jusqu’à'} ${fmtAt(f.at, f.side)}` : f.side === 'all' ? 'pour' : 'contre';
+      return `<span class="rl-chip ${f.p >= 0.5 ? 'yes' : 'no'}" style="--pc:${f.color}" title="${esc(f.name)}, ${f.seats} sièges : ${pct(f.p)} de chances de voter pour"><i></i>${esc(f.short)}${f.role === 'gouvernement' ? ' (vous)' : ''} · ${esc(txt)}</span>`;
+    }).join('');
+    return { ticks, chips };
+  }
+  function controlsBox(id, to, levDraft) {
+    const p = M.POL[id], u = p.u, cur = S.pol[id];
+    const levs = M.LEVERS_OF(id);
+    const min = Math.min(u[0], u[1]), max = Math.max(u[0], u[1]);
+    const pos = x => Math.max(0, Math.min(100, (x - min) / (max - min) * 100));
+    const v = M.polVal(id, to), vCur = M.polVal(id, cur), ch = Math.abs(to - cur) > 1e-9;
+    const fmtAt = (x, side) => { const st = u[2]; const sn = (side === 'above' ? Math.ceil(x / st - 1e-6) : Math.floor(x / st + 1e-6)) * st; return M.fmtNum(sn, st) + u[3]; };
+    const rl = redLineBits(id, to, levDraft, 'pol', min, max, fmtAt);
+    const ideal = M.partyIdeal(S, id);
+    const marks = `${rl.ticks}<i class="st-tick" style="left:${pos(M.polVal(id, p.start))}%" title="Valeur de départ"></i>${ideal ? `<span class="ideal-mk" style="left:${pos(M.polVal(id, ideal.level))}%;--pc:${M.party(S, S.partyId).color}" title="Ligne de votre parti : ${esc(M.fmtPol(id, ideal.level))}">${I('target')}</span>` : ''}${p.perverse ? `<span class="perv-zone" style="${u[1] > u[0] ? `left:${pos(M.polVal(id, p.perverse.from))}%;right:0` : `left:0;right:${100 - pos(M.polVal(id, p.perverse.from))}%`}" title="Zone d’effets pervers"></span>` : ''}`;
+    let html = `<div class="levers z-${p.cat}"><div class="lev-head"><span class="label">${levs.length ? `Réglages (${levs.length + 1})` : 'Réglage'}</span><span class="small muted">${levs.length ? 'Combinez-les librement : tous les réglages modifiés partent dans un seul projet de loi. ' : ''}Les repères colorés montrent où chaque groupe parlementaire bascule.</span></div>
+      <div class="lever main ${ch ? 'changed' : ''}"><div class="lev-top"><b>${esc(u[4])}</b><span class="lev-val num">${ch ? `<s>${esc(M.fmtPol(id, cur))}</s> → ` : ''}<b>${esc(M.fmtNum(v, u[2]) + u[3])}</b></span></div>
+        <div class="lev-track"><input type="range" id="r-${id}" min="${min}" max="${max}" step="${u[2]}" value="${v}" data-action="pdraft" data-id="${id}" data-unit="${esc(u[3])}" data-step="${u[2]}"><div class="lev-marks">${marks}</div></div>
+        <div class="lev-ends num"><span>${esc(M.fmtNum(min, u[2]) + u[3])}</span><span>départ ${esc(M.fmtPol(id, p.start))}</span><span>${esc(M.fmtNum(max, u[2]) + u[3])}</span></div>
+        ${rl.chips ? `<div class="rl-chips">${rl.chips}</div>` : ''}
+        ${Math.abs(cur - S.eff[id]) > 0.01 ? `<small class="muted">Mise en œuvre en cours : ${esc(M.fmtPol(id, S.eff[id]))} appliqués.</small>` : ''}</div>`;
+    levs.forEach(l => {
+      const curV = S.lev[l.id], lv = levDraft[l.id] ?? curV, lch = Math.abs(lv - curV) > 1e-9, effV = S.levEff[l.id];
+      if (l.opts) {
+        const tr = curV && effV < 1 ? `Transition vers « ${esc(l.opts[curV].name)} » : ${pct(effV)} effectuée.` : '';
+        html += `<div class="lever refonte ${lch ? 'changed' : ''}"><div class="lev-top"><b>${I('refonte')} ${esc(l.name)}</b><span class="tag">Refonte</span></div>
+          <div class="opt-choices">${l.opts.map((o, i) => `<button class="opt ${i === lv ? 'on' : ''}" data-action="lev-set" data-host="${id}" data-lid="${l.id}" data-v="${i}"><b>${esc(o.name)}${i === curV ? ' <small>(actuel)</small>' : ''}</b><small>${esc(o.desc)}</small>${o.years ? `<small class="muted">Transition de ${o.years} ans · double financement : jusqu’à ${o.trans} Md€ par an au début</small>` : ''}</button>`).join('')}</div>
+          <small class="muted">${esc(l.desc)} ${tr}</small></div>`;
+        return;
+      }
+      let ctl, chips = '';
+      if (l.toggle) ctl = `<span class="lev-tog"><button class="${!lv ? 'on' : ''}" data-action="lev-set" data-host="${id}" data-lid="${l.id}" data-v="0">Non</button><button class="${lv ? 'on' : ''}" data-action="lev-set" data-host="${id}" data-lid="${l.id}" data-v="1">Oui</button></span>`;
+      else {
+        const lfmt = (x, side) => { const sn = (side === 'above' ? Math.ceil((x - l.start) / l.step - 1e-6) : Math.floor((x - l.start) / l.step + 1e-6)) * l.step + l.start; return M.fmtLev(l.id, Math.max(l.min, Math.min(l.max, sn))); };
+        const b = redLineBits(id, to, levDraft, l.id, l.min, l.max, lfmt);
+        const lpos = x => (x - l.min) / (l.max - l.min) * 100;
+        ctl = `<div class="lev-track"><input type="range" id="lv-${l.id}" min="${l.min}" max="${l.max}" step="${l.step}" value="${lv}" data-action="lev" data-host="${id}" data-lid="${l.id}"><div class="lev-marks">${b.ticks}<i class="st-tick" style="left:${lpos(l.start)}%" title="Valeur de départ"></i></div></div>
+          <div class="lev-ends num"><span>${esc(M.fmtLev(l.id, l.min))}</span><span>départ ${esc(M.fmtLev(l.id, l.start))}</span><span>${esc(M.fmtLev(l.id, l.max))}</span></div>`;
+        chips = b.chips;
+      }
+      html += `<div class="lever ${lch ? 'changed' : ''}"><div class="lev-top"><b>${esc(l.name)}</b><span class="lev-val num">${lch ? `<s>${esc(M.fmtLev(l.id, curV))}</s> → ` : ''}<b>${esc(M.fmtLev(l.id, lv))}</b></span></div>
+        ${ctl}${chips ? `<div class="rl-chips">${chips}</div>` : ''}
+        <small class="muted">${esc(l.desc)}${!l.toggle && Math.abs(effV - curV) > l.step * 0.05 ? ` Mise en œuvre en cours (${esc(M.fmtLev(l.id, Math.round((effV - l.start) / l.step) * l.step + l.start))} appliqués).` : ''}</small></div>`;
+    });
+    return html + '</div>';
+  }
+  function billChanges(b, v) {
+    const p = M.POL[b.id];
+    return [Math.abs(v.to - b.from) > 1e-9 ? `${p.u[4]} : ${M.fmtPol(b.id, b.from)} → ${M.fmtPol(b.id, v.to)}` : '', ...Object.entries(v.levers).filter(([lid, x]) => Math.abs(x - S.lev[lid]) > 1e-9).map(([lid, x]) => `${M.LEV[lid].name} : ${M.fmtLev(lid, S.lev[lid])} → ${M.fmtLev(lid, x)}`)].filter(Boolean);
+  }
+  function queuedBill(b) {
+    const v = M.billEff(S, b);
+    const list = arr => `<ul class="clean bill-changes">${arr.map(c => `<li>${esc(c)}</li>`).join('')}</ul>`;
+    if (b.stage === 'cmp') {
+      const odds = M.billOdds(S, b);
+      return `<div class="bill-box"><p class="notice">${I('ballot')} <b>Navette parlementaire.</b> L’Assemblée a voté le texte (${b.anYes} voix) mais le Sénat l’a rejeté (${b.senYes} sur ${M.SENATE}). Que faire à la fin du trimestre ?</p>
+        ${list(billChanges(b, v))}
+        <div class="cmp-choice">
+          <button class="opt ${b.choice === 'cmp' ? 'on' : ''}" data-action="bill-choice" data-id="${b.id}" data-v="cmp"><b>Accepter le compromis du Sénat</b><small>Adoption assurée, mais chaque changement est réduit d’un tiers :</small>${list(billChanges(b, b.cmp))}</button>
+          <button class="opt ${b.choice !== 'cmp' ? 'on' : ''}" data-action="bill-choice" data-id="${b.id}" data-v="last"><b>Donner le dernier mot à l’Assemblée</b><small>Le texte complet, mais les députés revotent : ${pct(odds.prob)} de chances.</small></button>
+        </div>
+        <div class="actions"><button class="btn" data-action="withdraw" data-id="${b.id}">Abandonner le texte</button></div></div>`;
+    }
+    const odds = M.billOdds(S, b);
+    const sen = M.senateSupport(S, b.id, v.to, v.levers);
+    const am = b.amends || [];
+    return `<div class="bill-box"><p class="notice">${I('ballot')} Projet de loi inscrit à l’ordre du jour${b.force ? ', adoption sans vote' : ''}. Vote à la fin du trimestre.</p>
+      ${list(billChanges(b, v))}
+      ${am.length ? `<div><div class="label">Amendements déposés</div><p class="small muted">Accepter un amendement modifie le texte et rallie le groupe qui l’a déposé. Le refuser le braque un peu.</p>
+        <ul class="clean amends">${am.map(a => { const f = M.party(S, a.fid); return `<li class="am-${a.state}"><span class="am-party" style="--pc:${f.color}">${esc(f.short)}</span><span class="am-txt">${esc(M.amendText(S, b, a))}</span><span class="am-btns"><button class="btn sm ${a.state === 'ok' ? 'primary' : ''}" data-action="amend" data-id="${b.id}" data-aid="${a.id}" data-v="ok">${I('check')} Accepter</button><button class="btn sm ${a.state === 'ko' ? 'danger' : ''}" data-action="amend" data-id="${b.id}" data-aid="${a.id}" data-v="ko">Refuser</button></span></li>`; }).join('')}</ul></div>` : ''}
+      ${b.force ? '' : `<div class="vote-box"><div class="vote-strip">${odds.factions.map(f => `<i style="width:${f.seats * f.p / M.SEATS * 100}%;background:${f.color}" title="${esc(f.name)}"></i>`).join('')}</div>
+        <div class="odds-row"><div class="odds ${odds.prob > 0.7 ? 'good' : odds.prob > 0.4 ? 'warn' : 'bad'}"><span class="num">${pct(odds.prob)}</span><small>Assemblée (${nf0.format(odds.yes)} voix attendues)</small></div>
+        <div class="odds ${sen.prob > 0.6 ? 'good' : sen.prob > 0.35 ? 'warn' : 'bad'}"><span class="num">${pct(sen.prob)}</span><small>Sénat</small></div></div></div>`}
+      <div class="actions"><button class="btn" data-action="withdraw" data-id="${b.id}">Retirer le projet (capital remboursé)</button></div></div>`;
+  }
+  function voteLine(v) {
+    const pill = v.navette ? '<span class="pill warn">Navette</span>' : v.passed ? `<span class="pill ${v.censored ? 'warn' : 'good'}">${v.censored ? 'Censure partielle' : v.amended || v.stage === 'cmp' ? 'Adoptée, amendée' : 'Adoptée'}</span>` : `<span class="pill bad">${v.censored === true ? 'Censurée' : 'Rejetée'}</span>`;
+    const parts = [Math.abs(v.to - v.from) > 1e-9 ? `${M.fmtPol(v.id, v.from)} → ${M.fmtPol(v.id, v.to)}` : '', ...(v.levers || []).map(x => `${x.name} ${M.fmtLev(x.id, x.from)} → ${M.fmtLev(x.id, x.to)}`)].filter(Boolean);
+    const votes = v.force ? 'en force' : [v.yes != null ? `${v.yes} députés` : '', v.senYes != null ? `${v.senYes} sénateurs` : ''].filter(Boolean).join(', ');
+    return `<li>${pill}<span class="ri">${I(v.id)}</span><b>${esc(v.name)}</b> <span class="num small muted">${esc(parts.join(' · '))}${votes ? ' · ' + votes : ''}</span>${Array.isArray(v.censored) ? `<small class="bad"> Censuré par le Conseil constitutionnel : ${esc(v.censored.join(' ; '))}</small>` : ''}</li>`;
+  }
+
   // ------------------------------------------------------------------ fiche : politique
   function policySheet(id) {
     const p = M.POL[id];
@@ -258,26 +348,24 @@
       <div><div class="label">${esc(catName(p.cat))}</div><h2>${esc(p.name)}</h2><p class="small muted">${esc(p.desc)}</p></div>
     </div>
     <div class="facts">
-      <div><span class="label">Niveau</span><b>${cur === 0 ? 'Inactif' : Math.round(cur * 100) + ' %'}</b>${Math.abs(cur - S.eff[id]) > 0.01 ? `<small>mise en œuvre en cours</small>` : ''}</div>
+      <div><span class="label">${esc(p.u[4])}</span><b class="num">${esc(M.fmtPol(id, cur))}</b>${Math.abs(cur - S.eff[id]) > 0.01 ? `<small>mise en œuvre en cours</small>` : ''}</div>
       <div><span class="label">${p.revenue ? 'Rapporte' : 'Coûte'}</span><b class="${toneOf(fin)}">${fin === 0 ? '—' : md(Math.abs(fin))}</b><small>par an</small></div>
       <div><span class="label">Avis des électeurs</span><span class="opinion-strip"><i style="width:${pop.pro * 100}%;background:var(--good)"></i><i style="width:${Math.max(0, 1 - pop.pro - pop.con) * 100}%;background:var(--line)"></i><i style="width:${pop.con * 100}%;background:var(--bad)"></i></span><small><span class="good">${pct(pop.pro)} pour</span> · <span class="bad">${pct(pop.con)} contre</span></small></div>
       ${partyLineFact(id, cur)}
       <div><span class="label">Ministre</span><span class="min-line">${avatar(m, 'xs')}<b>${esc(m.name)}</b></span><small>compétence ${pct(m.comp)}</small></div>
     </div>`;
-    if (S.referendum && S.referendum.pid === id) return head + `<p class="notice">${I('participation')} Référendum prévu à la fin du trimestre : ${Math.round(S.referendum.from * 100)} → ${Math.round(S.referendum.to * 100)} %. Dernière estimation du oui : ${pct(M.referendumForecast(S, id, S.referendum.to).yes)}.</p>
+    if (S.referendum && S.referendum.pid === id) return head + `<p class="notice">${I('participation')} Référendum prévu à la fin du trimestre : ${esc(M.fmtPol(id, S.referendum.from))} → ${esc(M.fmtPol(id, S.referendum.to))}. Dernière estimation du oui : ${pct(M.referendumForecast(S, id, S.referendum.to).yes)}.</p>
       <div class="actions"><button class="btn" data-action="ref-cancel">Annuler le référendum (capital remboursé)</button></div>`;
-    if (queued) return head + `<p class="notice">${I('ballot')} Un projet de loi est inscrit à l’ordre du jour${Math.abs(queued.to - queued.from) > 1e-9 ? ` : ${Math.round(queued.from * 100)} → ${Math.round(queued.to * 100)} %` : ''}${Object.entries(queued.levers || {}).map(([lid, v]) => ` · ${esc(M.LEV[lid].name)} ${esc(M.fmtLev(lid, S.lev[lid]))} → ${esc(M.fmtLev(lid, v))}`).join('')}${queued.force ? ', adoption sans vote' : ''}${queued.wait ? ' (concertation en cours, vote au trimestre suivant)' : ''}.</p>
-      <div class="actions"><button class="btn" data-action="withdraw" data-id="${id}">Retirer le projet (capital remboursé)</button></div>`;
+    if (queued) return head + queuedBill(queued);
 
     const to = ui.draft[id] ?? cur;
     const levs = M.LEVERS_OF(id);
     const levDraft = ui.levDraft[id] || {};
     const levCh = M.levChanges(S, levDraft);
-    const sw = levCh.length ? (ui.swDraft[id] || []) : [];
     const changed = Math.abs(to - cur) > 1e-9 || levCh.length > 0;
-    const marks = Array.from({ length: 11 }, (_, i) => `<span class="${i === Math.round(cur * 10) ? 'cur' : ''}">${i === 0 ? 'Aucun' : i === 10 ? 'Max' : i === Math.round(cur * 10) ? 'actuel' : '·'}</span>`).join('');
     const notes = [];
-    if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${Math.round(p.perverse.from * 100)} %</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
+    if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${esc(M.fmtPol(id, p.perverse.from))}</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
+    M.synergiesOf(S, id).forEach(sy => notes.push(`<div class="nuance ${sy.value < -0.05 ? 'on' : ''}">${I('link')}<span><b>${esc(sy.names[sy.value >= 0 ? 0 : 1])}</b> ${Math.abs(sy.value) < 0.03 ? '<span class="muted">(sans effet pour l’instant)</span>' : `<span class="num ${sy.value >= 0 ? 'good' : 'bad'}">${sy.value >= 0 ? '+' : '−'}${Math.round(Math.abs(sy.value) * 100)} %</span>`} : ${esc(sy.desc)}</span></div>`));
     if (levCh.some(x => M.levReversal(S, x.id, x.to))) notes.push(`<div class="nuance on">${I('alert')}<span><b>Volte-face</b> : vous revenez sur un réglage modifié il y a moins de deux ans. Cela coûte plus de capital et entame la confiance.</span></div>`);
     if (Math.abs(to - cur) > 1e-9 && M.isReversal(S, id, to)) notes.push(`<div class="nuance on">${I('alert')}<span><b>Volte-face</b> : vous avez modifié cette mesure dans l’autre sens il y a moins de deux ans. Revenir dessus coûte 50 % de capital en plus, entame la confiance et renforce votre rival.</span></div>`);
     if (p.cost && Math.abs(M.catF(S, p.cat) - 1) > 1e-6) notes.push(`<div class="nuance ${M.catF(S, p.cat) < 1 ? 'on' : ''}">${I('budget')}<span><b>Loi de finances</b> : le budget de ce ministère est à ${pct(M.catF(S, p.cat))} de la normale. Coût et efficacité de la mesure en dépendent.</span></div>`);
@@ -290,35 +378,19 @@
     if (id === 'immig_selection') notes.push(`<div class="nuance">${I('info')}<span><b>Choisir plutôt que compter</b> : des profils qualifiés s’intègrent plus vite, nourrissent l’innovation et rapportent des recettes, mais l’immigration choisie attire moins de monde et vide les pays d’origine de leurs talents (relations avec le Sud).</span></div>`);
     if (id === 'asile') notes.push(`<div class="nuance">${I('info')}<span><b>Un devoir qui a un coût</b> : les réfugiés viennent souvent de loin, coûtent cher à accueillir les premières années et s’intègrent lentement. Une Union continentale exigeante y est attentive.</span></div>`);
     if (id === 'integration') notes.push(`<div class="nuance">${I('info')}<span><b>Intégration</b> : ${pct(M.integrationRate(S))} des nouveaux arrivants s’intègrent chaque année (langue, emploi, logement). Plus ce rythme est élevé, plus vous pouvez accueillir sans tensions.</span></div>`);
-    let body = `<div class="slider-box">
-      <div class="slider-top"><label class="label" for="r-${id}">Nouveau niveau</label><span class="slider-val num">${Math.round(to * 100)} %</span></div>
-      <input type="range" id="r-${id}" min="0" max="10" step="1" value="${Math.round(to * 10)}" data-action="draft" data-id="${id}">
-      <div class="steps">${marks}</div>
-      ${p.perverse ? `<div class="perv-track"><span style="left:${p.perverse.from * 100}%">${I('alert')} au-delà : effets pervers</span></div>` : ''}
-      ${M.partyIdeal(S, id) ? `<div class="ideal-track"><span style="left:${M.partyIdeal(S, id).level * 100}%;--pc:${M.party(S, S.partyId).color}">${I('target')} ligne du parti</span></div>` : ''}
-    </div>`;
-    if (levs.length) body += `<div class="levers z-${p.cat}"><div class="lev-head"><span class="label">Réglages de la réforme</span><span class="small muted">Combinez-les librement : ils seront votés ensemble, dans un seul projet de loi.</span></div>
-      ${levs.map(l => { const curV = S.lev[l.id], v = levDraft[l.id] ?? curV, ch = Math.abs(v - curV) > 1e-9, effV = S.levEff[l.id];
-        const ctl = l.toggle
-          ? `<span class="lev-tog"><button class="${!v ? 'on' : ''}" data-action="lev-set" data-host="${id}" data-lid="${l.id}" data-v="0">Non</button><button class="${v ? 'on' : ''}" data-action="lev-set" data-host="${id}" data-lid="${l.id}" data-v="1">Oui</button></span>`
-          : `<input type="range" id="lv-${l.id}" min="${l.min}" max="${l.max}" step="${l.step}" value="${v}" data-action="lev" data-host="${id}" data-lid="${l.id}">`;
-        return `<div class="lever ${ch ? 'changed' : ''}"><div class="lev-top"><b>${esc(l.name)}</b><span class="lev-val num">${ch ? `<s>${esc(M.fmtLev(l.id, curV))}</s> → ` : ''}<b>${esc(M.fmtLev(l.id, v))}</b></span></div>
-          ${ctl}
-          ${!l.toggle ? `<div class="lev-ends num"><span>${esc(M.fmtLev(l.id, l.min))}</span><span>départ ${esc(M.fmtLev(l.id, l.start))}</span><span>${esc(M.fmtLev(l.id, l.max))}</span></div>` : ''}
-          <small class="muted">${esc(l.desc)}${Math.abs(effV - curV) > l.step * 0.05 ? ` Mise en œuvre en cours (${esc(M.fmtLev(l.id, Math.round(effV / l.step) * l.step))} appliqués).` : ''}</small></div>`; }).join('')}
-      ${levCh.length ? `<div><div class="label">Contreparties pour faire passer ces réglages</div><div class="sweets">${D.SWEETENERS.map(w => `<button class="sweet ${sw.includes(w.id) ? 'on' : ''}" data-action="sw-toggle" data-host="${id}" data-id="${w.id}" ${w.id === 'partenaire' && !S.deal ? 'disabled' : ''}>${I(sw.includes(w.id) ? 'check' : 'plus')}<span><b>${esc(w.name)}</b><small>${esc(w.desc)}</small></span></button>`).join('')}</div></div>` : ''}
-    </div>`;
+    let body = controlsBox(id, to, levDraft);
     if (notes.length) body += `<div class="nuances">${notes.join('')}</div>`;
     if (p.reg) {
       const lvl = to;
       const vals = D.REGIONS.map(r => (p.reg[r.id] || 0) * (lvl - p.start));
+      const atLvl = esc(M.fmtPol(id, lvl)), atStart = esc(M.fmtPol(id, p.start));
       const sorted = D.REGIONS.map((r, k) => ({ r, v: vals[k], w: p.reg[r.id] || 0 })).filter(x => x.w).sort((a, b) => b.w - a.w);
       body += `<div class="reg-fx"><div>${hexMap(vals.map(v => 0.5 + v * 3), { small: true })}</div><div><div class="label">Effets par région</div>
-        <p class="small muted">La même mesure ne pèse pas pareil partout. Au niveau ${Math.round(lvl * 100)} % (départ ${Math.round(p.start * 100)} %) :</p>
+        <p class="small muted">La même mesure ne pèse pas pareil partout. À ${atLvl} (départ ${atStart}) :</p>
         <ul class="clean reg-fx-list">${sorted.map(x => `<li><span>${esc(x.r.name)}</span><small class="muted">${x.w > 0 ? 'y gagne quand la mesure monte' : 'y perd quand la mesure monte'}</small><b class="num ${toneOf(x.v)}">${pts(x.v)}</b></li>`).join('')}</ul></div></div>`;
     }
     if (changed) {
-      const pv = M.preview(S, id, to, levDraft, sw);
+      const pv = M.preview(S, id, to, levDraft);
       const indRows = Object.entries(pv.ind).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
       const grpRows = Object.entries(pv.grp).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
       const sup = pv.support;
@@ -326,24 +398,28 @@
       const negoCost = pv.cost + M.negotiateCost(S), forceCost = pv.cost + M.FORCE_COST;
       body += `<div class="forecast">
         <div><div class="label">Effets à terme</div><div class="fx-list">${indRows.map(([k, v]) => fxRow(M.IND[k].name, v, 0.12)).join('') || '<span class="small muted">Aucun effet direct</span>'}</div>
-          <p class="small muted">${p.lag < 0.25 ? 'Effet lent : plusieurs années.' : p.lag < 0.5 ? 'Effet en quelques trimestres.' : 'Effet rapide.'} Budget : <b class="${toneOf(pv.money)}">${sign(pv.money, md)}</b> par an${levCh.length ? ', une fois appliqué' : ''}.</p>
-          ${levCh.length ? '<p class="small muted">Les gagnants s’habituent vite, les perdants s’en souviennent longtemps. Une adoption de justesse sera édulcorée par des amendements.</p>' : ''}</div>
+          <p class="small muted">${p.lag < 0.25 ? 'Effet lent : plusieurs années.' : p.lag < 0.5 ? 'Effet en quelques trimestres.' : 'Effet rapide.'} Budget : <b class="${toneOf(pv.money)}">${sign(pv.money, md)}</b> par an${levCh.length ? ', une fois appliqué' : ''}.${Math.abs(pv.moneyTransition - pv.money) > 0.5 ? ` Pendant la transition : <b class="${toneOf(pv.moneyTransition)}">${sign(pv.moneyTransition, md)}</b> par an.` : ''}</p>
+          ${pv.syn.length ? `<div class="syn-list">${pv.syn.map(x => { const sy = D.SYNERGIES.find(y => y.id === x.id); return `<span class="syn ${x.to > x.from ? 'good' : 'bad'}">${I(x.to > x.from ? 'link' : 'alert')}<span>${esc(sy.names[x.to >= 0 ? 0 : 1])}</span></span>`; }).join('')}</div>` : ''}</div>
         <div><div class="label">Réactions immédiates</div><div class="fx-list">${grpRows.map(([k, v]) => fxRow(M.GRP[k].name, v, 0.2)).join('') || '<span class="small muted">Indifférence générale</span>'}</div>
           <p class="small">Sondage estimé : <b class="${toneOf(pv.pollDelta)}">${sign(pv.pollDelta * 100, v => nf1.format(v))} pt</b></p>
           <p class="small">Cohérence avec votre ligne : <b class="${toneOf(cohAfter(id, to) - M.coherence(S))}">${sign((cohAfter(id, to) - M.coherence(S)) * 100, v => nf0.format(v))} pts</b></p></div>
         <div class="vote-box"><div class="label">Vote au Parlement</div>
           <div class="vote-strip">${strip}</div>
-          <p class="small">${nf0.format(sup.yes)} voix attendues, ${M.MAJORITY} requises</p>
-          <div class="odds ${sup.prob > 0.7 ? 'good' : sup.prob > 0.4 ? 'warn' : 'bad'}"><span class="num">${pct(sup.prob)}</span><small>chances d’adoption</small></div>
+          <p class="small">Assemblée : ${nf0.format(sup.yes)} voix attendues, ${M.MAJORITY} requises</p>
+          <div class="odds ${sup.prob > 0.7 ? 'good' : sup.prob > 0.4 ? 'warn' : 'bad'}"><span class="num">${pct(sup.prob)}</span><small>chances à l’Assemblée</small></div>
+          <p class="small">Sénat : <b class="${pv.senate.prob > 0.6 ? 'good' : pv.senate.prob > 0.35 ? 'warn' : 'bad'}">${pct(pv.senate.prob)}</b> <span class="muted">— s’il rejette, navette d’un trimestre</span></p>
+          ${pv.cc.p > 0 ? `<p class="small bad">${I('alert')} Risque de censure constitutionnelle : ${pct(pv.cc.p)} (${esc(pv.cc.why[0])})</p>` : ''}
+          <p class="small muted">${pv.slots} séance${pv.slots > 1 ? 's' : ''} sur ${M.agendaMax(S) - M.agendaUsed(S)} disponible${M.agendaMax(S) - M.agendaUsed(S) > 1 ? 's' : ''} ce trimestre</p>
         </div>
       </div>
+      <p class="small muted">${I('info')} Après le dépôt, les groupes hésitants proposeront des amendements : à vous de les accepter pour gagner leurs voix, ou de les refuser.</p>
       <div class="sheet-actions">
         <button class="btn primary big" data-action="propose" data-id="${id}" ${pv.cost > S.capital ? 'disabled' : ''}>${I('ballot')} Déposer le projet <span class="cost">${I('capital')}${pv.cost}</span></button>
         <button class="btn big" data-action="propose-nego" data-id="${id}" ${negoCost > S.capital ? 'disabled' : ''} title="Concessions aux groupes parlementaires : plus de chances d’adoption">Négocier <span class="cost">${I('capital')}${negoCost}</span></button>
         <button class="btn big danger" data-action="propose-force" data-id="${id}" ${forceCost > S.capital ? 'disabled' : ''} title="Adoption sans vote. Abîme la confiance et la fidélité de votre parti, et peut provoquer une motion de censure.">Passer en force <span class="cost">${I('capital')}${forceCost}</span></button>
         <button class="link" data-action="reset-draft" data-id="${id}">Annuler</button>
       </div>
-      ${levCh.length ? '' : (() => { const f = M.referendumForecast(S, id, to); const cost = M.referendumCost(S); const blocked = S.referendum || (S.lastReferendum !== undefined && S.turn - S.lastReferendum < 4);
+      ${levCh.length || !Math.abs(to - cur) ? '' : (() => { const f = M.referendumForecast(S, id, to); const cost = M.referendumCost(S); const blocked = S.referendum || (S.lastReferendum !== undefined && S.turn - S.lastReferendum < 4);
         return `<div class="ref-box"><span class="ref-ic">${I('participation')}</span><div><b>Ou bien, le soumettre au peuple</b><p class="small muted">Un référendum contourne le Parlement. Les électeurs votent sur la mesure… et sur vous. Victoire : la mesure passe, votre légitimité grandit. Défaite : un désaveu cinglant.</p></div>
           <div class="ref-odds ${f.yes > 0.55 ? 'good' : f.yes > 0.45 ? 'warn' : 'bad'}"><span class="num">${pct(f.yes)}</span><small>de oui estimés</small></div>
           <button class="btn" data-action="referendum" data-id="${id}" ${blocked || cost > S.capital ? 'disabled' : ''}>Organiser le référendum <span class="cost">${I('capital')}${cost}</span></button>
@@ -432,7 +508,7 @@
     if (!ideal) return `<div><span class="label">Ligne du parti</span><b class="muted">Neutre</b><small>Pas un sujet pour votre camp</small></div>`;
     const gap = cur - ideal.level;
     const ok = Math.abs(gap) <= 0.1;
-    return `<div><span class="label">${ideal.doctrine ? 'Marqueur du parti' : 'Ligne du parti'}</span><b class="${ok ? 'good' : Math.abs(gap) > 0.3 ? 'bad' : 'warn'}">${Math.round(ideal.level * 100)} %</b><small>${ok ? 'Conforme à votre ligne' : gap < 0 ? 'Votre base attend plus' : 'Votre base attend moins'}</small></div>`;
+    return `<div><span class="label">${ideal.doctrine ? 'Marqueur du parti' : 'Ligne du parti'}</span><b class="${ok ? 'good' : Math.abs(gap) > 0.3 ? 'bad' : 'warn'}">${esc(M.fmtPol(pid, ideal.level))}</b><small>${ok ? 'Conforme à votre ligne' : gap < 0 ? 'Votre base attend plus' : 'Votre base attend moins'}</small></div>`;
   }
   function positionLabel(pos) {
     const e = pos.econ, so = pos.social;
@@ -798,7 +874,7 @@
     const p = M.party(S, d.partner);
     return `<section class="panel"><div class="panel-head"><h3>Coalition avec ${esc(p.short)}</h3><span class="pill ${d.satisfaction > 0.55 ? 'good' : d.satisfaction > 0.3 ? 'warn' : 'bad'}">Satisfaction ${pct(d.satisfaction)}</span></div>
       <div class="meter ${d.satisfaction > 0.55 ? 'lv-good' : d.satisfaction > 0.3 ? 'lv-mid' : 'lv-bad'}"><i style="width:${d.satisfaction * 100}%"></i></div>
-      <ul class="clean demands">${d.demands.map(x => `<li class="dm-${x.state}">${I(x.pid)}<span><b>${esc(M.POL[x.pid].name)}</b> → ${Math.round(x.to * 100)} % <small>${x.state === 'done' ? 'tenue' : x.state === 'failed' ? 'non tenue' : 'avant ' + esc(M.quarterLabel(x.deadline))}</small></span>${x.state === 'open' ? `<button class="btn sm" data-action="open-policy" data-id="${x.pid}">Agir</button>` : `<span class="pill ${x.state === 'done' ? 'good' : 'bad'}">${x.state === 'done' ? 'Tenue' : 'Rompue'}</span>`}</li>`).join('')}</ul>
+      <ul class="clean demands">${d.demands.map(x => `<li class="dm-${x.state}">${I(x.pid)}<span><b>${esc(M.POL[x.pid].name)}</b> → ${esc(M.fmtPol(x.pid, x.to))} <small>${x.state === 'done' ? 'tenue' : x.state === 'failed' ? 'non tenue' : 'avant ' + esc(M.quarterLabel(x.deadline))}</small></span>${x.state === 'open' ? `<button class="btn sm" data-action="open-policy" data-id="${x.pid}">Agir</button>` : `<span class="pill ${x.state === 'done' ? 'good' : 'bad'}">${x.state === 'done' ? 'Tenue' : 'Rompue'}</span>`}</li>`).join('')}</ul>
       <p class="small muted">Sous 15 % de satisfaction, ${esc(p.name)} quitte la majorité. Les lois contraires à ses idées l’agacent.</p></section>`;
   }
   function oppPanel() {
@@ -961,7 +1037,7 @@
       ${stackRow('Arrivées de l’année, par origine', orFlow, OR_COL, orN, v => k(v) + ' / an')}
       ${stackRow('Encore à intégrer, par origine', d.orig, OR_COL, orN, v => (v).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + ' M')}
       <div class="orig-cards">${D.ORIGINS.map(o => `<div class="orig-c" style="--oc:${OR_COL[o.id]}"><b>${esc(o.name)}</b><small>${esc(o.desc)}</small><span class="small">Intégration ${o.dist < 0.4 ? 'rapide' : o.dist < 0.8 ? 'moyenne' : 'lente'}</span></div>`).join('')}</div>
-      <div class="actions">${['immigration', 'immig_selection', 'asile', 'integration'].map(pid => `<button class="btn sm" data-action="open-policy" data-id="${pid}">${I(pid)} ${esc(M.POL[pid].name)} · ${Math.round(S.pol[pid] * 100)} %</button>`).join('')}</div>
+      <div class="actions">${['immigration', 'immig_selection', 'asile', 'integration'].map(pid => `<button class="btn sm" data-action="open-policy" data-id="${pid}">${I(pid)} ${esc(M.POL[pid].name)} · ${esc(M.fmtPol(pid, S.pol[pid]))}</button>`).join('')}</div>
     </div>`;
   }
   function demographyPanel() {
@@ -1076,7 +1152,7 @@
       <div class="offers">${S.coalitionOffers.map((o, i) => { const p = M.party(S, o.partner); return `<article class="offer" style="--pc:${p.color}">
         <div class="of-head"><span class="of-flag"></span><div><b>${esc(p.name)}</b><small>${esc(p.spectrum)} · ${o.seats} sièges</small></div><span class="pill ${o.total >= M.MAJORITY ? 'good' : 'warn'}">${o.total} sièges ensemble</span></div>
         <div class="label">Exigences</div>
-        <ul class="clean demands">${o.demands.map(d => `<li>${I(d.pid)}<span><b>${esc(M.POL[d.pid].name)}</b> ${Math.round(d.from * 100)} → ${Math.round(d.to * 100)} %</span></li>`).join('') || '<li>Aucune exigence de fond</li>'}
+        <ul class="clean demands">${o.demands.map(d => `<li>${I(d.pid)}<span><b>${esc(M.POL[d.pid].name)}</b> ${esc(M.fmtPol(d.pid, d.from))} → ${esc(M.fmtPol(d.pid, d.to))}</span></li>`).join('') || '<li>Aucune exigence de fond</li>'}
           <li>${I('cabinet')}<span>Ministère : <b>${esc(D.MINISTRIES.find(m => m.id === o.ministry).name)}</b></span></li></ul>
         <button class="btn primary" data-action="coalition" data-i="${i}">Conclure l’accord</button>
       </article>`; }).join('')}</div>
@@ -1102,7 +1178,7 @@
     const b = S.oppBill, p = M.POL[b.pid], o = S.opposition;
     const pv = M.preview(S, b.pid, b.to);
     return `<div class="paper-top"><span class="kicker">Proposition de loi de l’opposition</span><span class="pill" style="color:${M.party(S, o.party).color}">${esc(M.party(S, o.party).name)}</span></div>
-      <h2>${esc(o.leader)} propose de porter « ${esc(p.name)} » de ${Math.round(b.from * 100)} à ${Math.round(b.to * 100)} %</h2>
+      <h2>${esc(o.leader)} propose de porter « ${esc(p.name)} » de ${esc(M.fmtPol(b.pid, b.from))} à ${esc(M.fmtPol(b.pid, b.to))}</h2>
       <p class="lead">La mesure est populaire : environ ${sign(pv.pollDelta * 100, v => nf1.format(v))} pt dans l’opinion si elle passe. Vos députés attendent une consigne.</p>
       <div class="forecast"><div><div class="label">Effets à terme</div><div class="fx-list">${Object.entries(pv.ind).map(([k, v]) => fxRow(M.IND[k].name, v, 0.12)).join('')}</div></div>
         <div><div class="label">Réactions</div><div class="fx-list">${Object.entries(pv.grp).map(([k, v]) => fxRow(M.GRP[k].name, v, 0.2)).join('')}</div></div></div>
@@ -1206,7 +1282,7 @@
     const moves = Object.entries(r.deltaInd).filter(([, v]) => Math.abs(v) >= 0.01).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 6);
     return `<div class="paper-top"><span class="kicker">Bilan du trimestre · ${esc(r.label)}</span></div>
       <div class="report-hero"><span class="pop-big ${(S.pollShown ?? S.poll) >= 0.5 ? 'good' : 'bad'}">${nf1.format((S.pollShown ?? S.poll) * 100)}<small>%</small></span><span class="pop-delta ${toneOf(r.deltaPoll)}">${r.deltaPoll >= 0 ? I('arrowUp') : I('arrowDown')}${nf1.format(Math.abs(r.deltaPoll * 100))} pt</span><span class="small muted">dans les sondages</span></div>
-      ${r.votes.length ? `<div><div class="label">Votes au Parlement</div><ul class="clean report-list">${r.votes.map(v => v.levers && v.levers.length ? `<li><span class="pill ${v.passed ? (v.amended ? 'warn' : 'good') : 'bad'}">${v.passed ? (v.amended ? 'Amendée' : 'Adoptée') : 'Rejetée'}</span><span class="ri">${I(v.id)}</span><b>${esc(v.name)}</b> <span class="num small muted">${[Math.abs(v.to - v.from) > 1e-9 ? `${Math.round(v.from * 100)} → ${Math.round(v.to * 100)} %` : '', ...v.levers.map(x => `${esc(x.name)} ${esc(M.fmtLev(x.id, x.from))} → ${esc(M.fmtLev(x.id, x.to))}${v.amended && x.to !== x.asked ? ` (demandé ${esc(M.fmtLev(x.id, x.asked))})` : ''}`)].filter(Boolean).join(' · ')}${v.yes != null ? ` · ${v.yes} voix` : ''}</span></li>` : `<li><span class="pill ${v.passed ? 'good' : 'bad'}">${v.passed ? 'Adoptée' : v.censored ? 'Censurée' : 'Rejetée'}</span><span class="ri">${I(v.id)}</span>${esc(v.name)} <span class="num small muted">${Math.round(v.from * 100)} → ${Math.round(v.to * 100)} %${v.yes != null ? ` · ${v.yes} voix` : ' · en force'}</span></li>`).join('')}</ul></div>` : ''}
+      ${r.votes.length ? `<div><div class="label">Votes au Parlement</div><ul class="clean report-list">${r.votes.map(voteLine).join('')}</ul></div>` : ''}${r.votes.some(v => v.navette) ? `<p class="small muted">${I('info')} Navette : ouvrez la fiche du texte pour choisir entre le compromis du Sénat et le dernier mot de l’Assemblée.</p>` : ''}${r.senate ? `<p class="small">${I('parliament')} Sénatoriales : votre parti passe de ${r.senate.before} à ${r.senate.after} sénateurs.</p>` : ''}
       ${moves.length ? `<div><div class="label">Ce qui a bougé</div><div class="move-grid">${moves.map(([k, v]) => `<span class="move ${toneOf(v)}">${I(k)}<span>${esc(M.IND[k].name)}</span><b>${pts(v)}</b></span>`).join('')}</div></div>` : ''}
       ${r.newSituations.length ? `<div class="sits">${r.newSituations.map(id => `<div class="sit ${M.SIT[id].bad ? 'bad' : 'good'}"><b>${esc(M.SIT[id].name)}</b><span class="small">${esc(M.SIT[id].text)}</span></div>`).join('')}</div>` : ''}
       ${r.resignations && r.resignations.length ? `<div><div class="label">Démissions</div><ul class="clean report-list">${r.resignations.map(x => `<li><span class="pill bad">Démission</span> ${esc(x.name)}, remplacé par ${esc(x.by)}</li>`).join('')}</ul></div>` : ''}
@@ -1285,7 +1361,7 @@
       <div class="ce-main">
         <div class="ce-axes">${axisSliders(c.ideo, 'cideo')}</div>
         <div class="ce-prev">${miniCompass(c.ideo, c.color, D.PARTIES)}<b class="ce-spec">${esc(pv.spectrum)}</b>
-          <div class="small">Vos marqueurs : ${Object.entries(pv.doctrine).map(([k, v]) => `<span class="mk-chip">${I(k)}${esc(M.POL[k].name)} → ${Math.round(v * 100)} %</span>`).join('') || '<span class="muted">aucun, ligne très centrale</span>'}</div></div>
+          <div class="small">Vos marqueurs : ${Object.entries(pv.doctrine).map(([k, v]) => `<span class="mk-chip">${I(k)}${esc(M.POL[k].name)} → ${esc(M.fmtPol(k, v))}</span>`).join('') || '<span class="muted">aucun, ligne très centrale</span>'}</div></div>
       </div>
       <div class="ce-traits"><div class="ce-tr-col"><h4>Atouts <span class="${nG === 2 ? 'good' : 'warn'}">${nG}/2</span></h4>${goods.map(trait).join('')}</div>
         <div class="ce-tr-col"><h4>Handicaps <span class="${nB === 2 ? 'good' : 'warn'}">${nB}/2</span></h4>${bads.map(trait).join('')}</div></div>
@@ -1303,7 +1379,7 @@
         <div class="ce-prev">${miniCompass(ideo, M.party(S, S.partyId).color, M.activeParties(S).filter(p => p.id !== S.partyId))}<b class="ce-spec">${esc(pv.spectrum)}</b></div></div>
       <div class="facts"><div><span class="label">Cohérence actuelle</span><b>${Math.round(M.coherence(S) * 100)}</b></div><div><span class="label">Après le congrès</span><b class="${pv.coherence >= M.coherence(S) ? 'good' : 'bad'}">${Math.round(pv.coherence * 100)}</b></div>
         <div><span class="label">Discipline</span><b class="bad">${pts(-(0.05 + 0.12 * pv.shift))}</b><small>pts</small></div></div>
-      <div><div class="label">Nouveaux marqueurs</div><div class="chips">${Object.entries(pv.doctrine).map(([k, v]) => `<span class="mk-chip">${I(k)}${esc(M.POL[k].name)} → ${Math.round(v * 100)} %</span>`).join('')}</div></div>
+      <div><div class="label">Nouveaux marqueurs</div><div class="chips">${Object.entries(pv.doctrine).map(([k, v]) => `<span class="mk-chip">${I(k)}${esc(M.POL[k].name)} → ${esc(M.fmtPol(k, v))}</span>`).join('')}</div></div>
       <div class="sheet-actions"><button class="btn primary big" data-action="congress-go" ${done || S.capital < M.CONGRESS_COST ? 'disabled' : ''}>${I('compass')} Tenir le congrès <span class="cost">${I('capital')}${M.CONGRESS_COST}</span></button>${done ? '<span class="small muted">Déjà tenu pendant ce mandat.</span>' : ''}</div>`;
   }
 
@@ -1390,7 +1466,7 @@
     });
     if (!tipEl) { tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.setAttribute('role', 'tooltip'); document.body.appendChild(tipEl); }
     const [t, id] = key.split(':');
-    const val = t === 'pol' ? (S.pol[id] === 0 ? 'Inactif' : 'Niveau ' + Math.round(S.pol[id] * 100) + ' %')
+    const val = t === 'pol' ? M.fmtPol(id, S.pol[id])
       : t === 'ind' ? Math.round(S.ind[id] * 100) + ' / 100'
       : t === 'grp' ? pct(M.poll(S).byGroup[id]) + ' votent pour vous' : 'Situation en cours';
     const top = arr => arr.filter(c => Math.abs(c.value) > 0.002).slice(0, 4).map(c => `<li><span>${esc(c.name)}</span><b class="${toneOf(c.value)}">${pts(c.value)}</b></li>`).join('');
@@ -1451,9 +1527,9 @@
   }
   function propose(id, opts) {
     const to = ui.draft[id] ?? S.pol[id];
-    const res = M.proposeBill(S, id, to, { ...opts, levers: ui.levDraft[id], sw: ui.swDraft[id] });
+    const res = M.proposeBill(S, id, to, { ...opts, levers: ui.levDraft[id] });
     if (!res.ok) { toast(res.error); return; }
-    delete ui.draft[id]; delete ui.levDraft[id]; delete ui.swDraft[id];
+    delete ui.draft[id]; delete ui.levDraft[id];
     ui.sheet = null;
     toast(opts.force ? 'Projet inscrit : il sera adopté sans vote.' : 'Projet inscrit à l’ordre du jour. Vote en fin de trimestre.');
     save(); render();
@@ -1482,9 +1558,10 @@
       case 'view': ui.view = id; ui.sheet = null; resetMainScroll(); break;
       case 'toggle-side': ui.sideOpen = !ui.sideOpen; break;
       case 'open-policy': ui.sheet = { type: 'policy', id }; break;
-      case 'reset-draft': delete ui.draft[id]; delete ui.levDraft[id]; delete ui.swDraft[id]; break;
+      case 'reset-draft': delete ui.draft[id]; delete ui.levDraft[id]; break;
       case 'lev-set': { const h = el.dataset.host; (ui.levDraft[h] = ui.levDraft[h] || {})[el.dataset.lid] = +el.dataset.v; break; }
-      case 'sw-toggle': { const h = el.dataset.host; const a = ui.swDraft[h] = ui.swDraft[h] || []; const i = a.indexOf(id); if (i >= 0) a.splice(i, 1); else a.push(id); break; }
+      case 'amend': M.amendSet(S, id, el.dataset.aid, el.dataset.v); save(); break;
+      case 'bill-choice': M.billChoice(S, id, el.dataset.v); save(); break;
       case 'propose': propose(id, {}); return;
       case 'propose-nego': propose(id, { negotiate: true }); return;
       case 'propose-force': propose(id, { force: true }); return;
@@ -1535,7 +1612,8 @@
     const el = e.target;
     if (el.dataset.action === 'custom-name') { ui.setup.custom.name = el.value || 'Mon parti'; return; }
     if (el.dataset.action === 'custom-short') { ui.setup.custom.short = el.value; return; }
-    if (el.dataset.action === 'lev') { const lab = el.parentElement.querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtLev(el.dataset.lid, +el.value); return; }
+    if (el.dataset.action === 'pdraft') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtNum(+el.value, +el.dataset.step) + el.dataset.unit; return; }
+    if (el.dataset.action === 'lev') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtLev(el.dataset.lid, +el.value); return; }
     if (el.dataset.action === 'cideo' || el.dataset.action === 'cong') { const lab = el.parentElement.querySelector('.axis-top .num'); if (lab) lab.textContent = (el.value > 0 ? '+' : '') + nf1.format(el.value / 10); return; }
     if (el.dataset.action !== 'draft') return;
     const lab = app.querySelector('.slider-val');
@@ -1544,6 +1622,12 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.id === 'node-select') { ui.node = el.value; render(); return; }
+    if (el.dataset.action === 'pdraft') {
+      const id = el.dataset.id; const v = M.snapPol(id, M.polLvl(id, +el.value));
+      if (Math.abs(v - S.pol[id]) < 1e-9) delete ui.draft[id]; else ui.draft[id] = v;
+      render(); const again = document.getElementById(el.id); if (again) again.focus();
+      return;
+    }
     if (el.dataset.action === 'lev') {
       const h = el.dataset.host; (ui.levDraft[h] = ui.levDraft[h] || {})[el.dataset.lid] = +el.value; render();
       const again = document.getElementById(el.id); if (again) again.focus();
