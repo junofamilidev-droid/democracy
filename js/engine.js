@@ -10,7 +10,7 @@
   const COUNTRY = Object.fromEntries(COUNTRIES.map(c => [c.id, c]));
   const ALL_DILEMMAS = [...DILEMMAS, ...INTL_DILEMMAS];
 
-  const VERSION = 12;
+  const VERSION = 13;
   const TERM = 16;           // trimestres par mandat
   const SEATS = 400;
   const MAJORITY = 201;
@@ -306,6 +306,22 @@
       parts.environnement.push({ kind: 'macro', label: 'Terres bétonnées', value: -0.03 * bd });
       parts.egalite.push({ kind: 'macro', label: 'Écart propriétaires / locataires', value: -0.1 * hr });
       parts.pouvoir_achat.push({ kind: 'macro', label: 'Loyers et prix des logements', value: -0.15 * hr });
+    }
+    if (s.macro && s.macro.ev !== undefined && s.calibrated) {
+      const dev = s.macro.ev - 0.18;
+      parts.environnement.push({ kind: 'macro', label: 'Voitures électriques sur les routes', value: 0.12 * dev });
+      parts.energie.push({ kind: 'macro', label: 'Recharge des voitures électriques', value: -0.04 * dev });
+      parts.pouvoir_achat.push({ kind: 'macro', label: 'Voitures électriques (moins chères à l’usage)', value: 0.03 * dev });
+      const tr = tradeStats(s);
+      parts.economie.push({ kind: 'macro', label: 'Importations (la demande part à l’étranger)', value: -0.25 * tr.leak });
+      parts.industrie.push({ kind: 'macro', label: 'Concurrence des importations', value: -0.15 * tr.leak });
+      const fossil = Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables);
+      if (fossil > 0.01 && s.rel) parts.energie.push({ kind: 'macro', label: 'Dépendance au gaz de l’Empire d’Orient', value: -0.4 * fossil * Math.max(0, 0.6 - s.rel.orient) });
+    }
+    if (s.macro) {
+      parts.entreprises.push({ kind: 'macro', label: 'Taux d’intérêt (coût du crédit)', value: -2 * (s.macro.cb - 0.02) });
+      parts.exportations.push({ kind: 'macro', label: 'Demande mondiale', value: 0.15 * s.macro.cycle });
+      if (s.rel && s.relTrade0 !== undefined) parts.exportations.push({ kind: 'macro', label: 'Relations avec vos partenaires', value: 0.25 * (tradeRel(s) - s.relTrade0) });
     }
     activeMeasures(s).forEach(m => Object.entries(m.fx).forEach(([k, w]) => parts[k].push({ kind: 'crisis', id: m.id, label: 'Urgence : ' + m.name, value: w * m.fade })));
     if (s.emergency) parts.libertes.push({ kind: 'crisis', label: 'État d’urgence économique', value: -0.03 });
@@ -989,6 +1005,10 @@
       if (p.id === 'union') t += -0.25 * s.pol.protectionnisme + 0.1 * s.pol.taxe_carbone + 0.08 * s.pol.renouvelables - (s.debt / s.gdp > 1.3 ? 0.1 : 0);
       if (p.id === 'atlantique') t -= 0.2 * s.pol.protectionnisme;
       if (p.id === 'sud') t += 0.05 * s.pol.infrastructures;
+      if (s.lev) LEVERS.forEach(l => {
+        if (l.opts) { const o = l.opts[s.lev[l.id]]; if (s.lev[l.id] && o && o.rel && o.rel[p.id]) t += o.rel[p.id] * s.levEff[l.id]; }
+        else if (l.rel && l.rel[p.id]) t += l.rel[p.id] * (s.levEff[l.id] - l.start);
+      });
       s.rel[p.id] = clamp(s.rel[p.id] + (clamp(t, 0.05, 0.95) - s.rel[p.id]) * 0.08, 0, 1);
     });
   }
@@ -1094,7 +1114,9 @@
     s.strikeMod = hasTrait(s, 'unions') ? (s.partyId === 'rupture' ? -0.5 : -0.3) : hasTrait(s, 'unions_hostile') ? 0.25 : 0;
     s.calibrated = true;
     s.macro.migr0 = s.demo ? netMigration(s) / s.demo.pop : 0;
-    s.macro.demand0 = 0; s.macro.demand0 = housingDemand(s) - 1; s.macro.build0 = 0; s.macro.build0 = housingBuildTarget(s) - 1;
+    s.macro.mort0 = s.macro.cb + 0.012;
+    s.macro.growth = (s.ind.economie - 0.45) * 0.12 + 0.012;
+    s.macro.fossil0 = Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables); s.macro.ev = 0.18; s.macro.evImp0 = 0.18 * (1 - batteryShare(s));
     crisisUpdate(s, null);
     allocateSeats(s, 0.53);
     senateInit(s);
@@ -2081,16 +2103,36 @@
   function housingReal(s) { return s.macro.hp / s.macro.cpi; }
   function levHousing(s, key) { return LEVERS.reduce((a, l) => a + (l.housing && l.housing[key] ? l.housing[key] * (s.levEff[l.id] - l.start) : 0), 0); }
   function crisisBuild(s) { return activeMeasures(s).reduce((a, m) => a + (m.build || 0) * m.fade, 0); }
-  function housingDemand(s) {
+  // chaque force qui pèse sur la demande et l'offre de logements, pour l'expliquer au joueur
+  function levHousingParts(s, key) { return LEVERS.filter(l => l.housing && l.housing[key] && Math.abs(s.levEff[l.id] - l.start) > 1e-9).map(l => ({ label: l.name, value: l.housing[key] * (s.levEff[l.id] - l.start) })); }
+  function housingDemandParts(s) {
     const M_ = s.macro, mort = M_.cb + 0.012;
     const migr = s.demo ? netMigration(s) / s.demo.pop : 0;
-    return 1 + 1.5 * (s.ind.economie - 0.48) + 1.0 * (s.ind.emploi - 0.5) - 5 * (mort - 0.032) + 15 * (migr - (M_.migr0 || 0)) + levHousing(s, 'demand') - (M_.demand0 || 0);
+    const st = s.indStart || {};
+    return [
+      { label: 'Revenus et croissance', value: 1.5 * (s.ind.economie - (st.economie ?? 0.48)) },
+      { label: 'Emploi', value: 1.0 * (s.ind.emploi - (st.emploi ?? 0.5)) },
+      { label: 'Taux du crédit immobilier', value: -5 * (mort - (M_.mort0 ?? 0.032)) },
+      { label: 'Arrivées de population', value: 15 * (migr - (M_.migr0 || 0)) },
+      ...levHousingParts(s, 'demand'),
+      { label: 'Prix déjà élevés : moins d’acheteurs', value: -0.6 * (housingReal(s) / 100 - 1) },
+      { label: 'Crise du crédit après le krach', value: M_.crash > 0 ? -0.08 : 0 }
+    ].filter(p => Math.abs(p.value) > 1e-4);
   }
-  function housingBuildTarget(s) {
+  function housingDemand(s) { return 1 + housingDemandParts(s).reduce((a, p) => a + p.value, 0); }
+  function housingBuildParts(s) {
     const M_ = s.macro, mort = M_.cb + 0.012;
-    return 1 + 1.2 * (s.eff.logement_social - 0.4) + 0.9 * (s.eff.urbanisme - 0.3) + 0.25 * (housingReal(s) / 100 - 1) - 3 * (mort - 0.032)
-      - 0.15 * (s.eff.normes_env - 0.4) + levHousing(s, 'build') + crisisBuild(s) - (M_.build0 || 0);
+    return [
+      { label: 'Logement social', value: 0.6 * (s.eff.logement_social - POL.logement_social.start) },
+      { label: 'Permis de construire', value: 0.6 * (s.eff.urbanisme - POL.urbanisme.start) },
+      { label: 'Prix de vente (construire rapporte)', value: 0.25 * (housingReal(s) / 100 - 1) },
+      { label: 'Taux du crédit', value: -3 * (mort - (M_.mort0 ?? 0.032)) },
+      { label: 'Normes environnementales', value: -0.15 * (s.eff.normes_env - POL.normes_env.start) },
+      ...levHousingParts(s, 'build'),
+      { label: 'Mesures d’urgence', value: crisisBuild(s) }
+    ].filter(p => Math.abs(p.value) > 1e-4);
   }
+  function housingBuildTarget(s) { return 1 + housingBuildParts(s).reduce((a, p) => a + p.value, 0); }
   function housingTurn(s, report) {
     const M_ = s.macro;
     M_.cpi *= 1 + M_.infl / 4;
@@ -2098,7 +2140,7 @@
     M_.build += (housingBuildTarget(s) * 100 - M_.build) * 0.2;
     const supply = M_.build / 100 + levHousing(s, 'supply');
     M_.vol = clamp(0.5 + 0.5 * demand, 0.6, 1.3);
-    const realG = 0.025 * (demand - supply) - 0.008 * (housingReal(s) / 100 - 1) + 0.3 * M_.hpMom;
+    const realG = 0.025 * (demand - supply) - 0.012 * (housingReal(s) / 100 - 1) + 0.25 * M_.hpMom;
     M_.hpMom = realG;
     M_.hp *= 1 + M_.infl / 4 + realG;
     if (M_.crash > 0) M_.crash--;
@@ -2110,13 +2152,68 @@
       log(s, 'crise', 'Krach immobilier : la hausse des taux fait éclater la bulle. Les prix chutent, les chantiers s’arrêtent, les banques resserrent le crédit.');
     }
     M_.cbPrev = M_.cb;
+    M_.ev = (M_.ev ?? 0.18) + (evTarget(s) - (M_.ev ?? 0.18)) * 0.15;
   }
   function housingStats(s) {
-    const M_ = s.macro;
-    return { priceReal: housingReal(s), build: Math.round(M_.build / 100 * 380) * 1000, mortgage: M_.cb + 0.012, demand: housingDemand(s), supply: M_.build / 100 + levHousing(s, 'supply'), crash: M_.crash };
+    const M_ = s.macro, demand = housingDemand(s), supply = M_.build / 100 + levHousing(s, 'supply');
+    // prix vers lequel le marché tend si rien ne change (demande freinée par les prix, retour à la normale)
+    const d0 = demand + 0.6 * (housingReal(s) / 100 - 1);
+    const eq = 100 * (1 + 0.025 * (d0 - supply) / (0.015 + 0.012));
+    return { priceReal: housingReal(s), eq, build: Math.round(M_.build / 100 * 380) * 1000, mortgage: M_.cb + 0.012, demand, supply, crash: M_.crash, mom: M_.hpMom,
+      demandParts: housingDemandParts(s), supplyParts: [{ label: 'Construction', value: M_.build / 100 - 1 }, ...levHousingParts(s, 'supply')], buildParts: housingBuildParts(s) };
+  }
+
+  // --------------------------------------------------------------------------- voitures électriques
+  function batteryShare(s) { return clamp(0.25 + 0.09 * (s.levEff ? s.levEff.gigafactories : 1), 0, 0.95); }
+  function evTargetParts(s) {
+    const st = s.indStart || {};
+    return [
+      ...LEVERS.filter(l => l.ev && Math.abs(s.levEff[l.id] - l.start) > 1e-9).map(l => ({ label: l.name, value: l.ev * (s.levEff[l.id] - l.start) })),
+      { label: 'Prix du carburant (taxe carbone)', value: 0.5 * (s.eff.taxe_carbone - POL.taxe_carbone.start) },
+      { label: 'Normes d’émissions', value: 0.6 * (s.eff.normes_env - POL.normes_env.start) },
+      { label: 'Prix de l’électricité', value: 0.3 * (s.ind.energie - (st.energie ?? 0.55)) },
+      { label: 'Pouvoir d’achat (une électrique coûte cher)', value: 0.2 * (s.ind.pouvoir_achat - (st.pouvoir_achat ?? 0.45)) },
+      { label: 'Tendance mondiale (batteries moins chères)', value: 0.004 * s.turn }
+    ].filter(p => Math.abs(p.value) > 1e-4);
+  }
+  function evTarget(s) { return clamp(0.18 + evTargetParts(s).reduce((a, p) => a + p.value, 0), 0.02, 0.98); }
+
+  // --------------------------------------------------------------------------- commerce extérieur
+  function tradeParts(s) {
+    const M_ = s.macro, st = s.indStart || {};
+    const fossil = Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables);
+    const acc = (() => { const l = LEV.accords; const v = s.lev.accords, pr = s.levEff.accords; return v === 1 ? 0.04 * pr : v === 2 ? -0.05 * pr : 0; })();
+    const cap = batteryShare(s), ev = M_.ev ?? 0.18;
+    return {
+      demand: [
+        { label: 'Demande intérieure (croissance)', value: 1.0 * (s.ind.economie - (st.economie ?? 0.48)) },
+        { label: 'Consommation des ménages', value: 0.5 * (s.ind.pouvoir_achat - (st.pouvoir_achat ?? 0.45)) }
+      ].filter(p => Math.abs(p.value) > 1e-4),
+      leak: [
+        { label: 'Gaz et pétrole importés', value: 0.8 * (fossil - (M_.fossil0 || 0)) + 3 * M_.energy },
+        { label: 'Voitures électriques importées', value: 0.25 * (ev * (1 - cap) - (M_.evImp0 ?? 0.18 * 0.66)) },
+        { label: 'Droits de douane', value: -0.8 * (s.eff.protectionnisme - POL.protectionnisme.start) - 0.002 * (s.levEff.douane_ve - LEV.douane_ve.start) },
+        { label: 'Industrie nationale', value: -0.3 * (s.ind.industrie - (st.industrie ?? 0.4)) },
+        { label: 'Filière automobile nationale', value: -0.2 * (s.ind.automobile - (st.automobile ?? 0.42)) },
+        { label: 'Préférence nationale', value: -0.02 * s.levEff.made_in },
+        { label: 'Accords de libre-échange', value: acc }
+      ].filter(p => Math.abs(p.value) > 1e-4)
+    };
+  }
+  function tradeStats(s) {
+    const scale = s.gdp / GDP0, st = s.indStart || {};
+    const tp = tradeParts(s);
+    const exp = 0.30 * GDP0 * scale * (1 + 1.6 * (s.ind.exportations - (st.exportations ?? 0.47)));
+    const imp = 0.33 * GDP0 * scale * (1 + [...tp.demand, ...tp.leak].reduce((a, p) => a + p.value, 0));
+    return { exports: exp, imports: imp, balance: exp - imp, parts: tp, leak: tp.leak.reduce((a, p) => a + p.value, 0) };
+  }
+  function businessStats(s) {
+    const st = s.indStart || {};
+    return { creations: Math.round(1000000 * Math.max(0.3, 1 + 2.5 * (s.ind.entreprises - (st.entreprises ?? 0.48))) / 1000) * 1000,
+      failures: Math.round(55000 * Math.max(0.4, 1 + 3 * ((st.economie ?? 0.48) - s.ind.economie) + 12 * (s.macro.cb - 0.02)) / 100) * 100 };
   }
   function econStats(s) {
-    return { growth: s.macro.growth || 0, unemployment: clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3), infl: s.macro.infl, housing: housingStats(s) };
+    return { growth: s.macro.growth || 0, unemployment: clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3), infl: s.macro.infl, housing: housingStats(s), trade: tradeStats(s), business: businessStats(s), ev: s.macro.ev ?? 0.18, evTarget: evTarget(s), evParts: evTargetParts(s), battery: batteryShare(s) };
   }
 
   // --------------------------------------------------------------------------- gestion de crise
@@ -2234,7 +2331,7 @@
   function polLvl(id, v) { const u = POL[id].u; return clamp((v - u[0]) / (u[1] - u[0]), 0, 1); }
   function snapPol(id, lvl) { return Math.round(polLvl(id, polVal(id, clamp(lvl, 0, 1))) * 1e6) / 1e6; }
   function fmtPol(id, lvl) { const u = POL[id].u; return fmtNum(polVal(id, lvl), u[2]) + u[3]; }
-  function fmtLev(id, v) { const l = LEV[id]; if (l.opts) return (l.opts[v] || l.opts[0]).name; if (l.toggle) return v ? 'oui' : 'non'; return (l.signed && v > 0 ? '+' : '') + fmtNum(v, l.step) + (l.unit || ''); }
+  function fmtLev(id, v) { const l = LEV[id]; if (l.opts) return (l.opts[v] || l.opts[0]).name; if (l.toggle) return v ? 'oui' : 'non'; if (l.year) return String(v); return (l.signed && v > 0 ? '+' : '') + fmtNum(v, l.step) + (l.unit || ''); }
   function synergiesOf(s, policyId) { return SYNERGIES.filter(sy => sy.pols.includes(policyId)).map(sy => ({ ...sy, value: synF(s, sy) })); }
   function isReversal(s, pid, to) {
     const m = s.lastMove && s.lastMove[pid];
@@ -2253,7 +2350,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

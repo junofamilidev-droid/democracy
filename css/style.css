@@ -987,3 +987,6 @@ ul.clean { list-style: none; padding: 0; margin: 0; }
 .mech-list .ico { width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--accent); }
 .mk-chip.good { color: var(--good); } .mk-chip.bad { color: var(--bad); }
 @media (max-width: 600px) { .crisis-banner { grid-template-columns: auto 1fr; } .crisis-banner .cb-go { grid-row: auto; grid-column: 2; } }
+button.eco-item { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; border-radius: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.eco-item:hover { background: var(--surface); }
+.cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }

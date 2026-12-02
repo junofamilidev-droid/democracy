@@ -54,7 +54,7 @@ influence ; cliquer ouvre une fiche pour agir.
   des perdants) à accepter ou refuser. L’ordre du jour est limité à trois textes par trimestre. Le Sénat peut
   imposer une navette : compromis ou dernier mot à l’Assemblée. Le Conseil constitutionnel censure les mesures
   confiscatoires ou liberticides.
-- **Des indicateurs qui interagissent** : 19 indicateurs, dont pouvoir d’achat, énergie, compétitivité, industrie et
+- **Des indicateurs qui interagissent** : 22 indicateurs, dont pouvoir d’achat, énergie, compétitivité, industrie et
   agriculture, reliés entre eux. Certaines mesures se renforcent ou se gênent : taxe carbone et transports publics,
   police et justice, crèches et congé parental, mix électrique, âge de départ et formation des seniors, etc.
 - **Gestion de crise** : la gravité de la crise se mesure (récession, chômage, dette, krach, colère). Dans une crise
@@ -70,6 +70,13 @@ influence ; cliquer ouvre une fiche pour agir.
   l’emploi, la hausse des prix enrichit les propriétaires et fâche les jeunes, une bulle peut éclater quand les taux montent.
 - **Une économie réelle** : croissance, chômage, inflation, prix immobiliers et construction affichés en chiffres ; chaque
   indicateur explique ce qu’il entraîne ; les régions réagissent à ce qui les touche (industrie, agriculture, logement).
+- **Commerce extérieur, automobile, entreprises** : exportations, importations et balance commerciale chiffrées ;
+  accords de libre-échange, soutien à l’export, préférence nationale. Filière automobile avec bonus électrique, date
+  de fin du thermique, droits de douane sur les voitures importées et usines de batteries (sans elles, la voiture
+  électrique s’importe). Création d’entreprises et startups : capital-risque public, crédit d’impôt recherche,
+  simplification, micro-entreprise, visa talents, droit à l’échec ; défaillances qui montent avec les taux.
+- **Tout s’explique** : chaque chiffre de l’économie réelle s’ouvre sur une fiche qui détaille ce qui le fait bouger
+  (prix de l’immobilier, commerce, voitures électriques, entreprises), avec les leviers correspondants.
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.

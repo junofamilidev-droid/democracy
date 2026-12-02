@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v12';
+  const SAVE_KEY = 'mandat-save-v13';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -252,16 +252,62 @@
 
   // ------------------------------------------------------------------ économie réelle, immobilier, crise
   function econStrip() {
-    const e = M.econStats(S), h = e.housing;
-    const item = (lab, val, tone, tip) => `<span class="eco-item" title="${esc(tip)}"><small>${lab}</small><b class="num ${tone}">${val}</b></span>`;
+    const e = M.econStats(S), h = e.housing, tr = e.trade, bz = e.business;
+    const item = (lab, val, tone, tip, kind) => `<button class="eco-item" ${kind ? `data-action="open-eco" data-id="${kind}"` : ''} title="${esc(tip)}"><small>${lab}</small><b class="num ${tone}">${val}</b></button>`;
+    const trend = h.eq > h.priceReal + 2 ? ' ↗' : h.eq < h.priceReal - 2 ? ' ↘' : '';
     return `<div class="eco-strip">
-      ${item('PIB', (e.growth >= 0 ? '+' : '') + nf1.format(e.growth * 100) + ' %/an', e.growth > 0.015 ? 'good' : e.growth < 0 ? 'bad' : '', 'Croissance réelle annualisée')}
-      ${item('Chômage', nf1.format(e.unemployment * 100) + ' %', e.unemployment > 0.1 ? 'bad' : e.unemployment < 0.06 ? 'good' : '', 'Taux de chômage')}
-      ${item('Inflation', nf1.format(e.infl * 100) + ' %', e.infl > 0.04 ? 'bad' : '', 'Hausse des prix sur un an')}
-      ${item('Prix immobilier', nf0.format(h.priceReal), h.priceReal > 115 ? 'bad' : h.priceReal < 90 ? 'warn' : '', 'Indice des prix réels du logement (100 au départ)')}
-      ${item('Logements construits', nf0.format(h.build) + '/an', h.build < 330000 ? 'bad' : h.build > 430000 ? 'good' : '', 'Mises en chantier par an')}
-      ${item('Crédit immobilier', nf1.format(h.mortgage * 100) + ' %', h.mortgage > 0.045 ? 'bad' : '', 'Taux moyen des prêts immobiliers')}
+      ${item('PIB', (e.growth >= 0 ? '+' : '') + nf1.format(e.growth * 100) + ' %/an', e.growth > 0.015 ? 'good' : e.growth < 0 ? 'bad' : '', 'Croissance réelle annualisée', 'ind:economie')}
+      ${item('Chômage', nf1.format(e.unemployment * 100) + ' %', e.unemployment > 0.1 ? 'bad' : e.unemployment < 0.06 ? 'good' : '', 'Taux de chômage', 'ind:emploi')}
+      ${item('Inflation', nf1.format(e.infl * 100) + ' %', e.infl > 0.04 ? 'bad' : '', 'Hausse des prix sur un an', 'ind:pouvoir_achat')}
+      ${item('Prix immobilier', nf0.format(h.priceReal) + trend, h.priceReal > 115 ? 'bad' : h.priceReal < 90 ? 'warn' : '', 'Indice des prix réels du logement (100 au départ). Cliquez pour voir ce qui le fait bouger.', 'housing')}
+      ${item('Logements construits', nf0.format(h.build) + '/an', h.build < 330000 ? 'bad' : h.build > 430000 ? 'good' : '', 'Mises en chantier par an', 'housing')}
+      ${item('Exportations', nf0.format(tr.exports) + ' Md€', '', 'Ventes à l’étranger par an', 'trade')}
+      ${item('Balance commerciale', (tr.balance >= 0 ? '+' : '') + nf0.format(tr.balance) + ' Md€', tr.balance < -120 ? 'bad' : tr.balance > 0 ? 'good' : '', 'Exportations moins importations', 'trade')}
+      ${item('Voitures électriques', pct(e.ev) + ' des ventes', '', 'Part des voitures neuves électriques', 'ev')}
+      ${item('Créations d’entreprises', nf0.format(bz.creations / 1000) + ' 000/an', '', 'Entreprises créées par an', 'business')}
+      ${item('Défaillances', nf0.format(bz.failures / 1000) + ' 000/an', bz.failures > 65000 ? 'bad' : '', 'Entreprises en faillite par an', 'business')}
     </div>`;
+  }
+  function partRows(list, scale) { return list.length ? `<div class="fx-list">${list.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => fxRow(p.label, p.value, scale)).join('')}</div>` : '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'; }
+  function polButtons(ids) { return `<div class="actions">${ids.map(pid => `<button class="btn sm" data-action="open-policy" data-id="${pid}">${I(pid)} ${esc(M.POL[pid].name)}</button>`).join('')}</div>`; }
+  function ecoSheet(kind) {
+    const e = M.econStats(S);
+    const { parts } = M.targets(S);
+    const head = (icon, label, title, desc) => `<div class="sheet-head"><span class="sheet-icon">${I(icon)}</span><div><div class="label">${label}</div><h2>${title}</h2><p class="small muted">${desc}</p></div></div>`;
+    if (kind === 'housing') {
+      const h = e.housing;
+      return head('logement', 'Économie réelle', 'Prix de l’immobilier', 'Les prix montent quand la demande de logements dépasse l’offre, et redescendent quand on construit plus qu’on ne demande. Des prix trop hauts finissent par décourager les acheteurs.') + `
+        <div class="facts"><div><span class="label">Prix réels</span><b>${nf0.format(h.priceReal)}</b><small>100 au début du mandat, inflation déduite</small></div>
+          <div><span class="label">Tendance</span><b class="${h.eq > h.priceReal + 2 ? 'bad' : h.eq < h.priceReal - 2 ? 'good' : ''}">vers ${nf0.format(h.eq)}</b><small>si rien ne change</small></div>
+          <div><span class="label">Demande / offre</span><b>${nf0.format(h.demand * 100)} / ${nf0.format(h.supply * 100)}</b><small>${h.demand > h.supply ? 'pénurie : les prix montent' : 'l’offre suit : les prix se calment'}</small></div>
+          <div><span class="label">Construction</span><b>${nf0.format(h.build)}</b><small>logements par an</small></div></div>
+        <div class="cols2"><div><div class="label">Ce qui pousse la demande</div>${partRows(h.demandParts, 0.15)}</div>
+          <div><div class="label">Ce qui fait construire</div>${partRows(h.buildParts, 0.15)}<p class="small muted">La construction met plusieurs trimestres à suivre.</p></div></div>
+        ${h.priceReal > 122 ? `<div class="nuance on">${I('alert')}<span><b>Bulle</b> : si la banque centrale remonte ses taux, la bulle peut éclater (krach, chantiers à l’arrêt, récession).</span></div>` : ''}
+        <div><div class="label">Vos leviers</div>${polButtons(['urbanisme', 'logement_social', 'loyers', 'impot_fortune', 'immigration'])}</div>`;
+    }
+    if (kind === 'trade') {
+      const t = e.trade;
+      return head('exportations', 'Économie réelle', 'Commerce extérieur', 'Ce que le pays vend et achète à l’étranger. Exporter fait tourner les usines ; importer, c’est une partie de la demande qui part ailleurs.') + `
+        <div class="facts"><div><span class="label">Exportations</span><b>${nf0.format(t.exports)} Md€</b></div><div><span class="label">Importations</span><b>${nf0.format(t.imports)} Md€</b></div>
+          <div><span class="label">Balance</span><b class="${t.balance < 0 ? 'bad' : 'good'}">${t.balance >= 0 ? '+' : ''}${nf0.format(t.balance)} Md€</b></div></div>
+        <div class="cols2"><div><div class="label">Ce qui fait exporter</div>${partsList(parts.exportations, 0.15)}</div>
+          <div><div class="label">Ce qui fait importer</div>${partRows([...t.parts.demand, ...t.parts.leak], 0.1)}<p class="small muted">Les importations qui remplacent la production nationale pèsent sur la croissance et l’industrie.</p></div></div>
+        <div><div class="label">Vos leviers</div>${polButtons(['protectionnisme', 'automobile', 'aides_entreprises', 'nucleaire', 'renouvelables', 'impot_societes'])}</div>`;
+    }
+    if (kind === 'ev') {
+      return head('automobile', 'Économie réelle', 'Voitures électriques', 'La part de voitures électriques dans les ventes monte avec le bonus, le prix du carburant, les normes et la baisse mondiale du prix des batteries. Reste à savoir où elles sont fabriquées.') + `
+        <div class="facts"><div><span class="label">Part des ventes</span><b>${pct(e.ev)}</b></div><div><span class="label">Tend vers</span><b>${pct(e.evTarget)}</b></div>
+          <div><span class="label">Batteries fabriquées ici</span><b class="${e.battery < 0.4 ? 'bad' : 'good'}">${pct(e.battery)}</b><small>le reste est importé</small></div></div>
+        <div><div class="label">Ce qui fait passer à l’électrique</div>${partRows(e.evParts, 0.1)}</div>
+        <div class="nuance ${e.battery < 0.4 ? 'on' : ''}">${I('link')}<span><b>La question industrielle</b> : sans usines de batteries, chaque voiture électrique vendue est en partie importée, ce qui creuse la balance commerciale et affaiblit la filière automobile. Avec des batteries fabriquées ici, la transition fait vivre les usines.</span></div>
+        <div><div class="label">Vos leviers</div>${polButtons(['automobile', 'taxe_carbone', 'normes_env', 'nucleaire'])}</div>`;
+    }
+    const b = e.business;
+    return head('entreprises', 'Économie réelle', 'Entreprises et startups', 'On crée des entreprises quand c’est simple, que le crédit est bon marché, que les talents sont là et que l’échec n’est pas une condamnation. Quand les taux montent, les jeunes entreprises tombent les premières.') + `
+      <div class="facts"><div><span class="label">Créations</span><b>${nf0.format(b.creations)}</b><small>par an</small></div><div><span class="label">Défaillances</span><b class="${b.failures > 65000 ? 'bad' : ''}">${nf0.format(b.failures)}</b><small>par an</small></div></div>
+      <div><div class="label">Ce qui fait créer</div>${partsList(parts.entreprises, 0.15)}</div>
+      <div><div class="label">Vos leviers</div>${polButtons(['startups', 'impot_societes', 'droit_travail', 'universites', 'numerique', 'aides_entreprises'])}</div>`;
   }
   function housingPanel() {
     const h = M.housingStats(S), hist = S.history;
@@ -273,7 +319,7 @@
         <div><span class="label">Demande / offre</span><b class="${gap > 0.03 ? 'bad' : gap < -0.03 ? 'good' : ''}">${gap > 0.03 ? 'Pénurie' : gap < -0.03 ? 'Excédent' : 'Équilibre'}</b><small>${gap > 0 ? 'La demande dépasse l’offre : les prix montent.' : 'L’offre suffit : les prix se calment.'}</small></div>
         <div><span class="label">Taux du crédit</span><b>${nf1.format(h.mortgage * 100)} %</b><small>Suit la banque centrale. Des taux hauts refroidissent la demande… et les chantiers.</small></div>
       </div>
-      <div class="actions">${['urbanisme', 'logement_social', 'loyers', 'impot_fortune'].map(pid => `<button class="btn sm" data-action="open-policy" data-id="${pid}">${I(pid)} ${esc(M.POL[pid].name)}</button>`).join('')}</div>
+      <div class="actions"><button class="btn sm primary" data-action="open-eco" data-id="housing">${I('info')} Ce qui fait bouger les prix</button>${['urbanisme', 'logement_social', 'loyers', 'impot_fortune'].map(pid => `<button class="btn sm" data-action="open-policy" data-id="${pid}">${I(pid)} ${esc(M.POL[pid].name)}</button>`).join('')}</div>
     </section>`;
   }
   function consequences(id) {
@@ -566,7 +612,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1634,6 +1680,7 @@
       case 'lev-set': { const h = el.dataset.host; (ui.levDraft[h] = ui.levDraft[h] || {})[el.dataset.lid] = +el.dataset.v; break; }
       case 'amend': M.amendSet(S, id, el.dataset.aid, el.dataset.v); save(); break;
       case 'open-crisis': ui.sheet = { type: 'crisis' }; break;
+      case 'open-eco': ui.sheet = id.startsWith('ind:') ? { type: 'ind', id: id.slice(4) } : { type: 'eco', id }; break;
       case 'emergency': { const r = M.declareEmergency(S); toast(r.ok ? 'État d’urgence déclaré : ordonnances, procédures accélérées, mesures exceptionnelles.' : r.error); save(); break; }
       case 'union-nat': { const r = M.formUnionNat(S); toast(r.ok ? 'Gouvernement d’union nationale formé.' : r.error); save(); break; }
       case 'crisis-measure': { const r = M.crisisMeasure(S, id); toast(r.ok ? 'Mesure d’urgence en place.' : r.error); save(); break; }

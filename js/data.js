@@ -24,7 +24,10 @@
     { id: 'energie',       name: 'Énergie abordable', short: 'Énergie',  start: 0.55, desc: "Prix et sécurité de l'approvisionnement. Dépend du mix électrique : sans nucléaire ni renouvelables, il faut importer du gaz." },
     { id: 'competitivite', name: 'Compétitivité',     short: 'Compét.',  start: 0.45, desc: "Capacité des entreprises à vendre face à la concurrence étrangère : coûts, qualifications, innovation, énergie." },
     { id: 'industrie',     name: 'Industrie',         short: 'Indus.',   start: 0.40, stock: [0.05, 0.08], desc: "Usines et emplois industriels. Disparaît vite, revient lentement. Fait vivre les villes moyennes." },
-    { id: 'agriculture',   name: 'Agriculture',       short: 'Agri.',    start: 0.48, stock: [0.08, 0.10], desc: "Revenu des agriculteurs et souveraineté alimentaire." }
+    { id: 'agriculture',   name: 'Agriculture',       short: 'Agri.',    start: 0.48, stock: [0.08, 0.10], desc: "Revenu des agriculteurs et souveraineté alimentaire." },
+    { id: 'exportations',  name: 'Exportations',      short: 'Export.',  start: 0.47, desc: "Ce que le pays vend à l'étranger : avions, voitures, vins, services. Tire la croissance et l'industrie ; dépend de la compétitivité et des relations commerciales." },
+    { id: 'automobile',    name: 'Automobile',        short: 'Auto',     start: 0.42, stock: [0.06, 0.09], desc: "Production et emplois de la filière automobile, en pleine bascule vers l'électrique. Une usine fermée ne rouvre pas." },
+    { id: 'entreprises',   name: 'Création d’entreprises', short: 'Créat.', start: 0.48, desc: "Nombre et vitalité des entreprises qui naissent, dont les startups. Nourrit l'innovation et l'emploi de demain." }
   ];
 
   // Liens entre indicateurs : cible[to] += w * (valeur[from] - 0.5)
@@ -57,7 +60,7 @@
     { from: 'competitivite', to: 'economie', w: 0.15 },
     { from: 'competitivite', to: 'emploi',  w: 0.08 },
     { from: 'competitivite', to: 'industrie', w: 0.20 },
-    { from: 'innovation', to: 'competitivite', w: 0.20 },
+    { from: 'innovation', to: 'competitivite', w: 0.15 },
     { from: 'education',  to: 'competitivite', w: 0.10 },
     { from: 'infrastructures', to: 'competitivite', w: 0.10 },
     { from: 'industrie',  to: 'emploi',     w: 0.10 },
@@ -72,7 +75,25 @@
     { from: 'confiance',  to: 'economie',   w: 0.08 },
     { from: 'economie',   to: 'pouvoir_achat', w: 0.10 },
     { from: 'emploi',     to: 'sante',      w: 0.04 },
-    { from: 'logement',   to: 'cohesion',   w: 0.05 }
+    { from: 'logement',   to: 'cohesion',   w: 0.05 },
+    { from: 'competitivite', to: 'exportations', w: 0.35 },
+    { from: 'industrie',  to: 'exportations', w: 0.15 },
+    { from: 'automobile', to: 'exportations', w: 0.12 },
+    { from: 'agriculture', to: 'exportations', w: 0.06 },
+    { from: 'exportations', to: 'economie', w: 0.10 },
+    { from: 'exportations', to: 'industrie', w: 0.10 },
+    { from: 'exportations', to: 'emploi',   w: 0.05 },
+    { from: 'automobile', to: 'industrie',  w: 0.15 },
+    { from: 'automobile', to: 'emploi',     w: 0.05 },
+    { from: 'energie',    to: 'automobile', w: 0.10 },
+    { from: 'innovation', to: 'automobile', w: 0.08 },
+    { from: 'entreprises', to: 'innovation', w: 0.10 },
+    { from: 'entreprises', to: 'emploi',    w: 0.08 },
+    { from: 'entreprises', to: 'competitivite', w: 0.08 },
+    { from: 'entreprises', to: 'economie',  w: 0.06 },
+    { from: 'education',  to: 'entreprises', w: 0.08 },
+    { from: 'confiance',  to: 'entreprises', w: 0.10 },
+    { from: 'innovation', to: 'entreprises', w: 0.10 }
   ];
 
   // ---------------------------------------------------------------------------
@@ -158,6 +179,14 @@
       axis: { econ: -1 }, desc: 'Ce que l’État possède : industrie, énergie, rail, autoroutes, banque, poste. Privatiser rapporte une fois et prive de dividendes ; nationaliser coûte une fois et donne la main sur les prix.',
       fx: { emploi: 0.05, economie: -0.05, egalite: 0.05, innovation: -0.03 },
       grp: { ouvriers: 0.25, fonctionnaires: 0.15, progressistes: 0.10, entrepreneurs: -0.40, classeMoyenne: -0.05 } },
+    { id: 'automobile', cat: 'economie', name: 'Filière automobile', start: 0.25, cost: 6, pc: 8, lag: 0.3,
+      axis: { econ: -0.3, eco: -0.2 }, desc: 'Aides aux constructeurs et sous-traitants, bonus à l’achat, fin des moteurs thermiques, usines de batteries, droits de douane sur les voitures importées.',
+      fx: { automobile: 0.15, industrie: 0.04, emploi: 0.02 },
+      grp: { ouvriers: 0.10, entrepreneurs: 0.05, ecologistes: -0.05 } },
+    { id: 'startups', cat: 'economie', name: 'Création d’entreprise et startups', start: 0.2, cost: 10, pc: 6, lag: 0.25,
+      axis: { econ: 0.4 }, desc: 'Fonds publics de capital-risque, crédit d’impôt recherche, simplification, statut de micro-entrepreneur, visas pour les fondateurs étrangers.',
+      fx: { entreprises: 0.15, innovation: 0.05 },
+      grp: { entrepreneurs: 0.15, jeunes: 0.06 } },
 
     // Protection sociale
     { id: 'chomage', cat: 'social', name: 'Allocations chômage', start: 0.5, cost: 45, pc: 10, lag: 0.6,
@@ -305,11 +334,11 @@
   //  ideo : position idéologique (sert aux affinités partisanes).
   // ---------------------------------------------------------------------------
   const GROUPS = [
-    { id: 'ouvriers', name: 'Ouvriers & employés', mood: 0.00, w: { pouvoir_achat: 0.3, industrie: 0.2, emploi: 0.5, egalite: 0.3, economie: 0.2 }, ideo: { econ: -0.6, social: 0.1, eco: 0 } },
+    { id: 'ouvriers', name: 'Ouvriers & employés', mood: 0.00, w: { automobile: 0.1, pouvoir_achat: 0.3, industrie: 0.2, emploi: 0.5, egalite: 0.3, economie: 0.2 }, ideo: { econ: -0.6, social: 0.1, eco: 0 } },
     { id: 'classeMoyenne', name: 'Classes moyennes', mood: 0.05, w: { pouvoir_achat: 0.2, economie: 0.3, logement: 0.25, education: 0.2, securite: 0.15, sante: 0.15 }, ideo: { econ: 0.1, social: 0, eco: 0.1 } },
-    { id: 'entrepreneurs', name: 'Entrepreneurs', mood: 0.00, w: { competitivite: 0.25, energie: 0.1, economie: 0.55, innovation: 0.25, emploi: 0.1, infrastructures: 0.1 }, ideo: { econ: 0.9, social: 0.1, eco: -0.2 } },
+    { id: 'entrepreneurs', name: 'Entrepreneurs', mood: 0.00, w: { entreprises: 0.2, exportations: 0.1, competitivite: 0.25, energie: 0.1, economie: 0.55, innovation: 0.25, emploi: 0.1, infrastructures: 0.1 }, ideo: { econ: 0.9, social: 0.1, eco: -0.2 } },
     { id: 'retraites', name: 'Retraités', mood: 0.10, w: { pouvoir_achat: 0.35, sante: 0.5, securite: 0.3, cohesion: 0.15 }, ideo: { econ: 0.1, social: 0.4, eco: 0 } },
-    { id: 'jeunes', name: 'Jeunes', mood: -0.10, w: { pouvoir_achat: 0.1, logement: 0.35, emploi: 0.3, education: 0.25, environnement: 0.25, libertes: 0.2 }, ideo: { econ: -0.3, social: -0.6, eco: 0.5 } },
+    { id: 'jeunes', name: 'Jeunes', mood: -0.10, w: { entreprises: 0.05, pouvoir_achat: 0.1, logement: 0.35, emploi: 0.3, education: 0.25, environnement: 0.25, libertes: 0.2 }, ideo: { econ: -0.3, social: -0.6, eco: 0.5 } },
     { id: 'ecologistes', name: 'Écologistes', mood: -0.15, w: { environnement: 0.9 }, ideo: { econ: -0.3, social: -0.4, eco: 1 } },
     { id: 'conservateurs', name: 'Conservateurs', mood: 0.00, w: { securite: 0.45, economie: 0.15, cohesion: 0.35 }, ideo: { econ: 0.5, social: 0.9, eco: -0.3 } },
     { id: 'progressistes', name: 'Progressistes', mood: 0.00, w: { egalite: 0.4, libertes: 0.35, environnement: 0.15, cohesion: 0.1 }, ideo: { econ: -0.6, social: -0.9, eco: 0.4 } },
@@ -858,6 +887,8 @@
     participation: [0, 10, 1, ' /an', 'Conventions citoyennes par an'],
     fonction_publique: [0, 9.5, 0.05, ' M', 'Agents publics (millions)'],
     urbanisme: [200000, 700000, 10000, ' permis/an', 'Permis de construire délivrés'],
+    automobile: [0, 6, 0.1, ' Md€/an', 'Aides à la filière automobile'],
+    startups: [0, 10, 0.1, ' Md€/an', 'Fonds public de capital-risque'],
     numerique: [0, 100, 1, ' %', 'Démarches faisables en ligne']
   };
   // effets des mesures sur les nouveaux indicateurs (par niveau, comme fx)
@@ -869,6 +900,12 @@
     temps_travail: { pouvoir_achat: -0.02, competitivite: -0.10 }, nucleaire: { energie: 0.25 }, renouvelables: { energie: 0.05 }, nationalisations: { energie: 0.03, industrie: 0.10 },
     infrastructures: { energie: 0.04 }, impot_societes: { competitivite: -0.15, industrie: -0.06 }, droit_travail: { competitivite: -0.08 }, aides_entreprises: { competitivite: 0.15, industrie: 0.08 },
     recherche: { competitivite: 0.06, industrie: 0.03 }, numerique: { competitivite: 0.05 }, universites: { competitivite: 0.04 }, agriculture: { agriculture: 0.25 }
+  };
+  const EXTRA_FX2 = {
+    impot_societes: { exportations: -0.05, entreprises: -0.10 }, aides_entreprises: { exportations: 0.04, automobile: 0.04, entreprises: 0.06 }, protectionnisme: { exportations: -0.15, automobile: 0.08 },
+    salaire_minimum: { exportations: -0.03, automobile: -0.02, entreprises: -0.03 }, recherche: { exportations: 0.02, entreprises: 0.05 }, normes_env: { automobile: -0.12 }, taxe_carbone: { automobile: -0.06 },
+    nationalisations: { automobile: 0.03 }, droit_travail: { automobile: -0.03, entreprises: -0.08 }, universites: { entreprises: 0.04 }, numerique: { entreprises: 0.06 },
+    impot_fortune: { entreprises: -0.04 }, revenu_base: { entreprises: 0.03 }, temps_travail: { entreprises: -0.03 }
   };
   // risques de censure par le Conseil constitutionnel (niveau au-delà / en deçà duquel la loi est fragile)
   const CC_RISK = {
@@ -1039,6 +1076,53 @@
     { id: 'meubles', host: 'loyers', name: 'Nuitées touristiques autorisées par an', min: 30, max: 365, step: 15, start: 120, unit: ' nuits', span: 90, pc: 5, lag: 0.4, axis: { econ: 0.4 },
       desc: 'Limiter les locations touristiques remet des logements sur le marché à l’année, au détriment du tourisme et des propriétaires.',
       housing: { supply: -0.0004 }, fx: { economie: 0.00004 }, grp: { jeunes: -0.0002, entrepreneurs: 0.0001, retraites: 0.0001 } }
+,
+    // Automobile
+    //  ev : effet sur la part de voitures électriques dans les ventes (par unité)
+    { id: 'bonus_ve', host: 'automobile', name: 'Bonus à l’achat d’une voiture électrique', min: 0, max: 10000, step: 500, start: 4000, unit: ' €', span: 3000, pc: 6, lag: 0.5, axis: { eco: 0.5, econ: -0.2 },
+      desc: 'Fait basculer les acheteurs vers l’électrique. Si les voitures électriques sont importées, le bonus finance l’industrie étrangère.',
+      money: -0.0004, ev: 0.00003, grp: { ecologistes: 0.000004, classeMoyenne: 0.000002 } },
+    { id: 'fin_thermique', host: 'automobile', name: 'Fin de la vente des voitures thermiques', min: 2030, max: 2050, step: 5, start: 2035, year: true, span: 10, pc: 8, lag: 1, axis: { eco: -0.6 },
+      desc: 'Plus tôt : moins de pollution et une filière forcée de se transformer. Plus tard : un répit pour les usines et les campagnes, mais un retard qui se paie.',
+      ev: -0.012, fx: { environnement: -0.0015, automobile: 0.002 }, grp: { ruraux: 0.004, ecologistes: -0.006, ouvriers: 0.002 } },
+    { id: 'douane_ve', host: 'automobile', name: 'Droits de douane sur les voitures importées', min: 0, max: 100, step: 5, start: 10, unit: ' %', span: 30, pc: 7, lag: 0.5, axis: { econ: -0.3, social: 0.3 },
+      desc: 'Protège les constructeurs nationaux de la concurrence bon marché… et renchérit les voitures. Les pays visés répliquent sur vos exportations.',
+      rel: { orient: -0.004, atlantique: -0.001 }, fx: { automobile: 0.0012, pouvoir_achat: -0.0004, exportations: -0.0004 }, grp: { ouvriers: 0.001, ecologistes: -0.0005, entrepreneurs: -0.0003 } },
+    { id: 'gigafactories', host: 'automobile', name: 'Usines de batteries soutenues', min: 0, max: 8, step: 1, start: 1, unit: ' usines', span: 3, pc: 6, lag: 0.08, axis: { econ: -0.3, eco: 0.3 },
+      desc: 'Fabriquer les batteries ici : la voiture électrique devient une chance pour l’industrie au lieu d’une importation. Des années de chantier.',
+      money: -0.8, battery: 0.09, fx: { automobile: 0.015, industrie: 0.008, emploi: 0.003 }, grp: { ouvriers: 0.01 } },
+    // Entreprises et startups
+    { id: 'micro', host: 'startups', name: 'Statut de micro-entrepreneur', toggle: true, min: 0, max: 1, step: 1, start: 1, span: 1, pc: 6, lag: 0.5, axis: { econ: 0.4 },
+      desc: 'Créer son activité en quelques clics, avec des charges réduites. Une porte d’entrée pour beaucoup… et parfois du salariat déguisé.',
+      fx: { entreprises: 0.04, egalite: -0.005 }, grp: { jeunes: 0.04, precaires: 0.02, entrepreneurs: 0.02 } },
+    { id: 'cir', host: 'startups', name: 'Crédit d’impôt recherche', min: 0, max: 12, step: 0.5, start: 7, unit: ' Md€/an', span: 4, pc: 6, lag: 0.3, axis: { econ: 0.5 },
+      desc: 'Rembourse une partie des dépenses de recherche des entreprises. Efficace pour l’innovation, parfois détourné en optimisation fiscale.',
+      money: -1, fx: { innovation: 0.004, entreprises: 0.002, competitivite: 0.002 }, grp: { entrepreneurs: 0.006 } },
+    { id: 'simplification', host: 'startups', name: 'Simplification administrative', min: 0, max: 100, step: 10, start: 0, unit: ' %', span: 50, pc: 6, lag: 0.3, axis: { econ: 0.5 },
+      desc: 'Moins de formulaires, des délais garantis, le « silence vaut accord ». Les entreprises respirent, les contrôles s’allègent.',
+      money: 0.01, fx: { entreprises: 0.0008, confiance: 0.0002, competitivite: 0.0003 }, grp: { entrepreneurs: 0.0015, fonctionnaires: -0.0005 } },
+    { id: 'visa_talents', host: 'startups', name: 'Visa pour les fondateurs et talents étrangers', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 6, lag: 0.4, axis: { social: -0.4 },
+      desc: 'Attirer ingénieurs et fondateurs du monde entier. Les startups en profitent ; une partie de l’opinion s’en méfie.',
+      fx: { entreprises: 0.02, innovation: 0.015 }, grp: { conservateurs: -0.02, entrepreneurs: 0.03, jeunes: 0.01 } },
+    { id: 'seconde_chance', host: 'startups', name: 'Droit à l’échec simplifié', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.4, axis: { econ: 0.2 },
+      desc: 'Une faillite honnête ne ferme plus l’accès au crédit : on ose davantage créer.',
+      fx: { entreprises: 0.015 }, grp: { entrepreneurs: 0.02, jeunes: 0.01 } },
+    // Commerce extérieur
+    { id: 'accords', host: 'protectionnisme', name: 'Accords de libre-échange', min: 0, max: 2, step: 1, start: 0, span: 1, pc: 10, lag: 1, axis: {},
+      desc: 'Ouvrir ou fermer les frontières commerciales : chaque choix fait des gagnants et des perdants, et engage vos partenaires.',
+      opts: [
+        { name: 'Accords actuels', desc: 'Les échanges continuent selon les traités en vigueur.' },
+        { name: 'Nouveaux accords de libre-échange', desc: 'Des marchés s’ouvrent pour l’industrie et les services ; l’agriculture affronte une concurrence féroce.', years: 2, trans: 0,
+          fx: { exportations: 0.06, agriculture: -0.05, pouvoir_achat: 0.02, industrie: -0.02 }, grp: { ruraux: -0.10, entrepreneurs: 0.08, ecologistes: -0.05 }, axis: { econ: 0.7 }, rel: { sud: 0.1, atlantique: 0.05 } },
+        { name: 'Suspendre les accords', desc: 'Protéger les producteurs nationaux : moins de concurrence, moins de débouchés, des partenaires fâchés.', years: 1, trans: 0,
+          fx: { exportations: -0.08, agriculture: 0.04, industrie: 0.02, pouvoir_achat: -0.03 }, grp: { ruraux: 0.06, ouvriers: 0.03, entrepreneurs: -0.10 }, axis: { econ: -0.4, social: 0.5 }, rel: { union: -0.12, sud: -0.08 } }
+      ] },
+    { id: 'export_aid', host: 'protectionnisme', name: 'Soutien à l’export', min: 0, max: 5, step: 0.5, start: 0.5, unit: ' Md€/an', span: 2, pc: 5, lag: 0.4, axis: { econ: 0.2 },
+      desc: 'Assurance-crédit, salons, réseau commercial à l’étranger : aider les PME à vendre au-delà des frontières.',
+      money: -1, fx: { exportations: 0.008 }, grp: { entrepreneurs: 0.008 } },
+    { id: 'made_in', host: 'protectionnisme', name: 'Préférence nationale dans la commande publique', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 7, lag: 0.4, axis: { econ: -0.3, social: 0.4 },
+      desc: 'L’État achète d’abord national : un débouché sûr pour l’industrie, des achats plus chers et une entorse aux règles de l’Union.',
+      money: -2, rel: { union: -0.05 }, fx: { industrie: 0.02, automobile: 0.01, exportations: -0.01 }, grp: { ouvriers: 0.04, conservateurs: 0.03, entrepreneurs: -0.01 } }
   ];
 
   // ---------------------------------------------------------------------------
@@ -1078,6 +1162,12 @@
       desc: 'Attirer des talents marche quand universités et entreprises peuvent les accueillir. Sinon, ils repartent.',
       f: s => (s.eff.immig_selection - 0.3) * (s.eff.universites - 0.3) * 6, fx: { innovation: 0.08, competitivite: 0.05 }, grp: { entrepreneurs: 0.04 } }
   ];
+  SYNERGIES.push({ id: 've_batteries', pols: ['automobile'], names: ['Voiture électrique fabriquée ici', 'Voiture électrique importée'],
+    desc: 'Pousser l’électrique sans usines de batteries, c’est remplacer des voitures fabriquées ici par des voitures importées. Avec des batteries produites sur place, la transition devient une renaissance industrielle.',
+    f: s => s.macro && s.macro.ev !== undefined ? clamp01b((s.macro.ev - 0.18) * ((s.levEff ? s.levEff.gigafactories : 1) - 2.5) * 1.2) : 0, fx: { automobile: 0.12, industrie: 0.04 }, grp: { ouvriers: 0.04 } });
+  SYNERGIES.push({ id: 'startups_capital', pols: ['startups', 'universites'], names: ['Des diplômés qui créent leur entreprise', 'Des startups sans talents formés'],
+    desc: 'L’argent public pour les startups ne sert que s’il y a des ingénieurs et des chercheurs à embaucher.',
+    f: s => (s.eff.startups - 0.2) * (s.eff.universites - 0.35) * 8, fx: { entreprises: 0.08, innovation: 0.05 }, grp: { jeunes: 0.03 } });
   function clamp01b(v) { return Math.max(-1, Math.min(1, v)); }
 
   // ---------------------------------------------------------------------------
@@ -1102,7 +1192,7 @@
   ];
   // Sensibilité des régions à l'état du pays : une région industrielle suit l'industrie, une région agricole l'agriculture
   const REG_IND = {
-    capitale: { logement: 0.25, competitivite: 0.10, innovation: 0.08 }, nord: { industrie: 0.30, emploi: 0.20 }, est: { industrie: 0.20, securite: 0.12, energie: 0.08 },
+    capitale: { logement: 0.25, competitivite: 0.10, innovation: 0.08, entreprises: 0.12 }, nord: { industrie: 0.30, emploi: 0.20, automobile: 0.10 }, est: { industrie: 0.20, securite: 0.12, energie: 0.08, automobile: 0.15 },
     ouest: { agriculture: 0.12, education: 0.06, logement: 0.06 }, vallee: { agriculture: 0.35, infrastructures: 0.08 }, littoral: { environnement: 0.20, logement: 0.10 },
     sud: { emploi: 0.18, securite: 0.12, logement: 0.08 }, montagnes: { infrastructures: 0.18, sante: 0.12 }
   };
@@ -1115,10 +1205,13 @@
     energie: ['Industrie et compétitivité : une énergie chère ferme des usines.', 'Pouvoir d’achat : chauffage et carburant pèsent sur les ménages.', 'Inflation : un choc énergétique se répercute sur tous les prix.'],
     industrie: ['Emploi dans les régions industrielles, qui votent en conséquence.', 'Innovation : la recherche privée vit dans l’industrie.'],
     pouvoir_achat: ['Consommation : il soutient la croissance.', 'Natalité et confiance en dépendent.'],
-    competitivite: ['Exportations : elles tirent la croissance, l’emploi et l’industrie.']
+    competitivite: ['Exportations : elles tirent la croissance, l’emploi et l’industrie.'],
+    exportations: ['Croissance et emploi : chaque contrat à l’étranger fait tourner les usines.', 'Balance commerciale : exporter moins qu’on importe, c’est s’endetter auprès du reste du monde.'],
+    automobile: ['Industrie et emploi dans le Nord et l’Est, qui votent en conséquence.', 'Exportations : la voiture reste un gros poste de ventes à l’étranger.', 'Importations : une voiture électrique importée creuse le déficit commercial.'],
+    entreprises: ['Innovation et compétitivité : les startups d’aujourd’hui sont les grandes entreprises de demain.', 'Emploi : les jeunes entreprises créent l’essentiel des nouveaux postes.', 'Défaillances : quand les taux montent, les jeunes entreprises tombent les premières.']
   };
 
-  POLICIES.forEach(p => { if (EXTRA_FX[p.id]) Object.assign(p.fx, EXTRA_FX[p.id]); if (UNITS[p.id]) p.u = UNITS[p.id]; if (CC_RISK[p.id]) p.cc = CC_RISK[p.id]; });
+  POLICIES.forEach(p => { if (EXTRA_FX[p.id]) Object.assign(p.fx, EXTRA_FX[p.id]); if (EXTRA_FX2[p.id]) Object.assign(p.fx, EXTRA_FX2[p.id]); if (UNITS[p.id]) p.u = UNITS[p.id]; if (CC_RISK[p.id]) p.cc = CC_RISK[p.id]; });
 
   // Ministères (catégories) et groupes qui ressentent les coupes de la loi de finances
   const BUDGET_GROUPS = {
