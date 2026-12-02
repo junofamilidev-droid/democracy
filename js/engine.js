@@ -1148,7 +1148,8 @@
       infl: s.macro ? round(s.macro.infl, 4) : 0.02, cb: s.macro ? round(s.macro.cb, 4) : 0.02, eff: s.macro ? round(s.macro.effRate, 4) : 0.03, rating: s.macro ? s.macro.rating : 2, cycle: s.macro ? round(s.macro.cycle, 3) : 0,
       gdp: round(s.gdp, 1), rev: round(fin.revenue, 1), spend: round(fin.spending, 1), coh: round(coherence(s), 3),
       pos: (() => { const p = govPosition(s); return { econ: round(p.econ, 3), social: round(p.social, 3), eco: round(p.eco, 3) }; })(),
-      grp: (() => { const b = poll(s).byGroup; return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, round(v, 3)])); })(), greve: round((s.mood.fonctionnaires || 0) + (s.mood.ouvriers || 0), 3), ind: Object.fromEntries(INDICATORS.map(i => [i.id, round(s.ind[i.id], 4)]))
+      grp: (() => { const b = poll(s).byGroup; return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, round(v, 3)])); })(), greve: round((s.mood.fonctionnaires || 0) + (s.mood.ouvriers || 0), 3), ind: Object.fromEntries(INDICATORS.map(i => [i.id, round(s.ind[i.id], 4)])),
+      ...(() => { const ks = {}, kt = {}; try { keyStats(s).forEach(sec => sec.items.forEach(it => { ks[sec.id + '.' + it.id] = round(it.value, 2); if (it.target != null) kt[sec.id + '.' + it.id] = round(it.target, 2); })); } catch (e) { /* chiffres indisponibles avant le calibrage */ } return { ks, kt }; })()
     });
   }
 

@@ -1000,3 +1000,5 @@ button.eco-item:hover { background: var(--surface); }
 .kpi b { font-size: 1.25rem; font-family: var(--font-data); }
 .kpi b.soc { font-size: .95rem; font-family: inherit; }
 .fx-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }
+.spark { width: 100%; height: 26px; color: var(--accent); opacity: .8; }
+.spark.good { color: var(--good); } .spark.bad { color: var(--bad); }

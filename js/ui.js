@@ -59,7 +59,7 @@
       if (!s.values.length) return;
       const p = s.values.map((v, i) => `${x(i).toFixed(1)},${y(Math.max(min, Math.min(max, v))).toFixed(1)}`);
       if (s.area) g += `<path d="M${p[0]} L${p.join(' L')} L${x(s.values.length - 1)},${y(min)} L${x(0)},${y(min)} Z" fill="${s.color}" opacity=".12"/>`;
-      g += `<polyline points="${p.join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2.2}" stroke-linejoin="round" stroke-linecap="round"/>`;
+      g += `<polyline points="${p.join(' ')}" fill="none" stroke="${s.color}" stroke-width="${s.w || 2.2}" stroke-linejoin="round" stroke-linecap="round"${s.dash ? ' stroke-dasharray="6 5"' : ''}/>`;
       const last = s.values.length - 1;
       g += `<circle cx="${x(last)}" cy="${y(Math.max(min, Math.min(max, s.values[last])))}" r="4" fill="${s.color}"/>`;
     });
@@ -261,20 +261,50 @@
     return `<div class="stats-page">
       <div class="panel-head"><h3>Chiffres clés du pays</h3><p>Ce que mesurent les instituts de statistiques. Cliquez sur un chiffre pour voir ce qui le fait bouger et comment agir.</p></div>
       ${secs.map(sec => `<section class="panel"><div class="panel-head"><h3>${esc(sec.name)}</h3></div>
-        <div class="kpi-grid">${sec.items.map(it => `<button class="kpi" data-action="open-stat" data-id="${sec.id}.${it.id}"><small>${esc(it.label)}</small><b class="num ${statTone(it)}">${statFmt(it, it.value)}</b>${it.base != null && Math.abs(it.value - it.base) > 1e-6 ? `<span class="muted small">au départ ${statFmt(it, it.base)}</span>` : it.target != null ? `<span class="muted small">${esc(it.targetLabel || 'objectif')} ${statFmt(it, it.target)}</span>` : ''}</button>`).join('')}</div></section>`).join('')}
+        <div class="kpi-grid">${sec.items.map(it => `<button class="kpi" data-action="open-stat" data-id="${sec.id}.${it.id}"><small>${esc(it.label)}</small><b class="num ${statTone(it)}">${statFmt(it, it.value)}</b>${sparkline(sec.id + '.' + it.id, statTone(it))}${it.base != null && Math.abs(it.value - it.base) > 1e-6 ? `<span class="muted small">au départ ${statFmt(it, it.base)}</span>` : it.target != null ? `<span class="muted small">${esc(it.targetLabel || 'objectif')} ${statFmt(it, it.target)}</span>` : ''}</button>`).join('')}</div></section>`).join('')}
       <section class="panel"><div class="panel-head"><h3>Choix de société</h3><p>Des questions de conscience, sans coût budgétaire, qui divisent chaque camp et dessinent votre ligne.</p></div>
         <div class="kpi-grid">${soc.map(l => `<button class="kpi" data-action="open-policy" data-id="${l.host}"><small>${esc(l.name)}</small><b class="soc">${esc(M.fmtLev(l.id, S.lev[l.id]))}</b><span class="muted small">${esc(M.POL[l.host].name)}</span></button>`).join('')}</div></section>
     </div>`;
+  }
+  function niceScale(vals) {
+    let lo = Math.min(...vals), hi = Math.max(...vals);
+    if (hi - lo < 1e-9) { const d = Math.abs(hi) * 0.05 || 1; lo -= d; hi += d; }
+    const pad = (hi - lo) * 0.15; lo -= pad; hi += pad;
+    const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw))), stp = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw);
+    lo = Math.floor(lo / stp) * stp; hi = Math.ceil(hi / stp) * stp;
+    const ticks = []; for (let t = lo; t <= hi + stp / 2; t += stp) ticks.push(+t.toFixed(6));
+    return { min: lo, max: hi, ticks, step: stp };
+  }
+  function statHistory(key) { return S.history.filter(h => h.ks && h.ks[key] != null); }
+  function sparkline(key, tone) {
+    const h = statHistory(key); if (h.length < 2) return '';
+    const v = h.map(x => x.ks[key]), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
+    const pts = v.map((y, i) => `${(i / (v.length - 1) * 100).toFixed(1)},${(26 - (y - lo) / r * 22).toFixed(1)}`).join(' ');
+    return `<svg class="spark ${tone}" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  function statChart(key, it) {
+    const h = statHistory(key);
+    if (h.length < 2) return `<p class="small muted">${I('stats')} La courbe apparaîtra dès la fin du premier trimestre.</p>`;
+    const vals = h.map(x => x.ks[key]), tgt = h.map(x => x.kt && x.kt[key] != null ? x.kt[key] : null);
+    const hasT = tgt.every(v => v != null);
+    const sc = niceScale([...vals, ...(hasT ? tgt : []), ...(it.base != null ? [it.base] : [])]);
+    const fmt = v => (sc.step < 1 ? nf1.format(v) : nf0.format(v));
+    const xl = h.map((x, i) => ({ i, label: M.quarterLabel(x.turn) })).filter((x, i) => i === 0 || i === h.length - 1 || h[i].turn % 4 === 0);
+    return `<div><div class="label">Évolution</div>
+      ${lineChart([{ values: vals, color: 'var(--accent)', area: true }, ...(hasT ? [{ values: tgt, color: 'var(--good)', w: 1.6, dash: true }] : [])], { min: sc.min, max: sc.max, ticks: sc.ticks, fmt, h: 170, ref: it.base, xlabels: xl.filter((x, k, arr) => k === 0 || x.i - arr[k - 1].i >= Math.ceil(h.length / 6)), label: it.label })}
+      <div class="legend"><span><i style="background:var(--accent)"></i>${esc(it.label)}</span>${it.base != null ? '<span><i style="background:var(--muted)"></i>Valeur au début du mandat</span>' : ''}${hasT ? `<span><i style="background:var(--good)"></i>${esc((it.targetLabel || 'objectif').replace(/^./, c => c.toUpperCase()))}</span>` : ''}</div></div>`;
   }
   function statSheet(key) {
     const [sid, iid] = key.split('.');
     const sec = M.keyStats(S).find(x => x.id === sid); const it = sec && sec.items.find(x => x.id === iid);
     if (!it) return '';
+    const shown = it.parts.filter(p => Math.abs(p.value) >= (it.dec ? 0.05 : 0.5));
     return `<div class="sheet-head"><span class="sheet-icon">${I('gauge')}</span><div><div class="label">${esc(sec.name)}</div><h2>${esc(it.label)}</h2><p class="small muted">${esc(it.desc || '')}</p></div></div>
       <div class="facts"><div><span class="label">Aujourd’hui</span><b class="${statTone(it)}">${statFmt(it, it.value)}</b></div>
         ${it.base != null ? `<div><span class="label">Au début du mandat</span><b>${statFmt(it, it.base)}</b></div>` : ''}
         ${it.target != null ? `<div><span class="label">${esc((it.targetLabel || 'objectif').replace(/^./, c => c.toUpperCase()))}</span><b>${statFmt(it, it.target)}</b></div>` : ''}</div>
-      ${it.parts.length ? `<div><div class="label">Ce qui le fait bouger</div><div class="fx-list">${it.parts.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="fx-row"><span>${esc(p.label)}</span><b class="num ${p.value * (it.good || 1) > 0 ? 'good' : 'bad'}">${p.value > 0 ? '+' : '−'}${it.dec ? nf1.format(Math.abs(p.value)) : nf0.format(Math.abs(p.value))}${esc(it.unit)}</b></div>`).join('')}</div></div>` : '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'}
+      ${statChart(key, it)}
+      ${shown.length ? `<div><div class="label">Ce qui le fait bouger</div><div class="fx-list">${shown.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="fx-row"><span>${esc(p.label)}</span><b class="num ${p.value * (it.good || 1) > 0 ? 'good' : 'bad'}">${p.value > 0 ? '+' : '−'}${it.dec ? nf1.format(Math.abs(p.value)) : nf0.format(Math.abs(p.value))}${esc(it.unit)}</b></div>`).join('')}</div></div>` : '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'}
       ${it.levers && it.levers.length ? `<div><div class="label">Vos leviers</div>${polButtons(it.levers)}</div>` : ''}`;
   }
 
