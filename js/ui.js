@@ -236,7 +236,7 @@
       <section class="country">
         <div class="zone-head"><h3>Le pays</h3><span class="small muted">L’anneau montre la valeur, le repère la direction prise</span></div>
         ${econStrip()}
-        <div class="dials">${D.INDICATORS.map(i => dial(i, t)).join('')}</div>
+        <div class="dial-groups">${D.IND_GROUPS.map(g => `<div class="dgroup" style="--n:${g.ids.length}"><div class="dg-name">${esc(g.name)}</div><div class="dials">${g.ids.map(id => dial(M.IND[id], t)).join('')}</div></div>`).join('')}</div>
       </section>
       <div class="zones">${D.CATEGORIES.map(c => {
         const m = S.cabinet[c.id];

@@ -1002,3 +1002,10 @@ button.eco-item:hover { background: var(--surface); }
 .fx-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }
 .spark { width: 100%; height: 26px; color: var(--accent); opacity: .8; }
 .spark.good { color: var(--good); } .spark.bad { color: var(--bad); }
+
+/* indicateurs du pays regroupés par thématique */
+.dial-groups { display: flex; flex-wrap: wrap; gap: 14px 22px; }
+.dgroup { flex: 1 1 calc(var(--n) * 78px); min-width: min(100%, 230px); display: grid; align-content: start; gap: 4px; }
+.dg-name { font-size: .64rem; font-weight: 750; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.dgroup .dials { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px 2px; }
+@media (max-width: 760px) { .dgroup .dials { grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); } }

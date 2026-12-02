@@ -1481,7 +1481,15 @@
   };
   const RATINGS = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B'];
 
-  const DATA = { LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  // Regroupement des indicateurs sur le plateau, par grande thématique
+  const IND_GROUPS = [
+    { name: 'Économie', ids: ['economie', 'emploi', 'pouvoir_achat', 'competitivite', 'exportations', 'entreprises', 'finance'] },
+    { name: 'Énergie et environnement', ids: ['energie', 'environnement', 'climat'] },
+    { name: 'Industrie et secteurs', ids: ['industrie', 'innovation', 'tech', 'automobile', 'aeronautique', 'medicaments', 'agriculture', 'tourisme'] },
+    { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
+    { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
+  ];
+  const DATA = { IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
