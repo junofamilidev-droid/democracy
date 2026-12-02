@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v11';
+  const SAVE_KEY = 'mandat-save-v12';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -225,6 +225,7 @@
     const { t } = M.targets(S);
     const sits = Object.keys(S.situations).map(id => M.SIT[id]);
     return `<div class="board">
+      ${crisisBanner()}
       ${sits.length || S.bills.length || S.referendum ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${sits.map(s => `<button class="sit-chip ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}" data-key="sit:${s.id}">${I(s.bad ? 'alert' : 'star')}<span>${esc(s.name)}</span></button>`).join('')}
@@ -233,6 +234,7 @@
       </div>` : ''}
       <section class="country">
         <div class="zone-head"><h3>Le pays</h3><span class="small muted">L’anneau montre la valeur, le repère la direction prise</span></div>
+        ${econStrip()}
         <div class="dials">${D.INDICATORS.map(i => dial(i, t)).join('')}</div>
       </section>
       <div class="zones">${D.CATEGORIES.map(c => {
@@ -246,6 +248,74 @@
     </div>`;
   }
 
+
+
+  // ------------------------------------------------------------------ économie réelle, immobilier, crise
+  function econStrip() {
+    const e = M.econStats(S), h = e.housing;
+    const item = (lab, val, tone, tip) => `<span class="eco-item" title="${esc(tip)}"><small>${lab}</small><b class="num ${tone}">${val}</b></span>`;
+    return `<div class="eco-strip">
+      ${item('PIB', (e.growth >= 0 ? '+' : '') + nf1.format(e.growth * 100) + ' %/an', e.growth > 0.015 ? 'good' : e.growth < 0 ? 'bad' : '', 'Croissance réelle annualisée')}
+      ${item('Chômage', nf1.format(e.unemployment * 100) + ' %', e.unemployment > 0.1 ? 'bad' : e.unemployment < 0.06 ? 'good' : '', 'Taux de chômage')}
+      ${item('Inflation', nf1.format(e.infl * 100) + ' %', e.infl > 0.04 ? 'bad' : '', 'Hausse des prix sur un an')}
+      ${item('Prix immobilier', nf0.format(h.priceReal), h.priceReal > 115 ? 'bad' : h.priceReal < 90 ? 'warn' : '', 'Indice des prix réels du logement (100 au départ)')}
+      ${item('Logements construits', nf0.format(h.build) + '/an', h.build < 330000 ? 'bad' : h.build > 430000 ? 'good' : '', 'Mises en chantier par an')}
+      ${item('Crédit immobilier', nf1.format(h.mortgage * 100) + ' %', h.mortgage > 0.045 ? 'bad' : '', 'Taux moyen des prêts immobiliers')}
+    </div>`;
+  }
+  function housingPanel() {
+    const h = M.housingStats(S), hist = S.history;
+    const gap = h.demand - h.supply;
+    return `<section class="panel"><div class="panel-head"><h3>Marché immobilier</h3><p>Les prix montent quand la demande (revenus, emploi, taux bas, arrivées, aides à l’achat) dépasse l’offre (construction, logements vacants ou touristiques remis sur le marché).</p></div>
+      <div class="macro-grid">
+        <div><span class="label">Prix réels</span><b class="${h.priceReal > 115 ? 'bad' : ''}">${nf0.format(h.priceReal)}</b><small>Indice 100 au début du mandat, inflation déduite.${h.priceReal > 122 ? ' Bulle : une hausse des taux peut la faire éclater.' : ''}</small></div>
+        <div><span class="label">Construction</span><b>${nf0.format(h.build)}</b><small>Logements mis en chantier par an. Dépend des permis, du logement social, des taux et des prix.</small></div>
+        <div><span class="label">Demande / offre</span><b class="${gap > 0.03 ? 'bad' : gap < -0.03 ? 'good' : ''}">${gap > 0.03 ? 'Pénurie' : gap < -0.03 ? 'Excédent' : 'Équilibre'}</b><small>${gap > 0 ? 'La demande dépasse l’offre : les prix montent.' : 'L’offre suffit : les prix se calment.'}</small></div>
+        <div><span class="label">Taux du crédit</span><b>${nf1.format(h.mortgage * 100)} %</b><small>Suit la banque centrale. Des taux hauts refroidissent la demande… et les chantiers.</small></div>
+      </div>
+      <div class="actions">${['urbanisme', 'logement_social', 'loyers', 'impot_fortune'].map(pid => `<button class="btn sm" data-action="open-policy" data-id="${pid}">${I(pid)} ${esc(M.POL[pid].name)}</button>`).join('')}</div>
+    </section>`;
+  }
+  function consequences(id) {
+    const out = D.LINKS.filter(l => l.from === id);
+    const mech = (D.MECHANISMS || {})[id] || [];
+    if (!out.length && !mech.length) return '';
+    return `<div><div class="label">Ce qu’il entraîne</div>
+      ${out.length ? `<div class="chips">${out.map(l => `<button class="mk-chip ${l.w > 0 ? 'good' : 'bad'}" data-action="explain-ind" data-id="${l.to}">${I(l.to)}${esc(M.IND[l.to].name)} ${l.w > 0 ? '↑' : '↓'}</button>`).join('')}</div>` : ''}
+      ${mech.length ? `<ul class="clean mech-list">${mech.map(t => `<li>${I('link')}<span>${esc(t)}</span></li>`).join('')}</ul>` : ''}</div>`;
+  }
+  function crisisBanner() {
+    const C = S.crisis || { level: 0 };
+    if (C.level < 0.25 && !S.emergency && !S.unionNat) return '';
+    const sev = C.level >= 0.7 ? 'Crise majeure' : C.level >= 0.4 ? 'Crise grave' : 'Tensions';
+    return `<button class="crisis-banner ${C.level >= 0.4 ? 'hot' : ''}" data-action="open-crisis">${I('crise')}
+      <span><b>${sev}</b> · gravité ${pct(C.level)}${S.emergency ? ` · état d’urgence (${S.emergency.until - S.turn} trim.)` : ''}${S.unionNat ? ' · union nationale' : ''}</span>
+      <small>${C.rally > 0.05 ? `Union face à la crise : +${nf0.format(7 * C.rally)} capital/trimestre, Parlement plus conciliant` : 'L’opinion attend des mesures'}</small>
+      <span class="cb-go">Gérer la crise →</span></button>`;
+  }
+  function crisisSheet() {
+    const cl = M.crisisLevel(S), C = S.crisis || { rally: 0 };
+    const em = M.canDeclareEmergency(S), un = M.canUnionNat(S);
+    const act = M.activeMeasures(S);
+    return `<div class="sheet-head"><span class="sheet-icon lv-bad">${I('crise')}</span><div><div class="label">Gestion de crise</div><h2>${cl.level >= 0.7 ? 'Crise majeure' : cl.level >= 0.4 ? 'Crise grave' : cl.level >= 0.25 ? 'Tensions' : 'Pas de crise'}</h2>
+      <p class="small muted">Dans une crise grave, le pays se serre derrière son gouvernement : plus de capital politique, une opposition moins hostile, des procédures accélérées. Cette union s’use avec le temps : profitez-en pour agir.</p></div></div>
+      <div class="facts"><div><span class="label">Gravité</span><b class="${cl.level >= 0.4 ? 'bad' : ''}">${pct(cl.level)}</b></div>
+        <div><span class="label">Union face à la crise</span><b>${pct(C.rally)}</b><small>+${nf0.format(7 * C.rally)} capital par trimestre</small></div>
+        <div><span class="label">Censure</span><b>${S.emergency ? 'Suspendue' : C.rally > 0.3 ? 'Peu probable' : 'Possible'}</b></div></div>
+      ${cl.why.length ? `<div><div class="label">Ce qui fait la crise</div><div class="fx-list">${cl.why.map(w => fxRow(w.text, -w.v, 1)).join('')}</div></div>` : ''}
+      <div class="crisis-tools">
+        <div class="ct ${S.emergency ? 'on' : ''}"><b>${I('alert')} État d’urgence économique et sociale</b>
+          <small>Un an de pouvoirs exceptionnels : +12 capital, gouvernement par ordonnances (le Sénat est court-circuité), 2 séances de plus à l’ordre du jour, lois 40 % moins chères, note souveraine gelée, pas de motion de censure. À la fin, on juge le résultat : si la crise n’a pas reculé d’un tiers, la confiance chute.</small>
+          ${S.emergency ? `<span class="pill warn">En vigueur encore ${S.emergency.until - S.turn} trimestre(s)</span>` : `<button class="btn primary" data-action="emergency" ${em.ok ? '' : 'disabled'}>Déclarer l’état d’urgence</button>${em.ok ? '' : `<small class="muted">${esc(em.why)}</small>`}`}</div>
+        <div class="ct ${S.unionNat ? 'on' : ''}"><b>${I('handshake')} Gouvernement d’union nationale</b>
+          <small>Les partis modérés entrent au gouvernement pour deux ans au plus : une large majorité, mais votre parti doit partager le pouvoir. Ils repartent dès que la crise est passée.</small>
+          ${S.unionNat ? `<span class="pill good">${S.unionNat.members.map(id => esc(M.party(S, id).short)).join(' + ')} jusqu’en ${M.quarterLabel(S.unionNat.until)}</span>` : `<button class="btn" data-action="union-nat" ${un.ok ? '' : 'disabled'}>Proposer l’union nationale <span class="cost">${I('capital')}6</span></button>${un.ok ? `<small class="muted">Rejoindraient : ${un.members.map(p => esc(p.name)).join(', ')}</small>` : `<small class="muted">${esc(un.why)}</small>`}`}</div>
+      </div>
+      <div><div class="label">Mesures d’urgence</div><p class="small muted">${S.emergency ? 'Choisissez celles que vous mettez en place : elles agissent tout de suite, pour une durée limitée, et pèsent sur le déficit.' : 'Disponibles pendant l’état d’urgence.'}</p>
+        <div class="cm-grid">${D.CRISIS_MEASURES.map(m => { const a = act.find(x => x.id === m.id); return `<div class="cm ${a ? 'on' : ''}">${I(m.icon)}<b>${esc(m.name)}</b><small>${esc(m.desc)}</small>
+          <small class="num ${m.money < 0 ? 'bad' : m.money > 0 ? 'good' : 'muted'}">${m.money ? sign(m.money, md) + ' par an' : 'Sans coût budgétaire'} · ${m.turns} trimestres</small>
+          ${a ? `<span class="pill good">Active, encore ${a.left} trim.</span>` : `<button class="btn sm" data-action="crisis-measure" data-id="${m.id}" ${S.emergency ? '' : 'disabled'}>Mettre en place</button>`}</div>`; }).join('')}</div></div>`;
+  }
 
   // ------------------------------------------------------------------ réglages en vraies unités, lignes rouges
   function redLineBits(id, to, levDraft, ctrl, min, max, fmtAt) {
@@ -398,7 +468,7 @@
       const negoCost = pv.cost + M.negotiateCost(S), forceCost = pv.cost + M.FORCE_COST;
       body += `<div class="forecast">
         <div><div class="label">Effets à terme</div><div class="fx-list">${indRows.map(([k, v]) => fxRow(M.IND[k].name, v, 0.12)).join('') || '<span class="small muted">Aucun effet direct</span>'}</div>
-          <p class="small muted">${p.lag < 0.25 ? 'Effet lent : plusieurs années.' : p.lag < 0.5 ? 'Effet en quelques trimestres.' : 'Effet rapide.'} Budget : <b class="${toneOf(pv.money)}">${sign(pv.money, md)}</b> par an${levCh.length ? ', une fois appliqué' : ''}.${Math.abs(pv.moneyTransition - pv.money) > 0.5 ? ` Pendant la transition : <b class="${toneOf(pv.moneyTransition)}">${sign(pv.moneyTransition, md)}</b> par an.` : ''}</p>
+          <p class="small muted">${p.lag < 0.25 ? 'Effet lent : plusieurs années.' : p.lag < 0.5 ? 'Effet en quelques trimestres.' : 'Effet rapide.'} Budget : <b class="${toneOf(pv.money)}">${sign(pv.money, md)}</b> par an${levCh.length ? ', une fois appliqué' : ''}.${Math.abs(pv.once) > 0.05 ? ` <b class="${pv.once > 0 ? 'good' : 'bad'}">${pv.once > 0 ? 'Cession' : 'Rachat'} : ${sign(pv.once, md)}</b> une fois, ${pv.once > 0 ? 'affectés à la dette' : 'empruntés'} (le prix dépend de la conjoncture).` : ''}${Math.abs(pv.moneyTransition - pv.money) > 0.5 ? ` Pendant la transition : <b class="${toneOf(pv.moneyTransition)}">${sign(pv.moneyTransition, md)}</b> par an.` : ''}</p>
           ${pv.syn.length ? `<div class="syn-list">${pv.syn.map(x => { const sy = D.SYNERGIES.find(y => y.id === x.id); return `<span class="syn ${x.to > x.from ? 'good' : 'bad'}">${I(x.to > x.from ? 'link' : 'alert')}<span>${esc(sy.names[x.to >= 0 ? 0 : 1])}</span></span>`; }).join('')}</div>` : ''}</div>
         <div><div class="label">Réactions immédiates</div><div class="fx-list">${grpRows.map(([k, v]) => fxRow(M.GRP[k].name, v, 0.2)).join('') || '<span class="small muted">Indifférence générale</span>'}</div>
           <p class="small">Sondage estimé : <b class="${toneOf(pv.pollDelta)}">${sign(pv.pollDelta * 100, v => nf1.format(v))} pt</b></p>
@@ -446,6 +516,7 @@
       ${lineChart([{ values: h.map(x => x.ind[id]), color: 'var(--accent)', area: true }], { min: 0, max: 1, ticks: [0, 0.5, 1], fmt: v => Math.round(v * 100), h: 130, label: 'Historique' })}
       ${i.stock ? `<div class="nuance">${I('hourglass')}<span><b>Un stock, pas un flux</b> : cet indicateur se construit sur des années. Il monte de ${pct(i.stock[0])} de l’écart par trimestre, mais se dégrade plus vite (${pct(i.stock[1])}). Ce que vous négligez aujourd’hui pèsera sur le mandat suivant.</span></div>` : ''}
       <div><div class="label">Ce qui le fait bouger</div>${partsList(parts[id], 0.15)}</div>
+      ${consequences(id)}
       <p class="small muted">${I('info')} Rendements décroissants : plus un indicateur est déjà haut, plus chaque effort supplémentaire compte peu (et inversement, il est dur de tomber tout en bas).</p>
       <div class="actions"><button class="link" data-action="explore" data-id="ind:${id}">${I('network')} Explorer ses causes et effets</button></div>`;
   }
@@ -495,7 +566,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -803,6 +874,7 @@
           <div><span class="label">Note souveraine</span><b class="${m.rating >= 4 ? 'bad' : m.rating <= 1 ? 'good' : ''}">${D.RATINGS[m.rating]}</b><span class="rating-scale">${D.RATINGS.map((r, k) => `<i class="${k === m.rating ? 'on' : ''} ${k >= 4 ? 'danger' : ''}">${r}</i>`).join('')}</span><small>Revue chaque année. À BB, les marchés peuvent fermer la porte et imposer un plan d’urgence.</small></div>
         </div>
       </section>
+      ${housingPanel()}
       <section class="panel"><div class="panel-head"><h3>Prix et taux</h3></div>
         ${iChart([{ label: 'Inflation', color: 'var(--c-social)', values: h.map(x => x.infl ?? 0.02) }, { label: 'Taux banque centrale', color: 'var(--c-economie)', values: h.map(x => x.cb ?? 0.02) }, { label: 'Taux d’emprunt de l’État', color: 'var(--c-fiscalite)', values: h.map(x => x.eff ?? 0.03) }], { min: 0, max: 0.1, ticks: [0, 0.025, 0.05, 0.075, 0.1], fmt: v => nf1.format(v * 100) + '%', tipFmt: v => nf1.format(v * 100) + ' %', h: 200 })}
         <div class="legend"><span><i style="background:var(--c-social)"></i>Inflation</span><span><i style="background:var(--c-economie)"></i>Banque centrale</span><span><i style="background:var(--c-fiscalite)"></i>Emprunt de l’État</span></div>
@@ -1292,7 +1364,7 @@
       ${r.headlines ? `<div><div class="label">À la une</div><div class="unes">${r.headlines.map(hl => `<div class="une t${hl.tone}"><small>${esc(M.MED[hl.media].name)}</small><b>${esc(hl.text)}</b></div>`).join('')}</div></div>` : ''}
       ${r.referendum ? `<div class="sit ${r.referendum.won ? 'good' : 'bad'}"><b>Référendum : le ${r.referendum.won ? 'oui' : 'non'} l’emporte (${pct(r.referendum.won ? r.referendum.yes : 1 - r.referendum.yes, 1)})</b><span class="small">${esc(r.referendum.name)} · participation ${pct(r.referendum.turnout)}. ${r.referendum.won ? 'La réforme est adoptée.' : 'Un revers personnel qui affaiblit votre autorité.'}</span></div>` : ''}
       ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000 (${nf0.format((r.demo.gross || 0) * 1000)} 000 arrivées), population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
-      ${r.shock ? `<div class="sit ${r.shock === 'boom' ? 'good' : 'bad'}"><b>${r.shock === 'recession' ? 'Récession mondiale' : r.shock === 'boom' ? 'Reprise mondiale' : 'Choc énergétique'}</b><span class="small">${r.shock === 'recession' ? 'La demande étrangère s’effondre : relancer maintenant est efficace, mais coûte cher.' : r.shock === 'boom' ? 'Le vent porte l’économie : c’est le moment de réduire les déficits.' : 'Les prix de l’énergie s’envolent : l’inflation va grimper pendant plusieurs trimestres.'}</span></div>` : ''}
+      ${r.shock ? `<div class="sit ${r.shock === 'boom' ? 'good' : 'bad'}"><b>${r.shock === 'recession' ? 'Récession mondiale' : r.shock === 'boom' ? 'Reprise mondiale' : r.shock === 'immobilier' ? 'Krach immobilier' : 'Choc énergétique'}</b><span class="small">${r.shock === 'recession' ? 'La demande étrangère s’effondre : relancer maintenant est efficace, mais coûte cher.' : r.shock === 'boom' ? 'Le vent porte l’économie : c’est le moment de réduire les déficits.' : 'Les prix de l’énergie s’envolent : l’inflation va grimper pendant plusieurs trimestres.'}</span></div>` : ''}
       ${r.rating ? `<div class="sit ${r.rating.to > r.rating.from ? 'bad' : 'good'}"><b>Note souveraine : ${D.RATINGS[r.rating.from]} → ${D.RATINGS[r.rating.to]}</b><span class="small">${r.rating.to > r.rating.from ? 'Les agences s’inquiètent : vos emprunts vont coûter plus cher.' : 'Les agences saluent vos efforts : vos emprunts coûteront moins cher.'}</span></div>` : ''}
       ${r.budgetLaw ? `<div class="sit"><b>La loi de finances arrive</b><span class="small">Préparez le budget de l’an prochain : ministère par ministère, coupes ou hausses, puis vote au Parlement.</span></div>` : ''}
       ${r.campaignStart ? `<div class="sit good"><b>La campagne est ouverte</b><span class="small">Deux trimestres pour convaincre : meetings, thèmes, régions. Un débat télévisé vous attend.</span></div>` : ''}
@@ -1561,6 +1633,10 @@
       case 'reset-draft': delete ui.draft[id]; delete ui.levDraft[id]; break;
       case 'lev-set': { const h = el.dataset.host; (ui.levDraft[h] = ui.levDraft[h] || {})[el.dataset.lid] = +el.dataset.v; break; }
       case 'amend': M.amendSet(S, id, el.dataset.aid, el.dataset.v); save(); break;
+      case 'open-crisis': ui.sheet = { type: 'crisis' }; break;
+      case 'emergency': { const r = M.declareEmergency(S); toast(r.ok ? 'État d’urgence déclaré : ordonnances, procédures accélérées, mesures exceptionnelles.' : r.error); save(); break; }
+      case 'union-nat': { const r = M.formUnionNat(S); toast(r.ok ? 'Gouvernement d’union nationale formé.' : r.error); save(); break; }
+      case 'crisis-measure': { const r = M.crisisMeasure(S, id); toast(r.ok ? 'Mesure d’urgence en place.' : r.error); save(); break; }
       case 'bill-choice': M.billChoice(S, id, el.dataset.v); save(); break;
       case 'propose': propose(id, {}); return;
       case 'propose-nego': propose(id, { negotiate: true }); return;

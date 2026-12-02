@@ -959,3 +959,31 @@ ul.clean { list-style: none; padding: 0; margin: 0; }
 .syn.good { background: var(--good-soft, color-mix(in srgb, var(--good) 15%, transparent)); color: var(--good); }
 .syn.bad { background: var(--bad-soft); color: var(--bad); }
 @media (max-width: 600px) { .amends li { grid-template-columns: 1fr; } .odds-row { grid-template-columns: 1fr; } }
+
+/* économie réelle, crise */
+.eco-strip { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px; margin-bottom: 10px; border-radius: 12px; background: var(--surface-2); }
+.eco-item { display: grid; gap: 1px; }
+.eco-item small { font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.eco-item b { font-size: .95rem; }
+.crisis-banner { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; width: 100%; text-align: left; padding: 12px 16px; margin-bottom: 12px; border-radius: 14px; border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); color: var(--ink); font: inherit; cursor: pointer; }
+.crisis-banner.hot { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, var(--surface)); }
+.crisis-banner > .ico { grid-row: span 2; width: 26px; height: 26px; color: var(--bad); }
+.crisis-banner small { grid-column: 2; color: var(--muted); font-size: .78rem; }
+.crisis-banner .cb-go { grid-row: 1 / span 2; grid-column: 3; font-weight: 750; font-size: .85rem; color: var(--bad); }
+.crisis-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.ct { display: grid; gap: 8px; align-content: start; padding: 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.ct.on { border-color: var(--bad); }
+.ct b .ico { width: 15px; height: 15px; vertical-align: -2px; }
+.ct small { font-size: .78rem; color: var(--muted); }
+.ct .btn { justify-self: start; }
+.cm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; }
+.cm { display: grid; gap: 5px; align-content: start; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.cm > .ico { width: 18px; height: 18px; color: var(--accent); }
+.cm small { font-size: .74rem; color: var(--muted); }
+.cm.on { border-color: var(--good); background: color-mix(in srgb, var(--good) 7%, var(--surface)); }
+.cm .btn { justify-self: start; }
+.mech-list { display: grid; gap: 6px; margin-top: 8px; font-size: .84rem; }
+.mech-list li { display: flex; gap: 8px; align-items: flex-start; }
+.mech-list .ico { width: 14px; height: 14px; flex: none; margin-top: 3px; color: var(--accent); }
+.mk-chip.good { color: var(--good); } .mk-chip.bad { color: var(--bad); }
+@media (max-width: 600px) { .crisis-banner { grid-template-columns: auto 1fr; } .crisis-banner .cb-go { grid-row: auto; grid-column: 2; } }

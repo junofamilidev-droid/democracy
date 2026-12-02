@@ -40,7 +40,6 @@
     { from: 'egalite',    to: 'sante',      w: 0.10 },
     { from: 'securite',   to: 'confiance',  w: 0.15 },
     { from: 'egalite',    to: 'confiance',  w: 0.10 },
-    { from: 'economie',   to: 'logement',   w: -0.10 },
     { from: 'emploi',     to: 'confiance',  w: 0.10 },
     { from: 'infrastructures', to: 'economie', w: 0.20 },
     { from: 'infrastructures', to: 'sante', w: 0.05 },
@@ -69,7 +68,11 @@
     { from: 'pouvoir_achat', to: 'natalite', w: 0.08 },
     { from: 'pouvoir_achat', to: 'economie', w: 0.08 },
     { from: 'agriculture', to: 'cohesion',  w: 0.05 },
-    { from: 'agriculture', to: 'sante',     w: 0.03 }
+    { from: 'agriculture', to: 'sante',     w: 0.03 },
+    { from: 'confiance',  to: 'economie',   w: 0.08 },
+    { from: 'economie',   to: 'pouvoir_achat', w: 0.10 },
+    { from: 'emploi',     to: 'sante',      w: 0.04 },
+    { from: 'logement',   to: 'cohesion',   w: 0.05 }
   ];
 
   // ---------------------------------------------------------------------------
@@ -151,8 +154,8 @@
       fx: { environnement: -0.05, emploi: 0.01 },
       grp: { ruraux: 0.40, ecologistes: -0.10 } },
 
-    { id: 'nationalisations', cat: 'economie', name: 'Pôle public industriel', start: 0.2, cost: 20, pc: 14, lag: 0.3,
-      axis: { econ: -1 }, desc: 'Prise de contrôle publique d’entreprises stratégiques : énergie, rail, banques.',
+    { id: 'nationalisations', cat: 'economie', name: 'Entreprises publiques', start: 0.2, cost: 20, pc: 14, lag: 0.3,
+      axis: { econ: -1 }, desc: 'Ce que l’État possède : industrie, énergie, rail, autoroutes, banque, poste. Privatiser rapporte une fois et prive de dividendes ; nationaliser coûte une fois et donne la main sur les prix.',
       fx: { emploi: 0.05, economie: -0.05, egalite: 0.05, innovation: -0.03 },
       grp: { ouvriers: 0.25, fonctionnaires: 0.15, progressistes: 0.10, entrepreneurs: -0.40, classeMoyenne: -0.05 } },
 
@@ -181,6 +184,10 @@
       perverse: { from: 0.5, fx: { logement: -0.25 }, text: 'Trop strict, il décourage les propriétaires : l’offre de logements se raréfie.' },
       grp: { jeunes: 0.25, precaires: 0.10, classeMoyenne: 0.05, entrepreneurs: -0.15, conservateurs: -0.15 } },
 
+    { id: 'urbanisme', cat: 'social', name: 'Urbanisme et construction', start: 0.3, cost: 0, pc: 10, lag: 0.25,
+      axis: { econ: 0.4, eco: -0.4 }, desc: 'Permis de construire, terrains constructibles, densification : ce qui permet de construire… ou l’empêche. Agit sur le marché immobilier.',
+      fx: { environnement: -0.06, agriculture: -0.03 },
+      grp: { jeunes: 0.10, entrepreneurs: 0.10, ruraux: -0.08, conservateurs: -0.05, ecologistes: -0.12 } },
     { id: 'integration', cat: 'social', name: 'Intégration des nouveaux arrivants', start: 0.3, cost: 8, pc: 8, lag: 0.25,
       axis: { social: -0.4, econ: -0.2 }, desc: 'Cours de langue, accompagnement vers l’emploi, mixité dans le logement. Accélère l’intégration des immigrés.',
       fx: { cohesion: 0.10, emploi: 0.02 },
@@ -754,7 +761,7 @@
     { id: 'emergent', name: 'Un pays émergent', tag: 'Jeune et pauvre', desc: 'Croissance forte et population jeune, mais services publics fragiles et fortes inégalités.',
       gdp: 1500, debt: 0.55, deficit: 0.03, ind: { economie: 0.62, emploi: 0.42, sante: 0.38, education: 0.40, securite: 0.40, environnement: 0.35, egalite: 0.30, innovation: 0.36, confiance: 0.35, natalite: 0.68, logement: 0.32 }, mood: { jeunes: 0.05, precaires: -0.1 }, demo: { pop: 58, ages: [0.33, 0.31, 0.21, 0.12, 0.03] } },
     { id: 'crise', name: 'Un pays en crise', tag: 'Difficile', desc: 'Sortie de récession, chômage massif, dette record et colère dans la rue.',
-      gdp: 2200, debt: 1.55, deficit: 0.06, ind: { economie: 0.30, emploi: 0.35, confiance: 0.27, securite: 0.40, logement: 0.30, natalite: 0.35 }, mood: { ouvriers: -0.1, precaires: -0.1, classeMoyenne: -0.05 }, demo: { pop: 59, ages: [0.20, 0.24, 0.27, 0.22, 0.07] } },
+      gdp: 2200, debt: 1.4, deficit: 0.055, eq: { economie: 0.37, emploi: 0.41, confiance: 0.31 }, ind: { economie: 0.30, emploi: 0.35, confiance: 0.27, securite: 0.40, logement: 0.30, natalite: 0.35 }, mood: { ouvriers: -0.1, precaires: -0.1, classeMoyenne: -0.05 }, demo: { pop: 59, ages: [0.20, 0.24, 0.27, 0.22, 0.07] } },
     { id: 'fracture', name: 'Un pays fracturé', tag: 'Polarisé', desc: 'Métropoles prospères, campagnes délaissées, inégalités et défiance au plus haut.',
       gdp: 2700, debt: 1.0, deficit: 0.04, ind: { egalite: 0.30, confiance: 0.30, securite: 0.42, libertes: 0.55, innovation: 0.52 }, mood: { ruraux: -0.12, precaires: -0.1, progressistes: 0.05, entrepreneurs: 0.05 }, demo: { pop: 61, ages: [0.21, 0.24, 0.26, 0.22, 0.07] } }
   ];
@@ -821,7 +828,7 @@
     recherche: [0, 30, 0.5, ' Md€/an', 'Budget de la recherche publique'],
     infrastructures: [0, 50, 1, ' Md€/an', 'Investissement public'],
     agriculture: [0, 15, 0.5, ' Md€/an', 'Aides agricoles'],
-    nationalisations: [0, 50, 1, ' %', 'Part de l’industrie contrôlée par l’État'],
+    nationalisations: [0, 50, 1, ' %', 'Part de l’industrie détenue par l’État'],
     chomage: [0, 100, 1, ' %', 'Taux de remplacement du salaire'],
     pensions: [0, 2500, 25, ' €/mois', 'Pension moyenne'],
     revenu_base: [0, 1000, 25, ' €/mois', 'Montant versé à chaque adulte'],
@@ -850,6 +857,7 @@
     anticorruption: [0, 3, 0.05, ' Md€/an', 'Budget des autorités de contrôle'],
     participation: [0, 10, 1, ' /an', 'Conventions citoyennes par an'],
     fonction_publique: [0, 9.5, 0.05, ' M', 'Agents publics (millions)'],
+    urbanisme: [200000, 700000, 10000, ' permis/an', 'Permis de construire délivrés'],
     numerique: [0, 100, 1, ' %', 'Démarches faisables en ligne']
   };
   // effets des mesures sur les nouveaux indicateurs (par niveau, comme fx)
@@ -981,6 +989,56 @@
     { id: 'fondamentaux', host: 'ecoles', name: 'Heures de français et de maths', min: -2, max: 4, step: 1, start: 0, unit: ' h/semaine', signed: true, span: 3, pc: 5, lag: 0.15, axis: { social: 0.5 },
       desc: 'Plus d’heures sur les fondamentaux, au détriment d’autres enseignements.',
       money: -0.5, fx: { education: 0.008, cohesion: 0.004 }, grp: { conservateurs: 0.02, familles: 0.015, progressistes: -0.008 } }
+,
+    // Entreprises publiques : privatiser ou nationaliser, secteur par secteur
+    //  once : Md€ par point de participation (prix de cession ou de rachat, selon la conjoncture)
+    { id: 'etat_energie', host: 'nationalisations', name: 'Part de l’État dans l’énergie', min: 0, max: 100, step: 5, start: 85, unit: ' %', span: 40, pc: 9, lag: 0.3, axis: { econ: -0.8 }, once: 0.7,
+      desc: 'Électricité et gaz. Public : l’État fixe les tarifs et touche les dividendes. Privé : plus d’investissement, des prix de marché.',
+      money: 0.04, fx: { energie: 0.0012, pouvoir_achat: 0.0006, competitivite: -0.0002, innovation: -0.0002 }, grp: { fonctionnaires: 0.001, ouvriers: 0.0008, entrepreneurs: -0.0008 } },
+    { id: 'etat_rail', host: 'nationalisations', name: 'Part de l’État dans le rail', min: 0, max: 100, step: 5, start: 100, unit: ' %', span: 40, pc: 8, lag: 0.3, axis: { econ: -0.7 }, once: 0.25,
+      desc: 'Public : les petites lignes survivent, l’État comble les pertes. Privé : les lignes rentables prospèrent, les autres ferment.',
+      money: -0.03, fx: { infrastructures: 0.0008, environnement: 0.0003, cohesion: 0.0003, competitivite: -0.0002 }, grp: { ruraux: 0.0015, fonctionnaires: 0.001, entrepreneurs: -0.0005 } },
+    { id: 'etat_autoroutes', host: 'nationalisations', name: 'Autoroutes publiques', min: 0, max: 100, step: 5, start: 0, unit: ' %', span: 40, pc: 7, lag: 0.4, axis: { econ: -0.6 }, once: 0.45,
+      desc: 'Racheter les concessions coûte cher, mais les péages reviennent à l’État… et peuvent baisser.',
+      money: 0.025, fx: { pouvoir_achat: 0.0002, infrastructures: 0.0002 }, grp: { ruraux: 0.001, entrepreneurs: -0.0005 } },
+    { id: 'etat_aeroports', host: 'nationalisations', name: 'Aéroports et ports publics', min: 0, max: 100, step: 5, start: 50, unit: ' %', span: 40, pc: 6, lag: 0.4, axis: { econ: -0.5 }, once: 0.15,
+      desc: 'Des infrastructures stratégiques et rentables : une cession rapporte vite, mais on perd la main sur un point d’entrée du pays.',
+      money: 0.008, fx: { securite: 0.0001, competitivite: -0.0001 }, grp: { conservateurs: 0.0006, entrepreneurs: -0.0004 } },
+    { id: 'etat_banque', host: 'nationalisations', name: 'Poids de la banque publique', min: 0, max: 100, step: 5, start: 20, unit: ' %', span: 40, pc: 7, lag: 0.3, axis: { econ: -0.6 }, once: 0.3,
+      desc: 'Part du crédit aux entreprises distribué par une banque publique : elle finance l’industrie et les PME que les banques privées négligent, au prix de quelques mauvais paris.',
+      money: 0.006, fx: { industrie: 0.0008, economie: 0.0002, innovation: 0.0002, competitivite: -0.0001 }, grp: { entrepreneurs: 0.0004, ouvriers: 0.0004 } },
+    { id: 'etat_poste', host: 'nationalisations', name: 'Poste et télécoms publics', min: 0, max: 100, step: 5, start: 30, unit: ' %', span: 40, pc: 6, lag: 0.3, axis: { econ: -0.5 }, once: 0.12,
+      desc: 'Public : des bureaux de poste et du réseau jusque dans les villages. Privé : de l’efficacité là où c’est rentable.',
+      money: 0.004, fx: { cohesion: 0.0003, innovation: -0.0001 }, grp: { ruraux: 0.001, retraites: 0.0005 } },
+    // Services publics confiés au privé
+    { id: 'cliniques', host: 'hopital', name: 'Part de l’hospitalisation privée', min: 15, max: 65, step: 5, start: 35, unit: ' %', span: 20, pc: 7, lag: 0.25, axis: { econ: 0.7 },
+      desc: 'Confier plus de soins aux cliniques : moins cher pour l’État, mais des dépassements d’honoraires et des déserts là où ce n’est pas rentable.',
+      money: 0.4, fx: { egalite: -0.0015, confiance: -0.0003, sante: -0.0002 }, grp: { fonctionnaires: -0.003, entrepreneurs: 0.002, retraites: -0.001, ruraux: -0.001 } },
+    { id: 'prive_ecole', host: 'ecoles', name: 'Élèves dans le privé sous contrat', min: 5, max: 40, step: 1, start: 17, unit: ' %', span: 10, pc: 6, lag: 0.2, axis: { econ: 0.5, social: 0.4 },
+      desc: 'Financer davantage le privé : moins cher par élève, apprécié des familles, mais un tri social entre établissements.',
+      money: 0.3, fx: { education: 0.0004, egalite: -0.0015, cohesion: -0.0008 }, grp: { conservateurs: 0.003, familles: 0.001, fonctionnaires: -0.003, progressistes: -0.002 } },
+    { id: 'externalisation', host: 'fonction_publique', name: 'Missions confiées au privé', min: 0, max: 50, step: 5, start: 10, unit: ' %', span: 20, pc: 7, lag: 0.3, axis: { econ: 0.7 },
+      desc: 'Cabinets de conseil, prestataires, partenariats public-privé : des économies à court terme, une perte de savoir-faire à long terme.',
+      money: 0.4, fx: { confiance: -0.0004, infrastructures: 0.0002 }, grp: { fonctionnaires: -0.004, entrepreneurs: 0.002 } },
+    // Immobilier
+    { id: 'zan', host: 'urbanisme', name: 'Zéro artificialisation nette', toggle: true, min: 0, max: 1, step: 1, start: 1, span: 1, pc: 8, lag: 0.3, axis: { eco: 0.8 },
+      desc: 'Interdit de grignoter de nouvelles terres : la nature et les champs sont protégés, mais on construit beaucoup moins.',
+      housing: { build: -0.12 }, fx: { environnement: 0.02, agriculture: 0.015 }, grp: { ecologistes: 0.06, ruraux: -0.04, entrepreneurs: -0.03 } },
+    { id: 'ptz', host: 'urbanisme', name: 'Prêt à taux zéro (premier achat)', min: 0, max: 5, step: 0.5, start: 1, unit: ' Md€/an', span: 2, pc: 5, lag: 0.5, axis: { econ: -0.2 },
+      desc: 'Aide les primo-accédants à acheter… et fait monter les prix si l’on ne construit pas davantage.',
+      money: -1, housing: { demand: 0.03 }, grp: { jeunes: 0.012, familles: 0.012 } },
+    { id: 'pinel', host: 'urbanisme', name: 'Avantage fiscal à l’investissement locatif', min: 0, max: 5, step: 0.5, start: 1.5, unit: ' Md€/an', span: 2, pc: 5, lag: 0.4, axis: { econ: 0.4 },
+      desc: 'Réductions d’impôt pour qui achète un logement à louer : des chantiers en plus, et un cadeau aux contribuables aisés.',
+      money: -1, housing: { build: 0.035, demand: 0.01 }, fx: { egalite: -0.002 }, grp: { classeMoyenne: 0.005, entrepreneurs: 0.004, progressistes: -0.004 } },
+    { id: 'mutation', host: 'impot_fortune', name: 'Droits de mutation (frais de notaire)', min: 0, max: 10, step: 0.2, start: 5.8, unit: ' %', span: 3, pc: 6, lag: 0.7, axis: { econ: -0.3 },
+      desc: 'Taxe à chaque vente. Rapporte selon les prix et le nombre de ventes ; trop haute, elle fige le marché et freine les déménagements pour un emploi.',
+      mutation: true, housing: { demand: -0.02 }, fx: { emploi: -0.002, logement: -0.003 }, grp: { classeMoyenne: -0.006, retraites: -0.003 } },
+    { id: 'vacance', host: 'impot_fortune', name: 'Taxe sur les logements vacants', min: 0, max: 60, step: 5, start: 17, unit: ' %', span: 20, pc: 5, lag: 0.4, axis: { econ: -0.4 },
+      desc: 'Pousse les propriétaires à louer ou vendre les logements vides.',
+      money: 0.03, housing: { supply: 0.0012 }, grp: { retraites: -0.0006, classeMoyenne: -0.0004, precaires: 0.0005 } },
+    { id: 'meubles', host: 'loyers', name: 'Nuitées touristiques autorisées par an', min: 30, max: 365, step: 15, start: 120, unit: ' nuits', span: 90, pc: 5, lag: 0.4, axis: { econ: 0.4 },
+      desc: 'Limiter les locations touristiques remet des logements sur le marché à l’année, au détriment du tourisme et des propriétaires.',
+      housing: { supply: -0.0004 }, fx: { economie: 0.00004 }, grp: { jeunes: -0.0002, entrepreneurs: 0.0001, retraites: 0.0001 } }
   ];
 
   // ---------------------------------------------------------------------------
@@ -1022,6 +1080,44 @@
   ];
   function clamp01b(v) { return Math.max(-1, Math.min(1, v)); }
 
+  // ---------------------------------------------------------------------------
+  // Gestion de crise : mesures d'urgence possibles pendant l'état d'urgence économique et sociale
+  //  money : Md€/an tant qu'elles durent ; turns : durée en trimestres
+  // ---------------------------------------------------------------------------
+  const CRISIS_MEASURES = [
+    { id: 'bouclier', name: 'Bouclier tarifaire', icon: 'energie', money: -15, turns: 6, desc: 'L’État bloque les prix de l’électricité et du gaz. Cher, mais immédiat.',
+      fx: { pouvoir_achat: 0.08, energie: 0.06 }, grp: { retraites: 0.05, precaires: 0.05, ruraux: 0.04 }, infl: -0.012 },
+    { id: 'chomage_partiel', name: 'Chômage partiel massif', icon: 'emploi', money: -20, turns: 6, desc: 'L’État paie les salaires plutôt que de laisser les entreprises licencier.',
+      fx: { emploi: 0.09, industrie: 0.03, cohesion: 0.02 }, grp: { ouvriers: 0.07, classeMoyenne: 0.03 } },
+    { id: 'pge', name: 'Prêts garantis aux entreprises', icon: 'aides_entreprises', money: -5, turns: 6, desc: 'Des crédits garantis par l’État pour éviter les faillites en chaîne. Une partie ne sera jamais remboursée.',
+      fx: { economie: 0.06, competitivite: 0.03, industrie: 0.02 }, grp: { entrepreneurs: 0.09 } },
+    { id: 'relance', name: 'Plan de relance par les chantiers', icon: 'infrastructures', money: -25, turns: 6, desc: 'Rénovation, rail, réseaux : l’argent public relance l’activité et laisse des infrastructures.',
+      fx: { economie: 0.07, emploi: 0.04, infrastructures: 0.03 }, grp: { ouvriers: 0.04, entrepreneurs: 0.03 }, build: 0.12 },
+    { id: 'gel_loyers', name: 'Gel des loyers et des expulsions', icon: 'loyers', money: 0, turns: 6, desc: 'Personne ne perd son toit pendant la crise. Les propriétaires grincent et certains chantiers s’arrêtent.',
+      fx: { pouvoir_achat: 0.03, cohesion: 0.03 }, grp: { precaires: 0.07, jeunes: 0.04, retraites: -0.02, entrepreneurs: -0.03 }, build: -0.05 },
+    { id: 'bce', name: 'Appel à la banque centrale et à l’Union', icon: 'earth', money: 0, turns: 12, desc: 'La banque centrale rachète votre dette et l’Union garantit vos emprunts : les taux redescendent et les marchés se calment. En échange, Bruxelles surveille vos comptes.',
+      fx: { confiance: -0.01 }, grp: { conservateurs: -0.04, ruraux: -0.02, entrepreneurs: 0.04 }, rate: -0.02 },
+    { id: 'solidarite', name: 'Contribution exceptionnelle des plus aisés', icon: 'impot_fortune', money: 14, turns: 8, desc: 'Une taxe temporaire sur les hauts revenus et les grandes entreprises pour partager l’effort.',
+      fx: { egalite: 0.04, confiance: 0.02, economie: -0.01 }, grp: { entrepreneurs: -0.10, progressistes: 0.06, ouvriers: 0.04, precaires: 0.03 } }
+  ];
+  // Sensibilité des régions à l'état du pays : une région industrielle suit l'industrie, une région agricole l'agriculture
+  const REG_IND = {
+    capitale: { logement: 0.25, competitivite: 0.10, innovation: 0.08 }, nord: { industrie: 0.30, emploi: 0.20 }, est: { industrie: 0.20, securite: 0.12, energie: 0.08 },
+    ouest: { agriculture: 0.12, education: 0.06, logement: 0.06 }, vallee: { agriculture: 0.35, infrastructures: 0.08 }, littoral: { environnement: 0.20, logement: 0.10 },
+    sud: { emploi: 0.18, securite: 0.12, logement: 0.08 }, montagnes: { infrastructures: 0.18, sante: 0.12 }
+  };
+  // Mécanismes en chaîne, expliqués au joueur dans la fiche de chaque indicateur
+  const MECHANISMS = {
+    economie: ['Recettes : la croissance gonfle le PIB, donc les impôts et les cotisations, et fait baisser la dette en proportion.', 'Inflation : une économie en surchauffe fait monter les prix, puis la banque centrale remonte ses taux.', 'Immobilier : la demande de logements suit les revenus ; les prix montent avec la croissance.', 'Émigration : quand l’économie stagne, les jeunes diplômés partent.', 'Notation : les agences regardent la dette rapportée au PIB.'],
+    emploi: ['Allocations chômage : leur coût augmente avec le chômage.', 'Immobilier : sans emploi stable, on n’achète pas.', 'Précarité : le chômage fait basculer des électeurs vers les précaires.', 'Délinquance et santé se dégradent avec le chômage.'],
+    confiance: ['Consommation : des ménages confiants dépensent, ce qui soutient la croissance.', 'Capital politique : la confiance en rapporte chaque trimestre.', 'Émigration : la défiance pousse au départ.'],
+    logement: ['Natalité : sans logement abordable, on retarde les enfants.', 'Cohésion : la crise du logement oppose propriétaires et locataires.'],
+    energie: ['Industrie et compétitivité : une énergie chère ferme des usines.', 'Pouvoir d’achat : chauffage et carburant pèsent sur les ménages.', 'Inflation : un choc énergétique se répercute sur tous les prix.'],
+    industrie: ['Emploi dans les régions industrielles, qui votent en conséquence.', 'Innovation : la recherche privée vit dans l’industrie.'],
+    pouvoir_achat: ['Consommation : il soutient la croissance.', 'Natalité et confiance en dépendent.'],
+    competitivite: ['Exportations : elles tirent la croissance, l’emploi et l’industrie.']
+  };
+
   POLICIES.forEach(p => { if (EXTRA_FX[p.id]) Object.assign(p.fx, EXTRA_FX[p.id]); if (UNITS[p.id]) p.u = UNITS[p.id]; if (CC_RISK[p.id]) p.cc = CC_RISK[p.id]; });
 
   // Ministères (catégories) et groupes qui ressentent les coupes de la loi de finances
@@ -1031,7 +1127,7 @@
   };
   const RATINGS = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B'];
 
-  const DATA = { LEVERS, SYNERGIES, UNITS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { LEVERS, SYNERGIES, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -57,6 +57,19 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Des indicateurs qui interagissent** : 19 indicateurs, dont pouvoir d’achat, énergie, compétitivité, industrie et
   agriculture, reliés entre eux. Certaines mesures se renforcent ou se gênent : taxe carbone et transports publics,
   police et justice, crèches et congé parental, mix électrique, âge de départ et formation des seniors, etc.
+- **Gestion de crise** : la gravité de la crise se mesure (récession, chômage, dette, krach, colère). Dans une crise
+  grave, le pays se serre derrière le gouvernement : plus de capital, une opposition plus conciliante, moins de risque
+  de censure. Le joueur peut déclarer l’état d’urgence économique et sociale (ordonnances, lois moins chères, note
+  gelée, mesures d’urgence : bouclier tarifaire, chômage partiel, prêts garantis, relance, appel à la banque centrale…)
+  et former un gouvernement d’union nationale. Un an plus tard, on juge le résultat.
+- **Privatiser ou nationaliser** : énergie, rail, autoroutes, aéroports, banque publique, poste, part du privé à
+  l’hôpital, à l’école et dans l’administration. Une cession rapporte une fois (selon la conjoncture) et prive de
+  dividendes ; un rachat coûte une fois et redonne la main sur les prix.
+- **Un marché immobilier** : les prix suivent la demande (revenus, emploi, taux, arrivées, aides à l’achat) et l’offre
+  (permis, logement social, zéro artificialisation, logements vacants ou touristiques). Le bâtiment fait vivre
+  l’emploi, la hausse des prix enrichit les propriétaires et fâche les jeunes, une bulle peut éclater quand les taux montent.
+- **Une économie réelle** : croissance, chômage, inflation, prix immobiliers et construction affichés en chiffres ; chaque
+  indicateur explique ce qu’il entraîne ; les régions réagissent à ce qui les touche (industrie, agriculture, logement).
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.
