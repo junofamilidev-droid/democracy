@@ -54,7 +54,7 @@ influence ; cliquer ouvre une fiche pour agir.
   des perdants) à accepter ou refuser. L’ordre du jour est limité à trois textes par trimestre. Le Sénat peut
   imposer une navette : compromis ou dernier mot à l’Assemblée. Le Conseil constitutionnel censure les mesures
   confiscatoires ou liberticides.
-- **Des indicateurs qui interagissent** : 22 indicateurs, dont pouvoir d’achat, énergie, compétitivité, industrie et
+- **Des indicateurs qui interagissent** : 29 indicateurs, dont pouvoir d’achat, énergie, compétitivité, industrie et
   agriculture, reliés entre eux. Certaines mesures se renforcent ou se gênent : taxe carbone et transports publics,
   police et justice, crèches et congé parental, mix électrique, âge de départ et formation des seniors, etc.
 - **Gestion de crise** : la gravité de la crise se mesure (récession, chômage, dette, krach, colère). Dans une crise
@@ -77,6 +77,21 @@ influence ; cliquer ouvre une fiche pour agir.
   simplification, micro-entreprise, visa talents, droit à l’échec ; défaillances qui montent avec les taux.
 - **Tout s’explique** : chaque chiffre de l’économie réelle s’ouvre sur une fiche qui détaille ce qui le fait bouger
   (prix de l’immobilier, commerce, voitures électriques, entreprises), avec les leviers correspondants.
+- **Chiffres clés d’un vrai pays** (onglet dédié) : chômage des jeunes et des seniors, emplois non pourvus, télétravail,
+  diffusion de l’IA, pauvreté, écart femmes-hommes, concentration du patrimoine, mobilité sociale, espérance de vie,
+  obésité, tabac, délais médicaux, pénuries de médicaments, préparation aux pandémies, cambriolages, violences, trafic,
+  menace terroriste, cyberattaques, prisons, émissions de CO₂ face à l’objectif de l’Union, risque climatique, charge et
+  durée de la dette, tourisme, défense, risque bancaire. Chaque chiffre détaille ce qui le fait bouger.
+- **Nouveaux secteurs** : tourisme (grands événements, taxe de séjour, visas, quotas), numérique et IA (fibre, taxe sur
+  les géants du numérique, cloud souverain, encadrement et reconversion), défense (budget, armes, spatial, service
+  national, opérations extérieures), médicaments (relocalisation, prix, stocks, biotech), banques (fonds propres, taxe
+  sur les transactions, livret, séparation des activités), apprentissage et emploi, adaptation au climat, gestion de la dette
+  (durée, dette indexée, règle d’or, restructuration en dernier recours).
+- **Événements qui découlent de vos choix** : canicules, sécheresses, inondations et méga-feux de plus en plus fréquents
+  (atténués par l’adaptation), pandémies (selon la préparation), crises bancaires (selon la solidité des banques et la bulle
+  immobilière), attentats (selon le renseignement et la cohésion), cyberattaques (selon la cyberdéfense).
+- **Choix de société** : fin de vie, cannabis, vote à 16 ans, signes religieux, uniforme à l’école. Et une conférence
+  salariale quand l’inflation rogne les salaires.
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.

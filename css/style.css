@@ -990,3 +990,13 @@ ul.clean { list-style: none; padding: 0; margin: 0; }
 button.eco-item { border: 0; background: none; padding: 2px 4px; margin: -2px -4px; border-radius: 8px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 button.eco-item:hover { background: var(--surface); }
 .cols2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+
+/* chiffres clés */
+.stats-page { display: grid; gap: 16px; }
+.kpi-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.kpi { display: grid; gap: 3px; align-content: start; text-align: left; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.kpi:hover { border-color: var(--accent); }
+.kpi small { font-size: .74rem; color: var(--muted); font-weight: 650; }
+.kpi b { font-size: 1.25rem; font-family: var(--font-data); }
+.kpi b.soc { font-size: .95rem; font-family: inherit; }
+.fx-row { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }

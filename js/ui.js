@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v13';
+  const SAVE_KEY = 'mandat-save-v14';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -117,6 +117,7 @@
   const NAV = [
     { id: 'plateau', name: 'Plateau', icon: 'dashboard' },
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
+    { id: 'chiffres', name: 'Chiffres clés', icon: 'gauge' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
     { id: 'budget', name: 'Budget', icon: 'budget' },
@@ -250,6 +251,33 @@
 
 
 
+
+  // ------------------------------------------------------------------ chiffres clés
+  function statFmt(it, v) { return v == null ? '—' : (it.dec ? nf1.format(v) : nf0.format(v)) + it.unit; }
+  function statTone(it) { if (!it.good || it.base == null) return ''; const d = (it.value - it.base) * it.good; return d > Math.abs(it.base) * 0.02 ? 'good' : d < -Math.abs(it.base) * 0.02 ? 'bad' : ''; }
+  function viewChiffres() {
+    const secs = M.keyStats(S);
+    const soc = D.LEVERS.filter(l => l.society);
+    return `<div class="stats-page">
+      <div class="panel-head"><h3>Chiffres clés du pays</h3><p>Ce que mesurent les instituts de statistiques. Cliquez sur un chiffre pour voir ce qui le fait bouger et comment agir.</p></div>
+      ${secs.map(sec => `<section class="panel"><div class="panel-head"><h3>${esc(sec.name)}</h3></div>
+        <div class="kpi-grid">${sec.items.map(it => `<button class="kpi" data-action="open-stat" data-id="${sec.id}.${it.id}"><small>${esc(it.label)}</small><b class="num ${statTone(it)}">${statFmt(it, it.value)}</b>${it.base != null && Math.abs(it.value - it.base) > 1e-6 ? `<span class="muted small">au départ ${statFmt(it, it.base)}</span>` : it.target != null ? `<span class="muted small">${esc(it.targetLabel || 'objectif')} ${statFmt(it, it.target)}</span>` : ''}</button>`).join('')}</div></section>`).join('')}
+      <section class="panel"><div class="panel-head"><h3>Choix de société</h3><p>Des questions de conscience, sans coût budgétaire, qui divisent chaque camp et dessinent votre ligne.</p></div>
+        <div class="kpi-grid">${soc.map(l => `<button class="kpi" data-action="open-policy" data-id="${l.host}"><small>${esc(l.name)}</small><b class="soc">${esc(M.fmtLev(l.id, S.lev[l.id]))}</b><span class="muted small">${esc(M.POL[l.host].name)}</span></button>`).join('')}</div></section>
+    </div>`;
+  }
+  function statSheet(key) {
+    const [sid, iid] = key.split('.');
+    const sec = M.keyStats(S).find(x => x.id === sid); const it = sec && sec.items.find(x => x.id === iid);
+    if (!it) return '';
+    return `<div class="sheet-head"><span class="sheet-icon">${I('gauge')}</span><div><div class="label">${esc(sec.name)}</div><h2>${esc(it.label)}</h2><p class="small muted">${esc(it.desc || '')}</p></div></div>
+      <div class="facts"><div><span class="label">Aujourd’hui</span><b class="${statTone(it)}">${statFmt(it, it.value)}</b></div>
+        ${it.base != null ? `<div><span class="label">Au début du mandat</span><b>${statFmt(it, it.base)}</b></div>` : ''}
+        ${it.target != null ? `<div><span class="label">${esc((it.targetLabel || 'objectif').replace(/^./, c => c.toUpperCase()))}</span><b>${statFmt(it, it.target)}</b></div>` : ''}</div>
+      ${it.parts.length ? `<div><div class="label">Ce qui le fait bouger</div><div class="fx-list">${it.parts.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="fx-row"><span>${esc(p.label)}</span><b class="num ${p.value * (it.good || 1) > 0 ? 'good' : 'bad'}">${p.value > 0 ? '+' : '−'}${it.dec ? nf1.format(Math.abs(p.value)) : nf0.format(Math.abs(p.value))}${esc(it.unit)}</b></div>`).join('')}</div></div>` : '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'}
+      ${it.levers && it.levers.length ? `<div><div class="label">Vos leviers</div>${polButtons(it.levers)}</div>` : ''}`;
+  }
+
   // ------------------------------------------------------------------ économie réelle, immobilier, crise
   function econStrip() {
     const e = M.econStats(S), h = e.housing, tr = e.trade, bz = e.business;
@@ -356,6 +384,9 @@
         <div class="ct ${S.unionNat ? 'on' : ''}"><b>${I('handshake')} Gouvernement d’union nationale</b>
           <small>Les partis modérés entrent au gouvernement pour deux ans au plus : une large majorité, mais votre parti doit partager le pouvoir. Ils repartent dès que la crise est passée.</small>
           ${S.unionNat ? `<span class="pill good">${S.unionNat.members.map(id => esc(M.party(S, id).short)).join(' + ')} jusqu’en ${M.quarterLabel(S.unionNat.until)}</span>` : `<button class="btn" data-action="union-nat" ${un.ok ? '' : 'disabled'}>Proposer l’union nationale <span class="cost">${I('capital')}6</span></button>${un.ok ? `<small class="muted">Rejoindraient : ${un.members.map(p => esc(p.name)).join(', ')}</small>` : `<small class="muted">${esc(un.why)}</small>`}`}</div>
+        <div class="ct"><b>${I('dette')} Restructurer la dette</b>
+          <small>Le dernier recours : effacer un quart de la dette aux dépens des créanciers. Les banques et les épargnants encaissent, l’Union s’agace, les marchés vous ferment la porte pendant trois ans.</small>
+          ${(() => { const r = M.canRestructure(S); return `<button class="btn danger" data-action="restructure" ${r.ok ? '' : 'disabled'}>Restructurer</button>${r.ok ? '' : `<small class="muted">${esc(r.why)}</small>`}`; })()}</div>
       </div>
       <div><div class="label">Mesures d’urgence</div><p class="small muted">${S.emergency ? 'Choisissez celles que vous mettez en place : elles agissent tout de suite, pour une durée limitée, et pèsent sur le déficit.' : 'Disponibles pendant l’état d’urgence.'}</p>
         <div class="cm-grid">${D.CRISIS_MEASURES.map(m => { const a = act.find(x => x.id === m.id); return `<div class="cm ${a ? 'on' : ''}">${I(m.icon)}<b>${esc(m.name)}</b><small>${esc(m.desc)}</small>
@@ -612,7 +643,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1410,6 +1441,7 @@
       ${r.headlines ? `<div><div class="label">À la une</div><div class="unes">${r.headlines.map(hl => `<div class="une t${hl.tone}"><small>${esc(M.MED[hl.media].name)}</small><b>${esc(hl.text)}</b></div>`).join('')}</div></div>` : ''}
       ${r.referendum ? `<div class="sit ${r.referendum.won ? 'good' : 'bad'}"><b>Référendum : le ${r.referendum.won ? 'oui' : 'non'} l’emporte (${pct(r.referendum.won ? r.referendum.yes : 1 - r.referendum.yes, 1)})</b><span class="small">${esc(r.referendum.name)} · participation ${pct(r.referendum.turnout)}. ${r.referendum.won ? 'La réforme est adoptée.' : 'Un revers personnel qui affaiblit votre autorité.'}</span></div>` : ''}
       ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000 (${nf0.format((r.demo.gross || 0) * 1000)} 000 arrivées), population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
+      ${(r.events || []).map(ev => `<div class="sit bad"><b>${esc(ev.title)}</b><span class="small">${esc(ev.text)}${ev.cost > 0.5 ? ` Coût : ${md(ev.cost)}.` : ''}</span></div>`).join('')}
       ${r.shock ? `<div class="sit ${r.shock === 'boom' ? 'good' : 'bad'}"><b>${r.shock === 'recession' ? 'Récession mondiale' : r.shock === 'boom' ? 'Reprise mondiale' : r.shock === 'immobilier' ? 'Krach immobilier' : 'Choc énergétique'}</b><span class="small">${r.shock === 'recession' ? 'La demande étrangère s’effondre : relancer maintenant est efficace, mais coûte cher.' : r.shock === 'boom' ? 'Le vent porte l’économie : c’est le moment de réduire les déficits.' : 'Les prix de l’énergie s’envolent : l’inflation va grimper pendant plusieurs trimestres.'}</span></div>` : ''}
       ${r.rating ? `<div class="sit ${r.rating.to > r.rating.from ? 'bad' : 'good'}"><b>Note souveraine : ${D.RATINGS[r.rating.from]} → ${D.RATINGS[r.rating.to]}</b><span class="small">${r.rating.to > r.rating.from ? 'Les agences s’inquiètent : vos emprunts vont coûter plus cher.' : 'Les agences saluent vos efforts : vos emprunts coûteront moins cher.'}</span></div>` : ''}
       ${r.budgetLaw ? `<div class="sit"><b>La loi de finances arrive</b><span class="small">Préparez le budget de l’an prochain : ministère par ministère, coupes ou hausses, puis vote au Parlement.</span></div>` : ''}
@@ -1533,7 +1565,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
+  const VIEWS = { chiffres: viewChiffres, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
@@ -1680,6 +1712,8 @@
       case 'lev-set': { const h = el.dataset.host; (ui.levDraft[h] = ui.levDraft[h] || {})[el.dataset.lid] = +el.dataset.v; break; }
       case 'amend': M.amendSet(S, id, el.dataset.aid, el.dataset.v); save(); break;
       case 'open-crisis': ui.sheet = { type: 'crisis' }; break;
+      case 'open-stat': ui.sheet = { type: 'stat', id }; break;
+      case 'restructure': { const r = M.restructureDebt(S); toast(r.ok ? `Dette restructurée : ${Math.round(r.cut)} Md€ effacés.` : r.error); save(); break; }
       case 'open-eco': ui.sheet = id.startsWith('ind:') ? { type: 'ind', id: id.slice(4) } : { type: 'eco', id }; break;
       case 'emergency': { const r = M.declareEmergency(S); toast(r.ok ? 'État d’urgence déclaré : ordonnances, procédures accélérées, mesures exceptionnelles.' : r.error); save(); break; }
       case 'union-nat': { const r = M.formUnionNat(S); toast(r.ok ? 'Gouvernement d’union nationale formé.' : r.error); save(); break; }

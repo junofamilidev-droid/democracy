@@ -27,7 +27,14 @@
     { id: 'agriculture',   name: 'Agriculture',       short: 'Agri.',    start: 0.48, stock: [0.08, 0.10], desc: "Revenu des agriculteurs et souveraineté alimentaire." },
     { id: 'exportations',  name: 'Exportations',      short: 'Export.',  start: 0.47, desc: "Ce que le pays vend à l'étranger : avions, voitures, vins, services. Tire la croissance et l'industrie ; dépend de la compétitivité et des relations commerciales." },
     { id: 'automobile',    name: 'Automobile',        short: 'Auto',     start: 0.42, stock: [0.06, 0.09], desc: "Production et emplois de la filière automobile, en pleine bascule vers l'électrique. Une usine fermée ne rouvre pas." },
-    { id: 'entreprises',   name: 'Création d’entreprises', short: 'Créat.', start: 0.48, desc: "Nombre et vitalité des entreprises qui naissent, dont les startups. Nourrit l'innovation et l'emploi de demain." }
+    { id: 'entreprises',   name: 'Création d’entreprises', short: 'Créat.', start: 0.48, desc: "Nombre et vitalité des entreprises qui naissent, dont les startups. Nourrit l'innovation et l'emploi de demain." },
+    { id: 'tourisme',      name: 'Tourisme',          short: 'Tour.',    start: 0.55, desc: "Visiteurs étrangers et recettes touristiques. Sensible à la sécurité, aux paysages, aux transports, aux grèves et au climat." },
+    { id: 'tech',          name: 'Numérique et IA',   short: 'Num.',     start: 0.45, stock: [0.08, 0.10], desc: "Réseaux, entreprises du numérique, diffusion de l'intelligence artificielle. Gains de productivité… et emplois bousculés." },
+    { id: 'aeronautique',  name: 'Aéronautique et défense', short: 'Aéro.', start: 0.55, stock: [0.05, 0.08], desc: "Avions, satellites, armement : une industrie de pointe qui exporte, liée aux commandes de l'État et aux alliances." },
+    { id: 'medicaments',   name: 'Médicaments',       short: 'Médic.',   start: 0.42, stock: [0.06, 0.09], desc: "Production nationale de médicaments et biotechnologies. Protège contre les pénuries et les pandémies." },
+    { id: 'finance',       name: 'Solidité financière', short: 'Banques', start: 0.55, desc: "Santé des banques et du crédit. Trop fragile, une crise bancaire menace ; trop bridée, le crédit se raréfie." },
+    { id: 'climat',        name: 'Résilience climatique', short: 'Climat', start: 0.38, stock: [0.05, 0.07], desc: "Capacité du pays à encaisser canicules, sécheresses, inondations et incendies : digues, forêts, gestion de l'eau, villes adaptées." },
+    { id: 'mobilite',      name: 'Mobilité sociale',  short: 'Mobil.',   start: 0.42, stock: [0.05, 0.07], desc: "Chances pour un enfant de milieu modeste de s'élever. Se construit à l'école et dans la petite enfance ; se mesure sur une génération." }
   ];
 
   // Liens entre indicateurs : cible[to] += w * (valeur[from] - 0.5)
@@ -93,7 +100,37 @@
     { from: 'entreprises', to: 'economie',  w: 0.06 },
     { from: 'education',  to: 'entreprises', w: 0.08 },
     { from: 'confiance',  to: 'entreprises', w: 0.10 },
-    { from: 'innovation', to: 'entreprises', w: 0.10 }
+    { from: 'innovation', to: 'entreprises', w: 0.10 },
+    { from: 'securite',   to: 'tourisme',   w: 0.20 },
+    { from: 'environnement', to: 'tourisme', w: 0.15 },
+    { from: 'infrastructures', to: 'tourisme', w: 0.10 },
+    { from: 'tourisme',   to: 'economie',   w: 0.05 },
+    { from: 'tourisme',   to: 'emploi',     w: 0.05 },
+    { from: 'tourisme',   to: 'exportations', w: 0.08 },
+    { from: 'education',  to: 'tech',       w: 0.15 },
+    { from: 'innovation', to: 'tech',       w: 0.15 },
+    { from: 'tech',       to: 'competitivite', w: 0.10 },
+    { from: 'tech',       to: 'entreprises', w: 0.08 },
+    { from: 'innovation', to: 'aeronautique', w: 0.15 },
+    { from: 'industrie',  to: 'aeronautique', w: 0.10 },
+    { from: 'aeronautique', to: 'exportations', w: 0.12 },
+    { from: 'aeronautique', to: 'industrie', w: 0.06 },
+    { from: 'innovation', to: 'medicaments', w: 0.10 },
+    { from: 'industrie',  to: 'medicaments', w: 0.05 },
+    { from: 'medicaments', to: 'sante',     w: 0.06 },
+    { from: 'medicaments', to: 'exportations', w: 0.04 },
+    { from: 'economie',   to: 'finance',    w: 0.10 },
+    { from: 'confiance',  to: 'finance',    w: 0.05 },
+    { from: 'finance',    to: 'entreprises', w: 0.10 },
+    { from: 'finance',    to: 'economie',   w: 0.04 },
+    { from: 'climat',     to: 'agriculture', w: 0.05 },
+    { from: 'climat',     to: 'sante',      w: 0.03 },
+    { from: 'climat',     to: 'tourisme',   w: 0.04 },
+    { from: 'education',  to: 'mobilite',   w: 0.25 },
+    { from: 'egalite',    to: 'mobilite',   w: 0.15 },
+    { from: 'logement',   to: 'mobilite',   w: 0.08 },
+    { from: 'mobilite',   to: 'cohesion',   w: 0.08 },
+    { from: 'mobilite',   to: 'confiance',  w: 0.05 }
   ];
 
   // ---------------------------------------------------------------------------
@@ -187,6 +224,15 @@
       axis: { econ: 0.4 }, desc: 'Fonds publics de capital-risque, crédit d’impôt recherche, simplification, statut de micro-entrepreneur, visas pour les fondateurs étrangers.',
       fx: { entreprises: 0.15, innovation: 0.05 },
       grp: { entrepreneurs: 0.15, jeunes: 0.06 } },
+    { id: 'tourisme', cat: 'economie', name: 'Tourisme', start: 0.3, cost: 3, pc: 5, lag: 0.4,
+      axis: { econ: 0.2 }, desc: 'Promotion du pays à l’étranger, accueil, grands événements, taxe de séjour, régulation des sites saturés.',
+      fx: { tourisme: 0.15, emploi: 0.01 }, grp: { entrepreneurs: 0.05, ruraux: 0.03 } },
+    { id: 'tech', cat: 'economie', name: 'Numérique et IA', start: 0.2, cost: 10, pc: 7, lag: 0.25,
+      axis: { econ: 0.2 }, desc: 'Fibre, cloud, intelligence artificielle, taxe sur les géants du numérique, reconversion des métiers bousculés.',
+      fx: { tech: 0.15, innovation: 0.04, competitivite: 0.02 }, grp: { jeunes: 0.06, entrepreneurs: 0.06 } },
+    { id: 'apprentissage', cat: 'economie', name: 'Apprentissage et emploi', start: 0.5, cost: 12, pc: 7, lag: 0.3,
+      axis: { econ: 0.1 }, desc: 'Aides à l’apprentissage, métiers en tension, emploi des seniors, télétravail, travail détaché.',
+      fx: { emploi: 0.05, education: 0.03, entreprises: 0.02, mobilite: 0.04 }, grp: { jeunes: 0.10, entrepreneurs: 0.05 } },
 
     // Protection sociale
     { id: 'chomage', cat: 'social', name: 'Allocations chômage', start: 0.5, cost: 45, pc: 10, lag: 0.6,
@@ -239,6 +285,9 @@
       axis: { econ: -0.5 }, desc: 'Lits, soignants, équipements des hôpitaux publics.',
       fx: { sante: 0.25, emploi: 0.02 },
       grp: { retraites: 0.25, fonctionnaires: 0.20, precaires: 0.10, ruraux: 0.10 } },
+    { id: 'pharma', cat: 'services', name: 'Médicaments et biotech', start: 0.3, cost: 8, pc: 6, lag: 0.15,
+      axis: { econ: -0.2 }, desc: 'Relocaliser la production de médicaments, réguler leur prix, constituer des stocks, financer la biotech et les essais cliniques.',
+      fx: { medicaments: 0.20, sante: 0.02, industrie: 0.02 }, grp: { retraites: 0.05, ouvriers: 0.03 } },
     { id: 'prevention', cat: 'services', name: 'Prévention & santé mentale', start: 0.2, cost: 10, pc: 6, lag: 0.2,
       axis: { social: -0.3 }, desc: 'Dépistage, sport, addictions, psychologues.',
       fx: { sante: 0.08, securite: 0.02 },
@@ -292,6 +341,9 @@
       grp: { conservateurs: 0.30, retraites: 0.10, progressistes: -0.25, jeunes: -0.05 } },
 
     // Écologie & énergie
+    { id: 'defense', cat: 'securite', name: 'Défense', start: 0.4, cost: 130, pc: 10, lag: 0.2,
+      axis: { social: 0.5, econ: 0.1 }, desc: 'Armées, équipements, programme spatial, exportations d’armes, service national, opérations extérieures.',
+      fx: { securite: 0.06, aeronautique: 0.20, industrie: 0.04, innovation: 0.03 }, grp: { conservateurs: 0.15, progressistes: -0.10, ouvriers: 0.03 } },
     { id: 'renouvelables', cat: 'ecologie', name: 'Énergies renouvelables', start: 0.3, cost: 25, pc: 8, lag: 0.2,
       axis: { eco: 1 }, desc: 'Éolien, solaire, réseaux de chaleur.',
       fx: { environnement: 0.20, innovation: 0.05, emploi: 0.02 },
@@ -310,6 +362,9 @@
       grp: { ecologistes: 0.30, entrepreneurs: -0.25, ruraux: -0.15, ouvriers: -0.05 } },
 
     // Institutions & État
+    { id: 'adaptation', cat: 'ecologie', name: 'Adaptation au climat', start: 0.2, cost: 10, pc: 5, lag: 0.15,
+      axis: { eco: 0.4 }, desc: 'Se préparer à un climat qui change : digues, forêts, gestion de l’eau, villes plus fraîches, alertes.',
+      fx: { climat: 0.25, infrastructures: 0.02 }, grp: { ruraux: 0.05, retraites: 0.02, ecologistes: 0.04 } },
     { id: 'anticorruption', cat: 'institutions', name: 'Transparence & anticorruption', start: 0.3, cost: 3, pc: 8, lag: 0.3,
       axis: { social: -0.2 }, desc: 'Autorité indépendante, déclarations de patrimoine, lobbying encadré.',
       fx: { confiance: 0.18 },
@@ -322,6 +377,12 @@
       axis: { econ: -0.8 }, desc: 'Effectifs et salaires des agents de l’État.',
       fx: { sante: 0.04, education: 0.04, confiance: 0.03, economie: -0.02, emploi: 0.03 },
       grp: { fonctionnaires: 0.55, entrepreneurs: -0.15, conservateurs: -0.10 } },
+    { id: 'finance', cat: 'institutions', name: 'Banques et finance', start: 0.375, cost: 0, pc: 8, lag: 0.3,
+      axis: { econ: -0.6 }, desc: 'Fonds propres exigés des banques, taxe sur les transactions, épargne réglementée, séparation des activités.',
+      fx: { finance: 0.25, economie: -0.04, entreprises: -0.03 }, grp: { entrepreneurs: -0.08, progressistes: 0.05 } },
+    { id: 'dette', cat: 'institutions', name: 'Gestion de la dette', start: 0.46, cost: 0, pc: 4, lag: 0.15,
+      axis: {}, desc: 'Durée des emprunts, dette indexée sur l’inflation, règle d’or budgétaire. Des choix techniques qui pèsent lourd quand les taux bougent.',
+      fx: {}, grp: {} },
     { id: 'numerique', cat: 'institutions', name: 'État numérique', start: 0.3, cost: 6, pc: 6, lag: 0.3,
       axis: { econ: 0.2 }, desc: 'Démarches en ligne, données ouvertes, cybersécurité.',
       fx: { innovation: 0.06, confiance: 0.04, economie: 0.02, libertes: -0.02 },
@@ -336,16 +397,16 @@
   const GROUPS = [
     { id: 'ouvriers', name: 'Ouvriers & employés', mood: 0.00, w: { automobile: 0.1, pouvoir_achat: 0.3, industrie: 0.2, emploi: 0.5, egalite: 0.3, economie: 0.2 }, ideo: { econ: -0.6, social: 0.1, eco: 0 } },
     { id: 'classeMoyenne', name: 'Classes moyennes', mood: 0.05, w: { pouvoir_achat: 0.2, economie: 0.3, logement: 0.25, education: 0.2, securite: 0.15, sante: 0.15 }, ideo: { econ: 0.1, social: 0, eco: 0.1 } },
-    { id: 'entrepreneurs', name: 'Entrepreneurs', mood: 0.00, w: { entreprises: 0.2, exportations: 0.1, competitivite: 0.25, energie: 0.1, economie: 0.55, innovation: 0.25, emploi: 0.1, infrastructures: 0.1 }, ideo: { econ: 0.9, social: 0.1, eco: -0.2 } },
-    { id: 'retraites', name: 'Retraités', mood: 0.10, w: { pouvoir_achat: 0.35, sante: 0.5, securite: 0.3, cohesion: 0.15 }, ideo: { econ: 0.1, social: 0.4, eco: 0 } },
-    { id: 'jeunes', name: 'Jeunes', mood: -0.10, w: { entreprises: 0.05, pouvoir_achat: 0.1, logement: 0.35, emploi: 0.3, education: 0.25, environnement: 0.25, libertes: 0.2 }, ideo: { econ: -0.3, social: -0.6, eco: 0.5 } },
-    { id: 'ecologistes', name: 'Écologistes', mood: -0.15, w: { environnement: 0.9 }, ideo: { econ: -0.3, social: -0.4, eco: 1 } },
-    { id: 'conservateurs', name: 'Conservateurs', mood: 0.00, w: { securite: 0.45, economie: 0.15, cohesion: 0.35 }, ideo: { econ: 0.5, social: 0.9, eco: -0.3 } },
-    { id: 'progressistes', name: 'Progressistes', mood: 0.00, w: { egalite: 0.4, libertes: 0.35, environnement: 0.15, cohesion: 0.1 }, ideo: { econ: -0.6, social: -0.9, eco: 0.4 } },
+    { id: 'entrepreneurs', name: 'Entrepreneurs', mood: 0.00, w: { tech: 0.08, finance: 0.08, entreprises: 0.2, exportations: 0.1, competitivite: 0.25, energie: 0.1, economie: 0.55, innovation: 0.25, emploi: 0.1, infrastructures: 0.1 }, ideo: { econ: 0.9, social: 0.1, eco: -0.2 } },
+    { id: 'retraites', name: 'Retraités', mood: 0.10, w: { finance: 0.05, pouvoir_achat: 0.35, sante: 0.5, securite: 0.3, cohesion: 0.15 }, ideo: { econ: 0.1, social: 0.4, eco: 0 } },
+    { id: 'jeunes', name: 'Jeunes', mood: -0.10, w: { tech: 0.08, mobilite: 0.08, climat: 0.08, entreprises: 0.05, pouvoir_achat: 0.1, logement: 0.35, emploi: 0.3, education: 0.25, environnement: 0.25, libertes: 0.2 }, ideo: { econ: -0.3, social: -0.6, eco: 0.5 } },
+    { id: 'ecologistes', name: 'Écologistes', mood: -0.15, w: { climat: 0.3, environnement: 0.9 }, ideo: { econ: -0.3, social: -0.4, eco: 1 } },
+    { id: 'conservateurs', name: 'Conservateurs', mood: 0.00, w: { aeronautique: 0.05, securite: 0.45, economie: 0.15, cohesion: 0.35 }, ideo: { econ: 0.5, social: 0.9, eco: -0.3 } },
+    { id: 'progressistes', name: 'Progressistes', mood: 0.00, w: { mobilite: 0.1, egalite: 0.4, libertes: 0.35, environnement: 0.15, cohesion: 0.1 }, ideo: { econ: -0.6, social: -0.9, eco: 0.4 } },
     { id: 'fonctionnaires', name: 'Agents publics', mood: 0.05, w: { confiance: 0.2, education: 0.2, sante: 0.2 }, ideo: { econ: -0.5, social: -0.2, eco: 0.2 } },
-    { id: 'ruraux', name: 'Ruraux', mood: -0.05, w: { agriculture: 0.3, industrie: 0.1, energie: 0.1, economie: 0.15, sante: 0.25, emploi: 0.2, cohesion: 0.15, infrastructures: 0.2 }, ideo: { econ: 0.2, social: 0.5, eco: -0.3 } },
-    { id: 'familles', name: 'Familles', mood: 0.00, w: { pouvoir_achat: 0.2, natalite: 0.25, logement: 0.3, education: 0.3, sante: 0.2, securite: 0.1 }, ideo: { econ: -0.1, social: 0.3, eco: 0.1 } },
-    { id: 'precaires', name: 'Précaires', mood: -0.15, w: { pouvoir_achat: 0.35, egalite: 0.45, emploi: 0.35, logement: 0.35 }, ideo: { econ: -0.9, social: 0, eco: 0 } }
+    { id: 'ruraux', name: 'Ruraux', mood: -0.05, w: { climat: 0.1, agriculture: 0.3, industrie: 0.1, energie: 0.1, economie: 0.15, sante: 0.25, emploi: 0.2, cohesion: 0.15, infrastructures: 0.2 }, ideo: { econ: 0.2, social: 0.5, eco: -0.3 } },
+    { id: 'familles', name: 'Familles', mood: 0.00, w: { mobilite: 0.1, pouvoir_achat: 0.2, natalite: 0.25, logement: 0.3, education: 0.3, sante: 0.2, securite: 0.1 }, ideo: { econ: -0.1, social: 0.3, eco: 0.1 } },
+    { id: 'precaires', name: 'Précaires', mood: -0.15, w: { mobilite: 0.12, pouvoir_achat: 0.35, egalite: 0.45, emploi: 0.35, logement: 0.35 }, ideo: { econ: -0.9, social: 0, eco: 0 } }
   ];
 
   // ---------------------------------------------------------------------------
@@ -486,6 +547,13 @@
   //  capital, loyalty, rate (prime de taux temporaire)
   // ---------------------------------------------------------------------------
   const DILEMMAS = [
+    { id: 'conference_salariale', title: 'Conférence salariale', text: 'L’inflation a rongé les fiches de paie. Les syndicats exigent un coup de pouce général aux salaires ; le patronat menace de geler les embauches.',
+      cond: s => s.macro && s.macro.infl > 0.028,
+      options: [
+        { label: 'Hausse générale négociée', hint: 'Pouvoir d’achat +, compétitivité −', fx: { ind: { pouvoir_achat: 0.04, competitivite: -0.02 }, macro: { infl: 0.004 }, grp: { ouvriers: 0.10, classeMoyenne: 0.05, entrepreneurs: -0.08 } } },
+        { label: 'Prime défiscalisée', hint: '−4 Md€', fx: { money: -4, ind: { pouvoir_achat: 0.02 }, grp: { ouvriers: 0.04, entrepreneurs: 0.02 } } },
+        { label: 'Refuser', hint: 'Risque de grève', fx: { ind: { economie: -0.015, confiance: -0.02 }, grp: { ouvriers: -0.12, fonctionnaires: -0.06, entrepreneurs: 0.05 } } }
+      ] },
     { id: 'greve_transports', title: 'Grève des cheminots', text: 'Les syndicats du rail réclament une revalorisation salariale. Le trafic est interrompu depuis cinq jours.',
       options: [
         { label: 'Accorder la hausse', hint: '−6 Md€', fx: { money: -6, grp: { ouvriers: 0.15, fonctionnaires: 0.20, entrepreneurs: -0.08 } } },
@@ -888,6 +956,14 @@
     fonction_publique: [0, 9.5, 0.05, ' M', 'Agents publics (millions)'],
     urbanisme: [200000, 700000, 10000, ' permis/an', 'Permis de construire délivrés'],
     automobile: [0, 6, 0.1, ' Md€/an', 'Aides à la filière automobile'],
+    tourisme: [0, 3, 0.1, ' Md€/an', 'Promotion et accueil touristique'],
+    tech: [0, 10, 0.1, ' Md€/an', 'Plan numérique et IA'],
+    apprentissage: [200000, 1200000, 10000, ' apprentis', 'Apprentis formés'],
+    pharma: [10, 90, 1, ' %', 'Médicaments essentiels produits dans le pays'],
+    defense: [0, 5, 0.05, ' % du PIB', 'Budget de la défense'],
+    adaptation: [0, 10, 0.1, ' Md€/an', 'Adaptation au climat'],
+    finance: [4, 20, 0.5, ' %', 'Fonds propres exigés des banques'],
+    dette: [2, 15, 0.5, ' ans', 'Durée moyenne de la dette'],
     startups: [0, 10, 0.1, ' Md€/an', 'Fonds public de capital-risque'],
     numerique: [0, 100, 1, ' %', 'Démarches faisables en ligne']
   };
@@ -906,6 +982,13 @@
     salaire_minimum: { exportations: -0.03, automobile: -0.02, entreprises: -0.03 }, recherche: { exportations: 0.02, entreprises: 0.05 }, normes_env: { automobile: -0.12 }, taxe_carbone: { automobile: -0.06 },
     nationalisations: { automobile: 0.03 }, droit_travail: { automobile: -0.03, entreprises: -0.08 }, universites: { entreprises: 0.04 }, numerique: { entreprises: 0.06 },
     impot_fortune: { entreprises: -0.04 }, revenu_base: { entreprises: 0.03 }, temps_travail: { entreprises: -0.03 }
+  };
+  const EXTRA_FX3 = {
+    transports: { tourisme: 0.04 }, infrastructures: { tourisme: 0.03, climat: 0.05 }, protectionnisme: { tourisme: -0.02 }, police: { tourisme: 0.02 },
+    numerique: { tech: 0.10 }, universites: { tech: 0.06, mobilite: 0.05 }, recherche: { tech: 0.04, aeronautique: 0.04, medicaments: 0.04 }, startups: { tech: 0.05 },
+    aides_entreprises: { aeronautique: 0.03 }, nationalisations: { aeronautique: 0.02 }, impot_societes: { medicaments: -0.04 },
+    normes_env: { climat: 0.05 }, renouvelables: { climat: 0.02 }, urbanisme: { climat: -0.05 }, agriculture: { climat: 0.03 },
+    ecoles: { mobilite: 0.10 }, creches: { mobilite: 0.06 }, allocations_familiales: { mobilite: 0.03 }, logement_social: { mobilite: 0.04 }, impot_fortune: { mobilite: 0.03 }
   };
   // risques de censure par le Conseil constitutionnel (niveau au-delà / en deçà duquel la loi est fragile)
   const CC_RISK = {
@@ -1123,6 +1206,175 @@
     { id: 'made_in', host: 'protectionnisme', name: 'Préférence nationale dans la commande publique', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 7, lag: 0.4, axis: { econ: -0.3, social: 0.4 },
       desc: 'L’État achète d’abord national : un débouché sûr pour l’industrie, des achats plus chers et une entorse aux règles de l’Union.',
       money: -2, rel: { union: -0.05 }, fx: { industrie: 0.02, automobile: 0.01, exportations: -0.01 }, grp: { ouvriers: 0.04, conservateurs: 0.03, entrepreneurs: -0.01 } }
+,
+    // Tourisme
+    { id: 'taxe_sejour', host: 'tourisme', name: 'Taxe de séjour', min: 0, max: 10, step: 0.5, start: 1.5, unit: ' €/nuit', span: 3, pc: 4, lag: 0.6, axis: { econ: -0.2 },
+      desc: 'Rapporte aux communes et à l’État, mais renchérit le séjour : au-delà de quelques euros, les touristes vont ailleurs.',
+      money: 0.6, fx: { tourisme: -0.005 }, grp: { entrepreneurs: -0.004 } },
+    { id: 'visas_tour', host: 'tourisme', name: 'Visas facilités pour les touristes', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.5, axis: { social: -0.3 },
+      desc: 'Des visas en ligne en quelques jours pour les visiteurs des pays émergents : plus de touristes, des contrôles allégés.',
+      fx: { tourisme: 0.03, securite: -0.004 }, rel: { sud: 0.04 }, grp: { entrepreneurs: 0.02, conservateurs: -0.02 } },
+    { id: 'quotas_sites', host: 'tourisme', name: 'Quotas sur les sites saturés', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 4, lag: 0.5, axis: { eco: 0.4 },
+      desc: 'Réservation obligatoire, jauges, interdiction des paquebots géants : les lieux respirent, les recettes baissent un peu.',
+      fx: { environnement: 0.008, tourisme: -0.01, cohesion: 0.004 }, grp: { ecologistes: 0.03, entrepreneurs: -0.02 } },
+    { id: 'evenement', host: 'tourisme', name: 'Grand événement international', min: 0, max: 2, step: 1, start: 0, span: 1, pc: 10, lag: 1, axis: {},
+      desc: 'Une vitrine pour le pays et un héritage d’infrastructures, au prix d’années de chantier et de dépassements de budget.',
+      opts: [
+        { name: 'Aucun', desc: 'Pas de candidature.' },
+        { name: 'Exposition universelle', desc: 'Six mois de visiteurs du monde entier et un nouveau quartier.', years: 3, trans: 3, fx: { tourisme: 0.06, infrastructures: 0.02, confiance: 0.01 }, grp: { entrepreneurs: 0.03 } },
+        { name: 'Jeux olympiques', desc: 'La plus grande vitrine du monde : transports, logements, stades… et une facture qui grimpe toujours.', years: 4, trans: 7, fx: { tourisme: 0.10, infrastructures: 0.04, confiance: 0.02, cohesion: 0.02 }, grp: { jeunes: 0.04, entrepreneurs: 0.04, ecologistes: -0.03 } }
+      ] },
+    // Numérique et IA
+    { id: 'fibre', host: 'tech', name: 'Couverture en fibre optique', min: 60, max: 100, step: 5, start: 80, unit: ' %', span: 15, pc: 5, lag: 0.15, axis: { econ: -0.1 },
+      desc: 'Jusqu’au dernier hameau : télétravail, entreprises et services publics en ligne partout.',
+      money: -0.15, fx: { tech: 0.002, cohesion: 0.0004 }, grp: { ruraux: 0.0015 } },
+    { id: 'taxe_gafa', host: 'tech', name: 'Taxe sur les géants du numérique', min: 0, max: 10, step: 0.5, start: 3, unit: ' %', span: 4, pc: 6, lag: 0.6, axis: { econ: -0.5 },
+      desc: 'Taxer le chiffre d’affaires des plateformes étrangères. La Fédération atlantique menace de représailles commerciales.',
+      money: 0.25, rel: { atlantique: -0.012 }, fx: { tech: -0.001 }, grp: { progressistes: 0.004, ouvriers: 0.002 } },
+    { id: 'cloud', host: 'tech', name: 'Cloud souverain obligatoire pour l’État', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.3, axis: { social: 0.2 },
+      desc: 'Les données publiques hébergées par des entreprises nationales : plus sûr, plus cher, une filière qui se développe.',
+      money: -1, cyber: 0.15, rel: { atlantique: -0.03 }, fx: { tech: 0.012 }, grp: { conservateurs: 0.01 } },
+    { id: 'regul_ia', host: 'tech', name: 'Encadrement de l’intelligence artificielle', min: 0, max: 100, step: 10, start: 30, unit: ' %', span: 40, pc: 6, lag: 0.5, axis: { econ: -0.4, social: -0.1 },
+      desc: 'Plus d’encadrement protège les emplois, les données et les libertés, mais ralentit la diffusion de l’IA et ses gains de productivité.',
+      ai: -0.002, fx: { libertes: 0.0003 }, grp: { progressistes: 0.001, entrepreneurs: -0.0015 } },
+    { id: 'reconversion', host: 'tech', name: 'Reconversion des métiers menacés par l’IA', min: 0, max: 5, step: 0.5, start: 0.5, unit: ' Md€/an', span: 2, pc: 5, lag: 0.3, axis: { econ: -0.3 },
+      desc: 'Former comptables, secrétaires, traducteurs, développeurs… avant que l’IA ne les remplace.',
+      money: -1, fx: { education: 0.002 }, grp: { classeMoyenne: 0.006, ouvriers: 0.003 } },
+    // Apprentissage et emploi
+    { id: 'metiers_tension', host: 'apprentissage', name: 'Titre de séjour pour les métiers en tension', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 7, lag: 0.5, axis: { social: -0.4, econ: 0.3 },
+      desc: 'Régulariser et faire venir des travailleurs dans le bâtiment, la restauration, le soin : les postes se pourvoient, le débat sur l’immigration s’enflamme.',
+      fx: { emploi: 0.008, economie: 0.008, cohesion: -0.006 }, grp: { conservateurs: -0.04, entrepreneurs: 0.04 } },
+    { id: 'seniors', host: 'apprentissage', name: 'Aide à l’embauche des seniors', min: 0, max: 3, step: 0.5, start: 0, unit: ' Md€/an', span: 1.5, pc: 4, lag: 0.4, axis: { econ: -0.2 },
+      desc: 'Une prime pour recruter les plus de 55 ans, souvent écartés malgré le recul de l’âge de départ.',
+      money: -1, fx: { emploi: 0.005 }, grp: { classeMoyenne: 0.004, ouvriers: 0.004 } },
+    { id: 'teletravail', host: 'droit_travail', name: 'Droit au télétravail', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.4, axis: { econ: -0.2, social: -0.2 },
+      desc: 'Deux jours par semaine pour qui le demande : moins de trajets, des centres-villes de bureaux plus vides, un exode vers les villes moyennes.',
+      fx: { environnement: 0.004, pouvoir_achat: 0.004, logement: 0.004 }, grp: { classeMoyenne: 0.04, jeunes: 0.03, entrepreneurs: -0.02 } },
+    { id: 'detaches', host: 'droit_travail', name: 'Encadrement strict du travail détaché', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.4, axis: { econ: -0.4, social: 0.3 },
+      desc: 'Mêmes salaires et mêmes cotisations pour les travailleurs envoyés par des entreprises étrangères : fin du dumping, chantiers plus chers.',
+      rel: { union: -0.03 }, fx: { emploi: 0.004, competitivite: -0.004 }, grp: { ouvriers: 0.04, entrepreneurs: -0.02 } },
+    { id: 'egalite_salariale', host: 'droit_travail', name: 'Sanctions contre l’inégalité salariale femmes-hommes', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.3, axis: { social: -0.4 },
+      desc: 'Amendes pour les entreprises qui paient moins les femmes à poste égal.',
+      fx: { egalite: 0.012, entreprises: -0.004 }, grp: { progressistes: 0.04, familles: 0.02, entrepreneurs: -0.02 } },
+    { id: 'semaine4', host: 'temps_travail', name: 'Semaine de quatre jours possible', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 6, lag: 0.4, axis: { econ: -0.3 },
+      desc: 'Le même temps de travail en quatre jours, si l’entreprise et les salariés le veulent : plus de bien-être, une organisation à revoir.',
+      fx: { sante: 0.006, competitivite: -0.003, natalite: 0.004 }, grp: { jeunes: 0.04, classeMoyenne: 0.03, entrepreneurs: -0.02 } },
+    // Inégalités
+    { id: 'successions', host: 'impot_fortune', name: 'Taux maximal sur les successions', min: 0, max: 60, step: 5, start: 45, unit: ' %', span: 20, pc: 7, lag: 0.6, axis: { econ: -0.8 },
+      desc: 'L’impôt le plus impopulaire et le plus efficace contre les inégalités de naissance.',
+      money: 0.3, fx: { egalite: 0.001, mobilite: 0.0012 }, grp: { classeMoyenne: -0.002, retraites: -0.002, entrepreneurs: -0.002, progressistes: 0.002 } },
+    { id: 'min_vieillesse', host: 'pensions', name: 'Minimum vieillesse', min: 800, max: 1400, step: 25, start: 1000, unit: ' €/mois', span: 200, pc: 6, lag: 0.6, axis: { econ: -0.6 },
+      desc: 'Le revenu garanti des retraités les plus pauvres, souvent des femmes aux carrières hachées.',
+      money: -0.008, fx: { egalite: 0.00006 }, grp: { retraites: 0.0002, precaires: 0.0001 } },
+    { id: 'rsa', host: 'chomage', name: 'Revenu minimum (RSA)', min: 400, max: 900, step: 25, start: 600, unit: ' €/mois', span: 150, pc: 6, lag: 0.6, axis: { econ: -0.7 },
+      desc: 'Le filet de dernier recours. Plus haut, il réduit la pauvreté ; trop proche du salaire minimum, il décourage la reprise d’emploi.',
+      money: -0.025, fx: { egalite: 0.0002, emploi: -0.00005, pouvoir_achat: 0.00005 }, grp: { precaires: 0.0004, conservateurs: -0.0001 } },
+    // Santé
+    { id: 'tabac', host: 'prevention', name: 'Prix du paquet de cigarettes', min: 8, max: 20, step: 0.5, start: 12, unit: ' €', span: 4, pc: 4, lag: 0.6, axis: { social: -0.1 },
+      desc: 'Chaque euro de plus fait arrêter des fumeurs… et prospérer la contrebande.',
+      money: 0.5, fx: { sante: 0.003, securite: -0.0008 }, grp: { precaires: -0.003, ouvriers: -0.002 } },
+    { id: 'taxe_sucre', host: 'prevention', name: 'Taxe sur les boissons sucrées', min: 0, max: 40, step: 2, start: 4, unit: ' c/L', span: 15, pc: 4, lag: 0.5, axis: { social: -0.1 },
+      desc: 'Pousse les industriels à réduire le sucre ; touche d’abord les ménages modestes.',
+      money: 0.05, fx: { sante: 0.0004 }, grp: { precaires: -0.0005 } },
+    { id: 'internat', host: 'hopital', name: 'Jeunes médecins envoyés dans les déserts médicaux', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 6, lag: 0.4, axis: { social: 0.2 },
+      desc: 'Une année obligatoire là où l’on manque de médecins : les campagnes respirent, les internes protestent.',
+      money: -0.3, fx: { sante: 0.008 }, grp: { ruraux: 0.05, retraites: 0.02, jeunes: -0.02 } },
+    { id: 'franchises', host: 'hopital', name: 'Franchises médicales', min: 0, max: 200, step: 10, start: 50, unit: ' €/an', span: 50, pc: 5, lag: 0.6, axis: { econ: 0.5 },
+      desc: 'Le reste à payer par patient : responsabilise et rapporte, mais certains renoncent aux soins.',
+      money: 0.04, fx: { sante: -0.00008, egalite: -0.00008 }, grp: { precaires: -0.0003, retraites: -0.0002 } },
+    // Médicaments
+    { id: 'prix_medic', host: 'pharma', name: 'Baisse imposée du prix des médicaments', min: 0, max: 30, step: 2, start: 10, unit: ' %', span: 10, pc: 5, lag: 0.5, axis: { econ: -0.4 },
+      desc: 'La Sécurité sociale économise, mais les laboratoires délaissent un marché peu rentable : les pénuries s’aggravent.',
+      money: 0.5, fx: { medicaments: -0.003 }, grp: { retraites: 0.001 } },
+    { id: 'stocks', host: 'pharma', name: 'Stocks stratégiques', min: 0, max: 6, step: 0.5, start: 2, unit: ' mois', span: 2, pc: 4, lag: 0.3, axis: {},
+      desc: 'Masques, vaccins, antibiotiques, médicaments essentiels : de quoi tenir lors d’une crise.',
+      money: -0.3, grp: { retraites: 0.003 } },
+    { id: 'biotech', host: 'pharma', name: 'Fonds biotech et essais cliniques', min: 0, max: 3, step: 0.5, start: 0.5, unit: ' Md€/an', span: 1, pc: 4, lag: 0.25, axis: { econ: 0.2 },
+      desc: 'Financer les jeunes pousses de la santé et accélérer les essais cliniques.',
+      money: -1, fx: { medicaments: 0.012, innovation: 0.004, entreprises: 0.003 }, grp: { entrepreneurs: 0.006 } },
+    // Défense
+    { id: 'armes', host: 'defense', name: 'Exportations d’armes autorisées', min: 0, max: 100, step: 10, start: 50, unit: ' %', span: 40, pc: 6, lag: 0.4, axis: { social: 0.3, econ: 0.2 },
+      desc: 'Plus de licences : des usines qui tournent et des alliés armés… parfois au service de régimes douteux.',
+      rel: { sud: 0.001, orient: 0.0005 }, fx: { aeronautique: 0.0018, exportations: 0.0005 }, grp: { ouvriers: 0.0008, progressistes: -0.002 } },
+    { id: 'spatial', host: 'defense', name: 'Programme spatial', min: 0, max: 6, step: 0.5, start: 2.5, unit: ' Md€/an', span: 2, pc: 5, lag: 0.2, axis: { econ: -0.1 },
+      desc: 'Lanceurs, satellites, constellation souveraine : de la recherche de pointe et de l’indépendance.',
+      money: -1, cyber: 0.02, fx: { innovation: 0.004, aeronautique: 0.006, tech: 0.002 }, grp: { jeunes: 0.003 } },
+    { id: 'service', host: 'defense', name: 'Service national', min: 0, max: 2, step: 1, start: 0, span: 1, pc: 9, lag: 1, axis: {},
+      desc: 'Brasser la jeunesse sous l’uniforme : cohésion et réserve militaire, au prix d’un an de la vie des jeunes.',
+      opts: [
+        { name: 'Pas de service', desc: 'Armée de métier uniquement.' },
+        { name: 'Service volontaire', desc: 'Quelques mois proposés aux jeunes qui le souhaitent.', years: 1, trans: 1, money: -1, fx: { cohesion: 0.02, securite: 0.005 }, grp: { conservateurs: 0.04, jeunes: 0.01 }, axis: { social: 0.3 } },
+        { name: 'Service militaire obligatoire', desc: 'Toute une classe d’âge sous les drapeaux pendant un an.', years: 2, trans: 3, money: -4, fx: { cohesion: 0.05, securite: 0.02, emploi: -0.005 }, grp: { conservateurs: 0.10, jeunes: -0.10, progressistes: -0.05 }, axis: { social: 0.8 } }
+      ] },
+    { id: 'opex', host: 'defense', name: 'Soldats engagés à l’étranger', min: 0, max: 10, step: 1, start: 3, unit: ' 000', span: 4, pc: 6, lag: 0.5, axis: { social: 0.3 },
+      desc: 'Lutter contre le terrorisme à sa source et tenir ses alliances, au risque d’être ciblé en retour.',
+      money: -0.4, rel: { atlantique: 0.01, union: 0.004 }, grp: { conservateurs: 0.003, progressistes: -0.004 } },
+    { id: 'cyber', host: 'surveillance', name: 'Cyberdéfense', min: 0, max: 3, step: 0.25, start: 0.5, unit: ' Md€/an', span: 1, pc: 4, lag: 0.3, axis: {},
+      desc: 'Protéger hôpitaux, administrations et entreprises contre les rançongiciels et l’espionnage.',
+      money: -1, cyber: 0.25, grp: { entrepreneurs: 0.004 } },
+    // Sécurité
+    { id: 'prisons', host: 'severite_penale', name: 'Places de prison', min: 50000, max: 100000, step: 2000, start: 62000, unit: ' places', span: 10000, pc: 5, lag: 0.08, axis: { social: 0.5 },
+      desc: 'Construire des prisons prend des années. Sans places, des peines plus lourdes entassent les détenus et nourrissent la récidive.',
+      money: -0.00012, grp: { conservateurs: 0.000003 } },
+    { id: 'proximite', host: 'police', name: 'Police de proximité', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.3, axis: { social: -0.2 },
+      desc: 'Des policiers qui connaissent le quartier : moins de cambriolages et de tensions, plus de confiance.',
+      money: -1, fx: { securite: 0.012, confiance: 0.008, cohesion: 0.005 }, grp: { retraites: 0.02, progressistes: 0.02 } },
+    // Banques et finance
+    { id: 'ttf', host: 'finance', name: 'Taxe sur les transactions financières', min: 0, max: 1, step: 0.05, start: 0.3, unit: ' %', span: 0.4, pc: 5, lag: 0.6, axis: { econ: -0.6 },
+      desc: 'Une taxe sur chaque achat d’action : rapporte et freine la spéculation, mais une partie des transactions part à l’étranger.',
+      money: 6, fx: { finance: 0.02, entreprises: -0.02 }, grp: { progressistes: 0.03, entrepreneurs: -0.03 } },
+    { id: 'livret', host: 'finance', name: 'Taux du livret d’épargne populaire', min: 0, max: 6, step: 0.25, start: 2.5, unit: ' %', span: 2, pc: 4, lag: 0.8, axis: { econ: -0.2 },
+      desc: 'Rémunère l’épargne des ménages… et finance le logement social, qui devient plus cher quand le taux monte.',
+      housing: { build: -0.015 }, fx: { pouvoir_achat: 0.004, economie: -0.003 }, grp: { retraites: 0.012, classeMoyenne: 0.004 } },
+    { id: 'separation', host: 'finance', name: 'Séparer banques de dépôt et d’affaires', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 7, lag: 0.3, axis: { econ: -0.6 },
+      desc: 'L’épargne des ménages à l’abri des paris des salles de marché : moins de risque, un peu moins de crédit.',
+      fx: { finance: 0.05, economie: -0.008 }, grp: { progressistes: 0.05, entrepreneurs: -0.03 } },
+    { id: 'impatries', host: 'finance', name: 'Avantages fiscaux pour les financiers étrangers', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.4, axis: { econ: 0.7 },
+      desc: 'Attirer banques et fonds après les crises des places voisines : des emplois très qualifiés, une image de paradis fiscal.',
+      money: -0.5, fx: { entreprises: 0.01, economie: 0.006, egalite: -0.005 }, grp: { entrepreneurs: 0.03, progressistes: -0.03 } },
+    // Dette
+    { id: 'indexee', host: 'dette', name: 'Part de la dette indexée sur l’inflation', min: 0, max: 30, step: 2, start: 10, unit: ' %', span: 10, pc: 3, lag: 0.15, axis: {},
+      desc: 'Moins chère quand l’inflation est basse, très chère quand elle flambe.', grp: {} },
+    { id: 'regle_or', host: 'dette', name: 'Règle d’or budgétaire', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 8, lag: 1, axis: { econ: 0.5 },
+      desc: 'Interdire un déficit au-delà de 3 % du PIB : les marchés et l’Union sont rassurés, mais chaque dépassement vous coûte en crédibilité.',
+      rel: { union: 0.05 }, fx: { confiance: 0.01 }, grp: { entrepreneurs: 0.03, conservateurs: 0.02, progressistes: -0.02 } },
+    // Adaptation
+    { id: 'eau', host: 'adaptation', name: 'Retenues d’eau et réseaux', min: 0, max: 4, step: 0.5, start: 0.5, unit: ' Md€/an', span: 1.5, pc: 4, lag: 0.2, axis: { eco: -0.2 },
+      desc: 'Bassines pour l’irrigation, réparation des fuites, réutilisation des eaux usées : l’agriculture tient les sécheresses, les écologistes contestent les bassines.',
+      money: -1, fx: { agriculture: 0.008, climat: 0.01 }, grp: { ruraux: 0.01, ecologistes: -0.006 } },
+    { id: 'forets', host: 'adaptation', name: 'Forêts et prévention des incendies', min: 0, max: 3, step: 0.25, start: 0.3, unit: ' Md€/an', span: 1, pc: 4, lag: 0.15, axis: { eco: 0.4 },
+      desc: 'Pompiers, débroussaillage, replantation d’essences résistantes.',
+      money: -1, fx: { climat: 0.012, environnement: 0.005 }, grp: { ruraux: 0.006, ecologistes: 0.006 } },
+    { id: 'digues', host: 'adaptation', name: 'Digues et zones inondables inconstructibles', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 6, lag: 0.2, axis: { eco: 0.3 },
+      desc: 'Protéger les côtes et les vallées, et interdire de construire là où l’eau reviendra.',
+      money: -1.5, housing: { build: -0.02 }, fx: { climat: 0.03 }, grp: { ruraux: 0.01, entrepreneurs: -0.01 } },
+    // Choix de société
+    { id: 'fin_de_vie', host: 'hopital', name: 'Fin de vie', min: 0, max: 1, step: 1, start: 0, span: 1, pc: 8, lag: 1, axis: {}, society: true,
+      desc: 'Une question de conscience qui divise chaque camp.',
+      opts: [
+        { name: 'Soins palliatifs seulement', desc: 'L’aide active à mourir reste interdite.' },
+        { name: 'Aide à mourir encadrée', desc: 'Pour les malades incurables qui le demandent, sous contrôle médical.', years: 1, trans: 0, fx: { libertes: 0.02 }, grp: { progressistes: 0.08, conservateurs: -0.08, retraites: 0.01 }, axis: { social: -0.6 } }
+      ] },
+    { id: 'cannabis', host: 'severite_penale', name: 'Cannabis', min: 0, max: 2, step: 1, start: 0, span: 1, pc: 8, lag: 1, axis: {}, society: true,
+      desc: 'La prohibition nourrit les trafics ; la légalisation banalise un produit nocif.',
+      opts: [
+        { name: 'Interdiction et amendes', desc: 'Le régime actuel.' },
+        { name: 'Dépénalisation de l’usage', desc: 'Plus de poursuites pour les consommateurs ; la vente reste interdite.', years: 1, trans: 0, fx: { libertes: 0.01 }, grp: { jeunes: 0.04, progressistes: 0.03, conservateurs: -0.05 }, axis: { social: -0.4 } },
+        { name: 'Légalisation encadrée', desc: 'Vente par des boutiques agréées, taxée et contrôlée : le trafic recule, la consommation un peu moins.', years: 1, trans: 0, money: 2, fx: { libertes: 0.02, securite: 0.01, sante: -0.005 }, grp: { jeunes: 0.08, progressistes: 0.05, conservateurs: -0.10, retraites: -0.04 }, axis: { social: -0.7 } }
+      ] },
+    { id: 'vote16', host: 'participation', name: 'Droit de vote à 16 ans', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 7, lag: 1, axis: { social: -0.3 }, society: true,
+      desc: 'Faire entrer les lycéens dans la vie démocratique.',
+      fx: { confiance: 0.005 }, grp: { jeunes: 0.05, conservateurs: -0.03 } },
+    { id: 'laicite', host: 'ecoles', name: 'Signes religieux', min: 0, max: 2, step: 1, start: 0, span: 1, pc: 8, lag: 1, axis: {}, society: true,
+      desc: 'Jusqu’où la neutralité religieuse doit-elle s’étendre ?',
+      opts: [
+        { name: 'Règles actuelles', desc: 'Interdits à l’école et pour les agents publics.' },
+        { name: 'Les interdire aussi à l’université', desc: 'Une laïcité étendue aux étudiants majeurs.', years: 1, trans: 0, fx: { cohesion: 0.01, libertes: -0.02 }, grp: { conservateurs: 0.06, progressistes: -0.05 }, axis: { social: 0.6 } },
+        { name: 'Les autoriser aux lycéens majeurs', desc: 'Une laïcité assouplie.', years: 1, trans: 0, fx: { cohesion: -0.01, libertes: 0.02 }, grp: { progressistes: 0.04, conservateurs: -0.07 }, axis: { social: -0.5 } }
+      ] },
+    { id: 'uniforme', host: 'ecoles', name: 'Uniforme à l’école', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.5, axis: { social: 0.5 }, society: true,
+      desc: 'Effacer les marques et les différences de milieu… ou une nostalgie coûteuse.',
+      money: -0.5, fx: { cohesion: 0.006, education: 0.002 }, grp: { conservateurs: 0.04, familles: 0.01, progressistes: -0.02 } }
   ];
 
   // ---------------------------------------------------------------------------
@@ -1168,6 +1420,15 @@
   SYNERGIES.push({ id: 'startups_capital', pols: ['startups', 'universites'], names: ['Des diplômés qui créent leur entreprise', 'Des startups sans talents formés'],
     desc: 'L’argent public pour les startups ne sert que s’il y a des ingénieurs et des chercheurs à embaucher.',
     f: s => (s.eff.startups - 0.2) * (s.eff.universites - 0.35) * 8, fx: { entreprises: 0.08, innovation: 0.05 }, grp: { jeunes: 0.03 } });
+  SYNERGIES.push({ id: 'ia_reconversion', pols: ['tech'], names: ['L’IA crée plus d’emplois qu’elle n’en détruit', 'L’IA remplace des emplois sans reconversion'],
+    desc: 'L’intelligence artificielle fait gagner en productivité, mais supprime des tâches. Avec un effort de reconversion, les salariés passent aux nouveaux métiers ; sans, ils pointent au chômage.',
+    f: s => s.macro && s.macro.ai !== undefined && s.levEff ? clamp01b((s.macro.ai - 0.15) * (s.levEff.reconversion - 2) * 1.2) : 0, fx: { emploi: 0.10, egalite: 0.04 }, grp: { classeMoyenne: 0.05 } });
+  SYNERGIES.push({ id: 'livret_logement', pols: ['finance', 'logement_social'], names: ['Logement social financé à bon compte', 'Un livret cher renchérit le logement social'],
+    desc: 'Le logement social est financé par l’épargne des livrets : plus leur taux est élevé, plus construire coûte cher aux bailleurs.',
+    f: s => s.levEff ? -(s.levEff.livret - 2.5) * s.eff.logement_social * 0.8 : 0, fx: { logement: 0.06 }, grp: {} });
+  SYNERGIES.push({ id: 'tourisme_greves', pols: ['tourisme', 'transports'], names: ['Des transports qui amènent les touristes', 'Touristes bloqués par des transports défaillants'],
+    desc: 'Un touriste qui arrive par le train ou l’avion a besoin de transports fiables jusqu’à sa destination.',
+    f: s => (s.eff.transports - 0.45) * (s.eff.tourisme + 0.3) * 3, fx: { tourisme: 0.08 }, grp: {} });
   function clamp01b(v) { return Math.max(-1, Math.min(1, v)); }
 
   // ---------------------------------------------------------------------------
@@ -1193,8 +1454,8 @@
   // Sensibilité des régions à l'état du pays : une région industrielle suit l'industrie, une région agricole l'agriculture
   const REG_IND = {
     capitale: { logement: 0.25, competitivite: 0.10, innovation: 0.08, entreprises: 0.12 }, nord: { industrie: 0.30, emploi: 0.20, automobile: 0.10 }, est: { industrie: 0.20, securite: 0.12, energie: 0.08, automobile: 0.15 },
-    ouest: { agriculture: 0.12, education: 0.06, logement: 0.06 }, vallee: { agriculture: 0.35, infrastructures: 0.08 }, littoral: { environnement: 0.20, logement: 0.10 },
-    sud: { emploi: 0.18, securite: 0.12, logement: 0.08 }, montagnes: { infrastructures: 0.18, sante: 0.12 }
+    ouest: { agriculture: 0.12, education: 0.06, logement: 0.06 }, vallee: { agriculture: 0.35, infrastructures: 0.08 }, littoral: { environnement: 0.20, logement: 0.10, tourisme: 0.20, climat: 0.08 },
+    sud: { emploi: 0.18, securite: 0.12, logement: 0.08, aeronautique: 0.12, tourisme: 0.10, climat: 0.10 }, montagnes: { infrastructures: 0.18, sante: 0.12, tourisme: 0.12, climat: 0.08 }
   };
   // Mécanismes en chaîne, expliqués au joueur dans la fiche de chaque indicateur
   const MECHANISMS = {
@@ -1211,7 +1472,7 @@
     entreprises: ['Innovation et compétitivité : les startups d’aujourd’hui sont les grandes entreprises de demain.', 'Emploi : les jeunes entreprises créent l’essentiel des nouveaux postes.', 'Défaillances : quand les taux montent, les jeunes entreprises tombent les premières.']
   };
 
-  POLICIES.forEach(p => { if (EXTRA_FX[p.id]) Object.assign(p.fx, EXTRA_FX[p.id]); if (EXTRA_FX2[p.id]) Object.assign(p.fx, EXTRA_FX2[p.id]); if (UNITS[p.id]) p.u = UNITS[p.id]; if (CC_RISK[p.id]) p.cc = CC_RISK[p.id]; });
+  POLICIES.forEach(p => { if (EXTRA_FX[p.id]) Object.assign(p.fx, EXTRA_FX[p.id]); if (EXTRA_FX2[p.id]) Object.assign(p.fx, EXTRA_FX2[p.id]); if (EXTRA_FX3[p.id]) Object.entries(EXTRA_FX3[p.id]).forEach(([k, v]) => { p.fx[k] = (p.fx[k] || 0) + v; }); if (UNITS[p.id]) p.u = UNITS[p.id]; if (CC_RISK[p.id]) p.cc = CC_RISK[p.id]; });
 
   // Ministères (catégories) et groupes qui ressentent les coupes de la loi de finances
   const BUDGET_GROUPS = {
@@ -1220,7 +1481,7 @@
   };
   const RATINGS = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B'];
 
-  const DATA = { LEVERS, SYNERGIES, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
