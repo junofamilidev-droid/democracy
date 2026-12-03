@@ -977,7 +977,7 @@
     anticorruption: [0, 3, 0.05, ' Md€/an', 'Budget des autorités de contrôle'],
     participation: [0, 10, 1, ' /an', 'Conventions citoyennes par an'],
     fonction_publique: [0, 9.5, 0.05, ' M', 'Agents publics (millions)'],
-    urbanisme: [200000, 700000, 10000, ' permis/an', 'Permis de construire délivrés'],
+    urbanisme: [70000, 1000000, 10000, ' permis/an', 'Permis de construire délivrés'],
     automobile: [0, 6, 0.1, ' Md€/an', 'Aides à la filière automobile'],
     tourisme: [0, 3, 0.1, ' Md€/an', 'Promotion et accueil touristique'],
     tech: [0, 10, 0.1, ' Md€/an', 'Plan numérique et IA'],
@@ -1542,6 +1542,10 @@
   //  tension(s) : 0 = calme, au-delà de 0,5 une grève devient possible ; damage : effets par trimestre de grève
   // ---------------------------------------------------------------------------
   const P0 = id => POLICIES.find(p => p.id === id).start;
+  // niveau auquel la profession s'est habituée : il suit lentement le niveau réel
+  const REF = (s, id) => (s.polRef && s.polRef[id] !== undefined ? s.polRef[id] : P0(id));
+  // baisse des moyens réellement ressentie : budget + relais (numérique, privé), par rapport à ce à quoi on s'est habitué
+  const CUT = (s, id) => s.svcFund && s.svcFund[id] !== undefined ? P0(id) * pos0((s.svcFundRef ? s.svcFundRef[id] : 1) - s.svcFund[id]) : pos0(REF(s, id) - s.pol[id]);
   const lv0 = (s, id) => s.levEff ? s.levEff[id] - (LEVERS.find(l => l.id === id) || { start: 0 }).start : 0;
   const pos0 = v => Math.max(0, v);
   const svcGap = (s, id) => pos0(0.98 - ((s.svc || {})[id] ?? 1));
@@ -1549,19 +1553,19 @@
   const MOVEMENTS = [
     { id: 'soignants', name: 'Soignants', group: 'fonctionnaires', icon: 'hopital', title: 'Grève des soignants',
       text: 'Infirmières et médecins hospitaliers débrayent : urgences en service minimum, opérations reportées. Ils réclament des postes et des moyens.',
-      tension: s => 3 * svcGap(s, 'hopital') + 1.5 * pos0(P0('hopital') - s.pol.hopital) + 1.2 * moodDrop(s, 'fonctionnaires'),
+      tension: s => 3 * svcGap(s, 'hopital') + 1.5 * CUT(s, 'hopital') + 0.5 * moodDrop(s, 'fonctionnaires'),
       damage: { sante: -0.04, confiance: -0.01 }, annoy: { retraites: -0.03 }, concede: { money: -3, pol: { hopital: 0.1 } } },
     { id: 'enseignants', name: 'Enseignants', group: 'fonctionnaires', icon: 'ecoles', title: 'Grève des enseignants',
       text: 'Écoles et collèges fermés à l’appel des syndicats : postes supprimés, salaires gelés, classes surchargées.',
-      tension: s => 3 * svcGap(s, 'ecoles') + 1.5 * pos0(P0('ecoles') - s.pol.ecoles) + 0.02 * pos0(-lv0(s, 'salaires_profs')) + 1.2 * moodDrop(s, 'fonctionnaires'),
+      tension: s => 3 * svcGap(s, 'ecoles') + 1.5 * CUT(s, 'ecoles') + 0.02 * pos0(-lv0(s, 'salaires_profs')) + 1.2 * moodDrop(s, 'fonctionnaires'),
       damage: { education: -0.02 }, annoy: { familles: -0.05, classeMoyenne: -0.02 }, concede: { money: -2, pol: { ecoles: 0.1 } } },
     { id: 'cheminots', name: 'Cheminots', group: 'ouvriers', icon: 'transports', title: 'Grève des transports',
       text: 'Trains, métros et bus à l’arrêt. Les usagers marchent, les entreprises comptent les pertes.',
-      tension: s => 3 * svcGap(s, 'transports') + 1.5 * pos0(P0('transports') - s.pol.transports) + 0.012 * pos0(-lv0(s, 'etat_rail')) + 0.8 * moodDrop(s, 'ouvriers'),
+      tension: s => 3 * svcGap(s, 'transports') + 1.5 * CUT(s, 'transports') + 0.012 * pos0(-lv0(s, 'etat_rail')) + 0.8 * moodDrop(s, 'ouvriers'),
       damage: { economie: -0.03, tourisme: -0.05, pouvoir_achat: -0.01 }, annoy: { classeMoyenne: -0.04, entrepreneurs: -0.04 }, concede: { money: -2, pol: { transports: 0.1 } } },
     { id: 'agents', name: 'Agents publics', group: 'fonctionnaires', icon: 'fonction_publique', title: 'Fonction publique en grève',
       text: 'Préfectures, impôts, mairies : les agents publics protestent contre les suppressions de postes et le recours au privé.',
-      tension: s => 3 * svcGap(s, 'fonction_publique') + 2 * pos0(P0('fonction_publique') - s.pol.fonction_publique) + 0.01 * pos0(lv0(s, 'externalisation')) + 1.2 * moodDrop(s, 'fonctionnaires'),
+      tension: s => 3 * svcGap(s, 'fonction_publique') + 2 * CUT(s, 'fonction_publique') + 0.004 * pos0(lv0(s, 'externalisation')) + 1.2 * moodDrop(s, 'fonctionnaires'),
       damage: { confiance: -0.02, economie: -0.01 }, annoy: { ruraux: -0.02, retraites: -0.02 }, concede: { money: -3, pol: { fonction_publique: 0.1 } } },
     { id: 'agriculteurs', name: 'Agriculteurs', group: 'ruraux', icon: 'agriculture', title: 'Colère agricole',
       text: 'Tracteurs sur les autoroutes, préfectures couvertes de fumier : les agriculteurs dénoncent normes, revenus et concurrence étrangère.',
@@ -1573,7 +1577,7 @@
       damage: { economie: -0.025, securite: -0.02, confiance: -0.03 }, annoy: { classeMoyenne: -0.02, entrepreneurs: -0.03 }, concede: { money: -4, pol: { taxe_carbone: -0.1 } } },
     { id: 'syndicats', name: 'Syndicats', group: 'ouvriers', icon: 'droit_travail', title: 'Grève générale',
       text: 'Les syndicats unis appellent à la grève reconductible : raffineries, ports et usines à l’arrêt.',
-      tension: s => 0.18 * pos0(lv0(s, 'age')) + 0.15 * pos0(lv0(s, 'duree')) + 0.4 * pos0(lv0(s, 'indemnites')) + 1.5 * pos0(P0('droit_travail') - s.pol.droit_travail) + 1.5 * pos0(P0('chomage') - s.pol.chomage) + 1.2 * moodDrop(s, 'ouvriers'),
+      tension: s => 0.18 * pos0(lv0(s, 'age')) + 0.15 * pos0(lv0(s, 'duree')) + 0.4 * pos0(lv0(s, 'indemnites')) + 1.5 * pos0(REF(s, 'droit_travail') - s.pol.droit_travail) + 1.5 * pos0(REF(s, 'chomage') - s.pol.chomage) + 1.2 * moodDrop(s, 'ouvriers'),
       damage: { economie: -0.05, industrie: -0.03, exportations: -0.02, energie: -0.02 }, annoy: { entrepreneurs: -0.06, classeMoyenne: -0.03 }, concede: { money: -5, pol: { salaire_minimum: 0.1 } } }
   ];
   MOVEMENTS.forEach(m => DILEMMAS.push({ id: 'mvt_' + m.id, forced: true, title: m.title, text: m.text, movement: m.id,

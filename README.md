@@ -169,6 +169,13 @@ influence ; cliquer ouvre une fiche pour agir.
   édition spéciale.
 - **Statistiques interactives** : courbes de chaque indicateur avec prévision, soutien par groupe dans le temps,
   budget et dette, boussole politique avec la trajectoire de votre gouvernement.
+- **Réformer sans casser** : une coupe dans un service public compensée par des substituts (cliniques privées,
+  numérique, externalisation, privatisation du rail…) ne provoque plus de grèves à répétition ; les syndicats
+  jugent l’écart de financement réel et s’habituent au nouveau niveau avec le temps.
+- **Capital politique proportionné** : le coût d’une réforme dépend de son ampleur et de la part de la société
+  qui y est hostile ; les petits ajustements coûtent 1 point.
+- **Conseil européen prévisible** : la probabilité affichée est calculée sur les mêmes votes que ceux du scrutin,
+  pays par pays.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure
