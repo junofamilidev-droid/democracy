@@ -100,10 +100,6 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Des mouvements sociaux** : soignants, enseignants, cheminots, agents publics, agriculteurs, automobilistes et
   syndicats accumulent de la tension selon vos choix. Une grève bloque le pays tant qu’elle dure : céder, négocier ou
   tenir bon, avec ses conséquences.
-- **Décrets** : onze actions de l’exécutif sans vote (blocage des prix, prime, remise carburant, gel de crédits, plan
-  d’urgence pour un service, réquisition des grévistes, simplification des normes, contrôles aux frontières, sécurité
-  exceptionnelle, réquisition de logements vacants, moratoire rural). Deux par trimestre, payés en capital, avec des
-  effets secondaires et un risque d’annulation par le Conseil d’État.
 - **Des événements qui naissent de la situation** : émeutes, exode des soignants, faillites, fuite des cerveaux,
   coupures d’électricité, fermetures d’usines, flambée alimentaire, scandale, fuite des capitaux, crise bancaire, attentat,
   cyberattaque. Chacun a un risque calculé à partir de vos choix, annoncé par des signaux faibles puis des alertes ;

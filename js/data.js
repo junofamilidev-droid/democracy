@@ -1556,47 +1556,6 @@
       { label: 'Tenir bon', hint: 'Le mouvement continue, il peut s’essouffler… ou s’étendre', fx: { grp: { [m.group]: -0.08, conservateurs: 0.04 }, strike: 'hold' } }
     ] }));
 
-  // ---------------------------------------------------------------------------
-  // Décrets et actions de l'exécutif : sans vote, immédiats, mais coûteux en capital et parfois annulés par le Conseil d'État
-  //  cap : capital ; money : Md€ une fois (+ = économie) ; dur : trimestres d'effet ; fx/grp/rel : effets pendant la durée
-  //  after : effets secondaires une fois le décret expiré (2 trimestres) ; risk : probabilité d'annulation
-  // ---------------------------------------------------------------------------
-  const DECREES = [
-    { id: 'blocage_prix', name: 'Bloquer les prix de l’énergie et de l’alimentation', icon: 'pouvoir_achat', cap: 5, dur: 4, cd: 8,
-      desc: 'Un soulagement immédiat pour les ménages. Mais producteurs et distributeurs vendent à perte : à la levée du blocage, pénuries et rattrapage.',
-      fx: { pouvoir_achat: 0.05 }, grp: { retraites: 0.05, precaires: 0.06, entrepreneurs: -0.06, ruraux: -0.02 }, infl: -0.01,
-      after: { agriculture: -0.03, industrie: -0.02, energie: -0.02 }, afterLabel: 'Pénuries après le blocage des prix', risk: 0.1, riskText: 'atteinte à la liberté du commerce' },
-    { id: 'prime', name: 'Prime exceptionnelle de pouvoir d’achat', icon: 'salaire_minimum', cap: 2, money: -6, dur: 2, cd: 4,
-      desc: 'Un chèque pour les ménages modestes et moyens. Efficace et populaire… le temps qu’il dure.',
-      fx: { pouvoir_achat: 0.03 }, grp: { ouvriers: 0.04, classeMoyenne: 0.03, precaires: 0.04 }, risk: 0 },
-    { id: 'remise_carburant', name: 'Remise sur le carburant', icon: 'taxe_carbone', cap: 2, money: -5, dur: 3, cd: 6,
-      desc: 'Quelques centimes de moins à la pompe : la France des voitures souffle, les écologistes s’étranglent.',
-      fx: { pouvoir_achat: 0.02, environnement: -0.005 }, grp: { ruraux: 0.06, ouvriers: 0.03, ecologistes: -0.04 }, risk: 0 },
-    { id: 'gel_credits', name: 'Geler des crédits en cours d’année', icon: 'budget', cap: 3, money: 8, dur: 0, cd: 4,
-      desc: 'Bloquer des dépenses votées pour tenir le déficit. Discret, efficace, mais chaque service public perd un peu de ses réserves.',
-      svcAll: -0.02, grp: { fonctionnaires: -0.06 }, risk: 0 },
-    { id: 'renfort', name: 'Plan d’urgence pour un service public', icon: 'hopital', cap: 3, money: -4, dur: 0, cd: 4, target: 'svc',
-      desc: 'Un décret d’avance débloque des crédits sans attendre la loi de finances : recrutements, heures supplémentaires, matériel.',
-      svc: 0.05, grp: {}, risk: 0 },
-    { id: 'requisition', name: 'Réquisitionner les grévistes', icon: 'droit_travail', cap: 6, dur: 2, cd: 4, target: 'strike',
-      desc: 'Obliger les grévistes à reprendre le travail. Le pays redémarre, la colère change de nature.',
-      fx: { libertes: -0.02 }, grp: { progressistes: -0.04, conservateurs: 0.03 }, risk: 0.25, riskText: 'atteinte au droit de grève' },
-    { id: 'simplification_normes', name: 'Ordonnance de simplification des normes', icon: 'startups', cap: 4, dur: 8, cd: 8,
-      desc: 'Supprimer d’un coup des centaines de normes : les entreprises respirent, l’environnement trinque.',
-      fx: { entreprises: 0.03, competitivite: 0.02, environnement: -0.02 }, grp: { entrepreneurs: 0.05, ecologistes: -0.05, ruraux: 0.02 }, risk: 0.2, riskText: 'recul de la protection de l’environnement' },
-    { id: 'frontieres', name: 'Rétablir les contrôles aux frontières', icon: 'immigration', cap: 4, dur: 4, cd: 6,
-      desc: 'Contrôler chaque passage : un signal de fermeté, des files d’attente pour les frontaliers et les camions, une Union agacée.',
-      fx: { securite: 0.02, tourisme: -0.03, exportations: -0.01 }, rel: { union: -0.05 }, grp: { conservateurs: 0.06, progressistes: -0.05 }, risk: 0.15, riskText: 'contraire au droit de l’Union' },
-    { id: 'securite_exc', name: 'Mesures de sécurité exceptionnelles', icon: 'police', cap: 4, dur: 4, cd: 8, cond: 'menace',
-      desc: 'Perquisitions administratives, assignations à résidence, fermeture de lieux suspects.',
-      fx: { securite: 0.04, libertes: -0.04, cohesion: -0.01 }, grp: { conservateurs: 0.06, retraites: 0.03, progressistes: -0.06 }, risk: 0.2, riskText: 'atteinte disproportionnée aux libertés' },
-    { id: 'requisition_logements', name: 'Réquisitionner les logements vacants', icon: 'logement_social', cap: 5, dur: 8, cd: 8,
-      desc: 'Mettre à disposition les logements vides des grands propriétaires. Un geste fort, juridiquement fragile.',
-      fx: { logement: 0.03 }, grp: { precaires: 0.06, jeunes: 0.03, retraites: -0.04, classeMoyenne: -0.02, entrepreneurs: -0.03 }, risk: 0.35, riskText: 'atteinte au droit de propriété' },
-    { id: 'moratoire', name: 'Moratoire sur les fermetures de services en zone rurale', icon: 'ruraux', cap: 3, money: -1.5, dur: 8, cd: 8,
-      desc: 'Plus aucune fermeture de maternité, d’école ou de bureau de poste dans les campagnes tant que dure le moratoire.',
-      fx: { cohesion: 0.01 }, grp: { ruraux: 0.06, retraites: 0.02 }, risk: 0 }
-  ];
 
   // ---------------------------------------------------------------------------
   // Pays voisins simulés : leur économie, leur gouvernement, leurs élections, et les flux qui nous relient
@@ -1680,7 +1639,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, DECREES, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

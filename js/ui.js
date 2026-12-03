@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v17';
+  const SAVE_KEY = 'mandat-save-v18';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -118,7 +118,6 @@
     { id: 'plateau', name: 'Plateau', icon: 'dashboard' },
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
     { id: 'chiffres', name: 'Chiffres clés', icon: 'gauge' },
-    { id: 'decrets', name: 'Décrets', icon: 'laws' },
     { id: 'projets', name: 'Grands projets', icon: 'infrastructures' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
@@ -312,30 +311,6 @@
         <div><div class="label">Lois de l’Union en vigueur</div>${M.euLawsActive(S).length ? `<ul class="clean mech-list">${M.euLawsActive(S).map(P => `<li>${I('check')}<span><b>${esc(P.name)}</b> (adoptée en ${M.quarterLabel(S.euLaws[P.id])})</span></li>`).join('')}</ul>` : '<p class="small muted">Aucune pour l’instant. Le Conseil de l’Union se réunit chaque année.</p>'}</div>
       </div>
     </section>`;
-  }
-
-  // ------------------------------------------------------------------ décrets
-  function viewDecrets() {
-    const list = M.decreeStats(S), used = M.decreesUsed(S);
-    const fxTxt = d => [...Object.entries(d.fx || {}).map(([k, v]) => `${M.IND[k].name} ${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`), ...(d.svc ? [`état du service +${Math.round(d.svc * 100)} %`] : []), ...(d.svcAll ? [`tous les services ${Math.round(d.svcAll * 100)} %`] : [])].join(' · ');
-    const card = d => {
-      const a = d.active, can = d.can;
-      const targets = d.target === 'svc' ? Object.entries(M.SVC).map(([id, sv]) => `<button class="btn sm" data-action="decree" data-id="${d.id}" data-target="${id}" ${can.ok ? '' : 'disabled'}>${esc(sv.name)} <small class="muted">${pct(S.svc[id])}</small></button>`).join('')
-        : d.target === 'strike' ? Object.keys(S.strikes || {}).map(id => `<button class="btn sm danger" data-action="decree" data-id="${d.id}" data-target="${id}" ${can.ok ? '' : 'disabled'}>${esc(M.MOV[id].name)}</button>`).join('') : '';
-      return `<div class="dec ${a ? 'on' : ''}"><div class="dec-top">${I(d.icon)}<b>${esc(d.name)}</b></div>
-        <small>${esc(d.desc)}</small>
-        ${fxTxt(d) ? `<small class="num">${esc(fxTxt(d))}${d.dur ? ` · pendant ${d.dur} trimestre${d.dur > 1 ? 's' : ''}` : ''}</small>` : ''}
-        ${d.after ? `<small class="bad">Ensuite : ${esc(d.afterLabel.toLowerCase())}</small>` : ''}
-        <div class="dec-meta"><span class="cost">${I('capital')}${d.cap}</span>${d.money ? `<span class="num ${d.money > 0 ? 'good' : 'bad'}">${sign(d.money, md)}</span>` : ''}${d.risk ? `<span class="pill warn" title="${esc(d.riskText)}">Risque d’annulation ${pct(d.risk)}</span>` : ''}</div>
-        ${a ? `<span class="pill good">${a.phase === 'on' ? `En vigueur jusqu’en ${M.quarterLabel(a.until)}` : 'Effets secondaires en cours'}</span>`
-          : d.target ? (targets ? `<div class="dec-targets">${targets}</div>` : `<small class="muted">${esc(can.why || '')}</small>`) + (can.ok || !targets ? '' : `<small class="muted">${esc(can.why)}</small>`)
-          : `<button class="btn ${can.ok ? 'primary' : ''}" data-action="decree" data-id="${d.id}" ${can.ok ? '' : 'disabled'}>Signer le décret</button>${can.ok ? '' : `<small class="muted">${esc(can.why)}</small>`}`}
-      </div>`;
-    };
-    return `<div class="stats-page">
-      <div class="panel-head"><h3>Décrets et actions de l’exécutif</h3><p>Agir sans passer par le Parlement : effet immédiat, mais au prix de votre capital politique. Le Conseil d’État peut annuler un décret juridiquement fragile. ${M.DECREE_MAX - used} décret${M.DECREE_MAX - used > 1 ? 's' : ''} encore possible${M.DECREE_MAX - used > 1 ? 's' : ''} ce trimestre.</p></div>
-      <div class="dec-grid">${list.map(card).join('')}</div>
-    </div>`;
   }
 
   // ------------------------------------------------------------------ chiffres clés
@@ -1689,7 +1664,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { projets: viewProjets, decrets: viewDecrets, chiffres: viewChiffres, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
+  const VIEWS = { projets: viewProjets, chiffres: viewChiffres, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
@@ -1842,7 +1817,6 @@
       case 'eu-vote': { const r = M.euDecide(S, ui.euStance || 'pour', !!ui.euLobby); ui.euStance = null; ui.euLobby = false; if (!r.ok) toast(r.error || 'Impossible.'); else toast(`Conseil de l’Union : « ${r.name} » ${r.adopted ? 'adoptée' : 'rejetée'} (${Math.round(r.share * 100)} %).`); save(); break; }
       case 'gp-launch': { const r = M.launchProject(S, id); toast(r.ok ? 'Chantier lancé.' : r.error); save(); break; }
       case 'gp-abandon': { if (ui.gpConfirm !== id) { ui.gpConfirm = id; toast('Cliquez à nouveau pour confirmer : l’argent déjà dépensé sera perdu.'); break; } ui.gpConfirm = null; M.abandonProject(S, id); toast('Projet abandonné.'); save(); break; }
-      case 'decree': { const r = M.issueDecree(S, id, el.dataset.target); toast(r.ok ? 'Décret signé : il s’applique immédiatement.' : r.error); save(); break; }
       case 'restructure': { const r = M.restructureDebt(S); toast(r.ok ? `Dette restructurée : ${Math.round(r.cut)} Md€ effacés.` : r.error); save(); break; }
       case 'open-eco': ui.sheet = id.startsWith('ind:') ? { type: 'ind', id: id.slice(4) } : { type: 'eco', id }; break;
       case 'emergency': { const r = M.declareEmergency(S); toast(r.ok ? 'État d’urgence déclaré : ordonnances, procédures accélérées, mesures exceptionnelles.' : r.error); save(); break; }
