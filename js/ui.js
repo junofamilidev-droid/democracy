@@ -314,7 +314,7 @@
   // ------------------------------------------------------------------ chiffres réels : une seule vérité
   const FIG_BY_IND = Object.fromEntries(M.FIGS.filter(f => f.ind && f.id).map(f => [f.ind, f.id]));
   function figFmt(f, v) { if (v == null || Number.isNaN(v)) return '—'; const d = f.dec || 0; return Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/ /g, ' ') + f.unit; }
-  function deltaUnit(u) { return /^ ?%/.test(u) ? ' pt' : / % du PIB/.test(u) ? ' pt de PIB' : u; }
+  function deltaUnit(u) { return /^ ?%/.test(u) ? ' pt' : / % du PIB/.test(u) ? ' pt de PIB' : /indice/.test(u) ? ' pt' : u; }
   function figDeltaFmt(f, d) { const dd = f.dec || 0; return (d > 0 ? '+' : '−') + Math.abs(d).toLocaleString('fr-FR', { minimumFractionDigits: dd, maximumFractionDigits: dd }).replace(/ /g, ' ') + deltaUnit(f.unit); }
   function figHist(id) { return S.history.filter(h => h.fg && h.fg[id] != null); }
   function figYearAgo(id) { const h = figHist(id); return h.length >= 2 ? h[Math.max(0, h.length - 5)].fg[id] : null; }
@@ -750,8 +750,10 @@
     const pol = D.POLICIES.filter(p => p.grp[id]).sort((a, b) => b.grp[id] - a.grp[id]);
     const chips = list => list.map(p => `<button class="mini-chip" data-action="open-policy" data-id="${p.id}">${I(p.id)}${esc(p.name)}</button>`).join('') || '<span class="small muted">—</span>';
     return `<div class="sheet-head"><span class="sheet-icon">${I(id)}</span><div><div class="label">Groupe d’électeurs</div><h2>${esc(g.name)}</h2></div></div>
-      <div class="facts"><div><span class="label">Vote pour vous</span><b class="${pl.byGroup[id] >= 0.5 ? 'good' : 'bad'}">${pct(pl.byGroup[id])}</b></div><div><span class="label">Population</span><b>${pct(M.shares(S)[id])}</b>${M.DYN.includes(id) ? `<small>${sign((M.shares(S)[id] - M.voters(S.seed).baseShare[id]) * 100, v => nf1.format(v))} pt depuis le début</small>` : ''}</div><div><span class="label">Surveille</span><small>${Object.keys(g.w).map(k => esc(M.IND[k].name)).join(', ')}</small></div></div>
-      <div><div class="label">Ce qui forge son humeur</div>${partsList(parts[id], 0.3)}</div>
+      <div class="facts"><div><span class="label">Vote pour vous</span><b class="${pl.byGroup[id] >= 0.5 ? 'good' : 'bad'}">${pct(pl.byGroup[id])}</b></div><div><span class="label">Population</span><b>${pct(M.shares(S)[id])}</b>${M.DYN.includes(id) ? `<small>${sign((M.shares(S)[id] - M.voters(S.seed).baseShare[id]) * 100, v => nf1.format(v))} pt depuis le début</small>` : ''}</div></div>
+      ${(() => { const F = Object.fromEntries(M.figures(S).map(f => [f.id, f])); const watch = Object.entries(g.w).sort((a, b) => b[1] - a[1]).map(([k]) => F[FIG_BY_IND[k]]).filter(Boolean);
+        return watch.length ? `<div><div class="label">Ce que ce groupe surveille</div><div class="kpi-grid">${watch.map(f => { const old = figYearAgo(f.id), d = old == null ? null : f.value - old, tone = figTone(f, d); return `<button class="kpi" data-action="open-fig" data-id="${f.id}"><small>${esc(f.label)}</small><b class="num">${figFmt(f, f.value)}</b><span class="small ${tone || 'muted'}">${d != null && tone ? figDeltaFmt(f, d) + ' en un an' : 'stable'}</span></button>`; }).join('')}</div></div>` : ''; })()}
+      <div><div class="label">Ce qui forge son humeur</div>${partsList(parts[id].map(p => p.kind === 'ind' && FIG_BY_IND[p.id] ? { ...p, label: (() => { const f = M.figures(S).find(x => x.id === FIG_BY_IND[p.id]); return f ? `${f.label} (${figFmt(f, f.value)})` : p.label; })() } : p), 0.3)}</div>
       <div><div class="label">Son rapport à votre camp</div>${partsList(M.affinityParts(S, id), 0.1)}</div>
       <div><div class="label">Mesures qu’il apprécie</div><div class="chips">${chips(pol.filter(p => p.grp[id] > 0))}</div></div>
       <div><div class="label">Mesures qu’il rejette</div><div class="chips">${chips(pol.filter(p => p.grp[id] < 0))}</div></div>`;
@@ -1233,13 +1235,16 @@
   // ------------------------------------------------------------------ vue : gouvernement
   function viewGouvernement() {
     return `<div class="page">${futurePanel()}<section class="panel">
-      <div class="panel-head"><h3>Le gouvernement</h3><p>Un ministre compétent applique plus vite les lois de son domaine et les fait voter à moindre coût. Un ministre déloyal peut démissionner avec fracas.</p></div>
+      <div class="panel-head"><h3>Le gouvernement</h3><p>Chaque ministre a une feuille de route chiffrée pour l’année. Tenue, elle lui donne de l’assurance et vous rapporte du capital ; manquée, elle entame sa loyauté. Un ministre déloyal peut démissionner avec fracas.</p></div>
       <div class="cabinet">${D.MINISTRIES.map(mi => {
         const m = S.cabinet[mi.id];
         return `<article class="minister z-${mi.id}">
           <div class="who">${avatar(m)}<div><div class="label">${esc(mi.name)}${m.party ? ` · <span style="color:${M.party(S, m.party).color}">${esc(M.party(S, m.party).short)}</span>` : m.rival ? ' · <span class="bad">votre rival</span>' : ''}</div><b>${esc(m.name)}</b><div class="small muted">En poste depuis ${esc(M.quarterLabel(m.since))}</div></div></div>
           ${gauge('Compétence', m.comp)}${gauge('Loyauté', m.loyalty)}
           <p class="small"><span class="muted">Proche des :</span> ${m.sympathy.map(g => esc(M.GRP[g].name)).join(', ')}</p>
+          ${m.goals && m.goals.length ? (() => { const F = Object.fromEntries(M.figures(S, mi.id).map(f => [f.id, f])); return `<div class="roadmap"><div class="label">Feuille de route jusqu’en ${M.quarterLabel(m.goals[0].deadline)}</div>${m.goals.map(g => { const f = F[g.fig]; const cur = f ? f.value : g.from; const ok = g.dir > 0 ? cur >= g.target : cur <= g.target; const prog = Math.max(0, Math.min(1, (cur - g.from) / (g.target - g.from || 1)));
+            return `<button class="rm-row" data-action="open-fig" data-id="${g.fig}"><span>${esc(g.label)}</span><span class="num small">${figFmt(g, g.from)} → <b>${figFmt(g, g.target)}</b></span><span class="gp-bar"><i style="width:${prog * 100}%;background:${ok ? 'var(--good)' : 'var(--accent)'}"></i></span><span class="small ${ok ? 'good' : 'muted'}">aujourd’hui ${figFmt(g, cur)}</span></button>`; }).join('')}
+            ${m.record && m.record.length ? `<small class="muted">Bilan précédent : ${m.record[m.record.length - 1].met}/${m.record[m.record.length - 1].of} objectif${m.record[m.record.length - 1].of > 1 ? 's' : ''} tenu${m.record[m.record.length - 1].met > 1 ? 's' : ''}</small>` : ''}</div>`; })() : ''}
           <button class="btn sm" data-action="reshuffle" data-id="${mi.id}">Remplacer · ${M.RESHUFFLE_COST} capital</button>
         </article>`;
       }).join('')}</div>
@@ -1609,7 +1614,7 @@
     return `<div class="paper-top"><span class="kicker">Bilan du trimestre · ${esc(r.label)}</span></div>
       <div class="report-hero"><span class="pop-big ${(S.pollShown ?? S.poll) >= 0.5 ? 'good' : 'bad'}">${nf1.format((S.pollShown ?? S.poll) * 100)}<small>%</small></span><span class="pop-delta ${toneOf(r.deltaPoll)}">${r.deltaPoll >= 0 ? I('arrowUp') : I('arrowDown')}${nf1.format(Math.abs(r.deltaPoll * 100))} pt</span><span class="small muted">dans les sondages</span></div>
       ${r.votes.length ? `<div><div class="label">Votes au Parlement</div><ul class="clean report-list">${r.votes.map(voteLine).join('')}</ul></div>` : ''}${r.votes.some(v => v.navette) ? `<p class="small muted">${I('info')} Navette : ouvrez la fiche du texte pour choisir entre le compromis du Sénat et le dernier mot de l’Assemblée.</p>` : ''}${r.senate ? `<p class="small">${I('parliament')} Sénatoriales : votre parti passe de ${r.senate.before} à ${r.senate.after} sénateurs.</p>` : ''}
-      <div class="conj">${M.conjoncture(S).map(t => `<p>${esc(t)}</p>`).join('')}</div>
+      <div class="conj">${M.conjoncture(S).map(t => `<p>${esc(t)}</p>`).join('')}${r.ministers ? `<p>Feuilles de route : ${r.ministers.filter(m => m.met === m.of).length} ministre${r.ministers.filter(m => m.met === m.of).length > 1 ? 's' : ''} sur ${r.ministers.length} ${r.ministers.filter(m => m.met === m.of).length > 1 ? 'ont' : 'a'} tenu tous leurs objectifs.</p>` : ''}</div>
       ${moves.length ? `<div><div class="label">Ce qui a le plus bougé</div><div class="move-grid">${moves.map(x => `<span class="move ${figTone(x.f, x.d)}"><span>${esc(x.f.label)}</span><b>${figDeltaFmt(x.f, x.d)}</b></span>`).join('')}</div></div>` : ''}
       ${false ? `<div><div class="label">Ce qui a bougé</div><div class="move-grid">${[].map(([k, v]) => `<span class="move ${toneOf(v)}">${I(k)}<span>${esc(M.IND[k].name)}</span><b>${pts(v)}</b></span>`).join('')}</div></div>` : ''}
       ${r.newSituations.length ? `<div class="sits">${r.newSituations.map(id => `<div class="sit ${M.SIT[id].bad ? 'bad' : 'good'}"><b>${esc(M.SIT[id].name)}</b><span class="small">${esc(M.SIT[id].text)}</span></div>`).join('')}</div>` : ''}

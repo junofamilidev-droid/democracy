@@ -398,7 +398,7 @@
     { id: 'ouvriers', name: 'Ouvriers & employés', mood: 0.00, w: { automobile: 0.1, pouvoir_achat: 0.3, industrie: 0.2, emploi: 0.5, egalite: 0.3, economie: 0.2 }, ideo: { econ: -0.6, social: 0.1, eco: 0 } },
     { id: 'classeMoyenne', name: 'Classes moyennes', mood: 0.05, w: { pouvoir_achat: 0.2, economie: 0.3, logement: 0.25, education: 0.2, securite: 0.15, sante: 0.15 }, ideo: { econ: 0.1, social: 0, eco: 0.1 } },
     { id: 'entrepreneurs', name: 'Entrepreneurs', mood: 0.00, w: { tech: 0.08, finance: 0.08, entreprises: 0.2, exportations: 0.1, competitivite: 0.25, energie: 0.1, economie: 0.55, innovation: 0.25, emploi: 0.1, infrastructures: 0.1 }, ideo: { econ: 0.9, social: 0.1, eco: -0.2 } },
-    { id: 'retraites', name: 'Retraités', mood: 0.10, w: { finance: 0.05, pouvoir_achat: 0.35, sante: 0.5, securite: 0.3, cohesion: 0.15 }, ideo: { econ: 0.1, social: 0.4, eco: 0 } },
+    { id: 'retraites', name: 'Retraités', mood: 0.10, w: { pouvoir_achat: 0.35, sante: 0.5, securite: 0.3, cohesion: 0.15 }, ideo: { econ: 0.1, social: 0.4, eco: 0 } },
     { id: 'jeunes', name: 'Jeunes', mood: -0.10, w: { tech: 0.08, mobilite: 0.08, climat: 0.08, entreprises: 0.05, pouvoir_achat: 0.1, logement: 0.35, emploi: 0.3, education: 0.25, environnement: 0.25, libertes: 0.2 }, ideo: { econ: -0.3, social: -0.6, eco: 0.5 } },
     { id: 'ecologistes', name: 'Écologistes', mood: -0.15, w: { climat: 0.3, environnement: 0.9 }, ideo: { econ: -0.3, social: -0.4, eco: 1 } },
     { id: 'conservateurs', name: 'Conservateurs', mood: 0.00, w: { aeronautique: 0.05, securite: 0.45, economie: 0.15, cohesion: 0.35 }, ideo: { econ: 0.5, social: 0.9, eco: -0.3 } },
@@ -477,26 +477,20 @@
   // ---------------------------------------------------------------------------
   // Promesses de campagne
   // ---------------------------------------------------------------------------
+  // promesses chiffrées : un chiffre réel à atteindre, fixé par rapport à son niveau au début du mandat
   const PROMISES = [
-    { id: 'chomage', name: 'Faire reculer le chômage', goal: 'Emploi ≥ 60 %', groups: ['ouvriers', 'precaires', 'jeunes'],
-      check: s => s.ind.emploi >= 0.60, progress: s => s.ind.emploi / 0.60 },
-    { id: 'dette', name: 'Assainir les comptes', goal: 'Dette ≤ 105 % du PIB', groups: ['entrepreneurs', 'retraites', 'conservateurs'],
-      check: s => s.debt / s.gdp <= 1.05, progress: s => Math.min(1, 1.05 / (s.debt / s.gdp)) },
-    { id: 'climat', name: 'Réussir la transition écologique', goal: 'Environnement ≥ 60 %', groups: ['ecologistes', 'jeunes'],
-      check: s => s.ind.environnement >= 0.60, progress: s => s.ind.environnement / 0.60 },
-    { id: 'securite', name: 'Rétablir la sécurité', goal: 'Sécurité ≥ 62 %', groups: ['conservateurs', 'retraites', 'ruraux'],
-      check: s => s.ind.securite >= 0.62, progress: s => s.ind.securite / 0.62 },
+    { id: 'chomage', name: 'Faire reculer le chômage', goal: 'Chômage en baisse de 1,5 point', fig: 'chomage', delta: -1.5, groups: ['ouvriers', 'precaires', 'jeunes'] },
+    { id: 'dette', name: 'Assainir les comptes', goal: 'Dette en baisse de 4 points de PIB', fig: 'dette', delta: -4, groups: ['entrepreneurs', 'retraites', 'conservateurs'] },
+    { id: 'climat', name: 'Réussir la transition écologique', goal: 'Émissions de CO₂ en baisse de 15 %', fig: 'climat_emissions', ratio: 0.85, groups: ['ecologistes', 'jeunes'] },
+    { id: 'securite', name: 'Rétablir la sécurité', goal: 'Cambriolages en baisse de 15 %', fig: 'securite_cambriolages', ratio: 0.85, groups: ['conservateurs', 'retraites', 'ruraux'] },
     { id: 'impots', name: 'Aucune hausse d’impôts', goal: 'Aucun impôt au-dessus de son niveau initial', groups: ['classeMoyenne', 'entrepreneurs'],
       check: s => ['impot_revenu', 'impot_societes', 'tva', 'taxe_carbone', 'impot_fortune'].every(id => s.pol[id] <= s.polStart[id] + 1e-9),
       progress: s => ['impot_revenu', 'impot_societes', 'tva', 'taxe_carbone', 'impot_fortune'].every(id => s.pol[id] <= s.polStart[id] + 1e-9) ? 1 : 0 },
-    { id: 'hopital', name: 'Sauver l’hôpital', goal: 'Santé ≥ 62 %', groups: ['retraites', 'fonctionnaires', 'ruraux'],
-      check: s => s.ind.sante >= 0.62, progress: s => s.ind.sante / 0.62 },
-    { id: 'logement', name: 'Un toit pour chacun', goal: 'Logement ≥ 55 %', groups: ['jeunes', 'precaires', 'classeMoyenne'],
-      check: s => s.ind.logement >= 0.55, progress: s => s.ind.logement / 0.55 },
-    { id: 'natalite', name: 'Relancer la natalité', goal: 'Natalité ≥ 55 %', groups: ['familles', 'conservateurs'],
-      check: s => s.ind.natalite >= 0.55, progress: s => s.ind.natalite / 0.55 },
-    { id: 'justice', name: 'Justice sociale', goal: 'Égalité ≥ 60 %', groups: ['progressistes', 'ouvriers', 'precaires'],
-      check: s => s.ind.egalite >= 0.60, progress: s => s.ind.egalite / 0.60 }
+    { id: 'hopital', name: 'Sauver l’hôpital', goal: 'Huit jours de moins pour voir un médecin', fig: 'sante_rdv', delta: -8, groups: ['retraites', 'fonctionnaires', 'ruraux'] },
+    { id: 'logement', name: 'Un toit pour chacun', goal: 'Logement : 2 points de revenu en moins', fig: 'effort_logement', delta: -2, groups: ['jeunes', 'precaires', 'classeMoyenne'] },
+    { id: 'natalite', name: 'Relancer la natalité', goal: '0,12 enfant de plus par femme', fig: 'fecondite', delta: 0.12, groups: ['familles', 'conservateurs'] },
+    { id: 'justice', name: 'Justice sociale', goal: 'Pauvreté en baisse de 1,5 point', fig: 'inegalites_pauvrete', delta: -1.5, groups: ['progressistes', 'ouvriers', 'precaires'] },
+    { id: 'pouvoir', name: 'Rendre du pouvoir d’achat', goal: 'Pouvoir d’achat en hausse de 4 %', fig: 'pouvoir_achat', delta: 4, groups: ['retraites', 'ouvriers', 'classeMoyenne'] }
   ];
 
   // ---------------------------------------------------------------------------

@@ -12,7 +12,7 @@
   const COUNTRY = Object.fromEntries(COUNTRIES.map(c => [c.id, c]));
   const ALL_DILEMMAS = [...DILEMMAS, ...INTL_DILEMMAS];
 
-  const VERSION = 18;
+  const VERSION = 19;
   const TERM = 16;           // trimestres par mandat
   const SEATS = 400;
   const MAJORITY = 201;
@@ -807,16 +807,16 @@
   }
   function oppTurn(s, report) {
     const o = s.opposition;
-    let worst = null, wv = Infinity;
-    INDICATORS.forEach(i => { const v = s.ind[i.id] - s.indStart[i.id]; if (v < wv) { wv = v; worst = i.id; } });
-    const debtUp = s.debt / s.gdp - (s.history[0] ? s.history[0].debtRatio : 1.1);
-    if (debtUp > 0.08 && debtUp * 0.5 > -wv) worst = 'dette';
-    const text = ATTACKS[worst];
-    const groups = worst === 'dette' ? ['entrepreneurs', 'retraites', 'conservateurs'] : GROUPS.filter(g => g.w[worst]).map(g => g.id);
-    const strength = (s.riposte === s.turn ? 0.4 : 1) * (0.004 + 0.008 * o.credibility);
+    let worst = null, wv = -Infinity;
+    if (s.fig0) figures(s).forEach(f => { if (!f.primary || !f.good || s.fig0[f.id] == null || (f.id === 'inflation' && f.value < 3)) return; const z = (s.fig0[f.id] - f.value) * f.good / goalStep(f); if (z > wv) { wv = z; worst = f; } });
+    if (!worst) return;
+    const val = fmtFig(worst, worst.value);
+    const text = FIG_ATTACK[worst.id] ? FIG_ATTACK[worst.id](val) : `${worst.label} : ${val}. Voilà le bilan de ce gouvernement.`;
+    const groups = worst.ind ? GROUPS.filter(g => g.w[worst.ind]).map(g => g.id) : (THEME_GROUPS[worst.theme] || ['classeMoyenne']);
+    const strength = (s.riposte === s.turn ? 0.4 : 1) * (0.004 + 0.008 * o.credibility) * (wv > 1 ? 1.3 : wv > 0 ? 1 : 0.5);
     groups.forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) - strength; });
-    o.attacks.unshift({ turn: s.turn, topic: worst, text }); o.attacks = o.attacks.slice(0, 6);
-    report.attack = { leader: o.leader, party: o.party, topic: worst, text };
+    o.attacks.unshift({ turn: s.turn, topic: worst.id, text }); o.attacks = o.attacks.slice(0, 6);
+    report.attack = { leader: o.leader, party: o.party, topic: worst.ind || 'stats', text, fig: worst.id };
   }
   function makeOppBill(s) {
     const oppId = s.opposition.party;
@@ -936,6 +936,7 @@
     if (report.split) ev.push({ k: 'split', n: report.split.n });
     report.newSituations.forEach(id => ev.push({ k: 'sit', id }));
     report.votes.forEach(v => ev.push({ k: v.navette ? 'navette' : v.passed ? 'law' : 'fail', v }));
+    if (report.figMove) ev.push({ k: 'fig', m: report.figMove });
     if (report.attack) ev.push({ k: 'attack', a: report.attack });
     ev.push({ k: 'poll', d: report.deltaPoll || 0 });
     const tone = st => st > 0.15 ? 1 : st < -0.15 ? -1 : 0;
@@ -948,6 +949,7 @@
         case 'law': return t > 0 ? `${e.v.name} : une réforme qui tient ses promesses` : t < 0 ? `${e.v.name} : une réforme contestée adoptée${e.v.force ? ' en force' : ''}` : `Le Parlement adopte la réforme « ${e.v.name} »`;
         case 'navette': return t > 0 ? `${e.v.name} : le Sénat freine, le gouvernement promet d’aller au bout` : `Le Sénat bloque « ${e.v.name} »`;
         case 'fail': return t > 0 ? `${e.v.name} : revers parlementaire, le gouvernement garde le cap` : `Camouflet : les députés rejettent « ${e.v.name} »`;
+        case 'fig': return e.m.good ? (t >= 0 ? `${e.m.label} : ${e.m.val}, une embellie pour l’exécutif` : `${e.m.label} à ${e.m.val} : le gouvernement s’attribue le mérite`) : (t > 0 ? `${e.m.label} à ${e.m.val} : un trou d’air que l’exécutif minimise` : `${e.m.label} à ${e.m.val} : l’inquiétude grandit`);
         case 'attack': return t < 0 ? `${e.a.leader} : « ${e.a.text} »` : t > 0 ? 'L’opposition multiplie les attaques sans proposer d’alternative' : `${e.a.leader} hausse le ton`;
         default: return e.d > 0.005 ? (t >= 0 ? 'Sondage : l’exécutif reprend des couleurs' : 'Léger mieux dans les sondages, sans convaincre') : e.d < -0.005 ? (t > 0 ? 'Un passage à vide dans les sondages' : 'Sondage : la cote du gouvernement plonge') : (t > 0 ? 'Une rentrée studieuse pour le gouvernement' : t < 0 ? 'Le gouvernement s’enlise' : 'Un trimestre sans relief');
       }
@@ -1156,6 +1158,7 @@
     s.effMin0 = Object.fromEntries(CATS.map(c => [c, ministryEfficiency(s, c)]));
     s.calibrated = true;
     s.parts0 = partsSnapshot(s);
+    s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value]));
     s.macro.migr0 = s.demo ? netMigration(s) / s.demo.pop : 0;
     s.macro.mort0 = s.macro.cb + 0.012;
     s.macro.growth = (s.ind.economie - 0.45) * 0.12 + 0.012;
@@ -1530,8 +1533,18 @@
   }
 
   // --------------------------------------------------------------------------- élections
+  function promiseTarget(s, P) { const v0 = (s.fig0 || {})[P.fig]; if (v0 == null) return null; return P.ratio ? v0 * P.ratio : v0 + P.delta; }
   function promiseStatus(s) {
-    return s.promises.map(id => ({ id, name: PROM[id].name, goal: PROM[id].goal, kept: !!PROM[id].check(s), progress: clamp(PROM[id].progress(s), 0, 1) }));
+    const F = s.promises.some(id => PROM[id].fig) ? Object.fromEntries(figures(s).map(f => [f.id, f])) : {};
+    return s.promises.map(id => {
+      const P = PROM[id];
+      if (!P.fig) return { id, name: P.name, goal: P.goal, kept: !!P.check(s), progress: clamp(P.progress(s), 0, 1) };
+      const f = F[P.fig], t = promiseTarget(s, P), v0 = s.fig0[P.fig];
+      if (!f || t == null) return { id, name: P.name, goal: P.goal, kept: false, progress: 0 };
+      const down = t < v0;
+      const kept = down ? f.value <= t : f.value >= t;
+      return { id, name: P.name, goal: `${f.label} ${down ? 'sous' : 'au-dessus de'} ${fmtFig(f, t)} (aujourd’hui ${fmtFig(f, f.value)})`, kept, progress: clamp((f.value - v0) / (t - v0), 0, 1), fig: P.fig };
+    });
   }
   function runElection(s) {
     if (coherence(s) >= 0.8) unlock(s, 'fidele');
@@ -1667,6 +1680,13 @@
     s.capital = clamp(s.capital + gain, 0, 60);
     report.capitalGain = gain;
     updateCabinet(s, report);
+    if (!s.forecast) ministersTurn(s, report);
+    // l'Union surveille le déficit et les émissions
+    if (!s.forecast && s.turn % 4 === 2) {
+      const def = -fin.balance / s.gdp * 100, em = emissions(s).value, tgt = emissionsTarget(s);
+      if (def > 3.5) { s.rel.union = clamp(s.rel.union - 0.05, 0, 1); log(s, 'crise', `L’Union ouvre une procédure pour déficit excessif : ${def.toFixed(1).replace('.', ',')} % du PIB, au-delà des 3 % autorisés.`); }
+      if (em > tgt * 1.05) { s.rel.union = clamp(s.rel.union - 0.03, 0, 1); log(s, 'crise', `L’Union rappelle le pays à l’ordre : ${Math.round(em)} Mt de CO₂ contre un objectif de ${Math.round(tgt)} Mt.`); }
+    }
     dealTurn(s, report);
     rivalTurn(s, report, coh, hw);
     const pollW = hasTrait(s, 'soft') ? 1.3 : 0.8;
@@ -1692,7 +1712,12 @@
     if (s.turn % 4 === 3 && !s.gameOver) { s.budgetSession = true; s.budgetLaw = { draft: { ...s.catFactor }, req: budgetRequests(s), year: START_YEAR + Math.floor(s.turn / 4) + 1 }; report.budgetLaw = true; }
     if (s.turn % 4 === 1 && !s.gameOver) { const left = EU_PROPOSALS.filter(p => !(s.euVoted || []).includes(p.id)); if (left.length) { s.euCouncil = { pid: left[Math.floor(rand(s) * left.length)].id }; report.euCouncil = true; } }
     report.deltaPoll = s.poll - before.poll;
-    if (!s.forecast) { publishPolls(s); mediaTurn(s, report); pushHistory(s, fin); }
+    if (!s.forecast) {
+      const last = s.history[s.history.length - 1];
+      if (last && last.fg) { let best = null, bz = 0.6; figures(s).forEach(f => { if (!f.primary || !f.good || last.fg[f.id] == null) return; const z = Math.abs(f.value - last.fg[f.id]) / goalStep(f); if (z > bz) { bz = z; best = f; } });
+        if (best) report.figMove = { id: best.id, label: best.label, val: fmtFig(best, best.value), good: (best.value - last.fg[best.id]) * best.good > 0 }; }
+      publishPolls(s); mediaTurn(s, report); pushHistory(s, fin);
+    }
     report.deltaPoll = s.poll - before.poll;
     report.deltaInd = Object.fromEntries(INDICATORS.map(i => [i.id, s.ind[i.id] - before.ind[i.id]]));
 
@@ -2090,8 +2115,9 @@
     const from = M_.rating;
     M_.rating += Math.sign(t - M_.rating);
     report.rating = { from, to: M_.rating };
-    if (M_.rating > from) { s.ind.confiance = clamp(s.ind.confiance - 0.02, 0, 1); log(s, 'crise', `Les agences dégradent la note du pays : ${RATINGS[from]} → ${RATINGS[M_.rating]}.`); }
-    else log(s, 'bonus', `Les agences relèvent la note du pays : ${RATINGS[from]} → ${RATINGS[M_.rating]}.`);
+    const why = `dette à ${Math.round(s.debt / s.gdp * 100)} % du PIB, déficit à ${(-s.lastBalance / s.gdp * 100).toFixed(1).replace('.', ',')} %, croissance à ${((M_.growth || 0) * 100).toFixed(1).replace('.', ',')} %`;
+    if (M_.rating > from) { s.ind.confiance = clamp(s.ind.confiance - 0.02, 0, 1); log(s, 'crise', `Les agences dégradent la note du pays : ${RATINGS[from]} → ${RATINGS[M_.rating]} (${why}).`); }
+    else log(s, 'bonus', `Les agences relèvent la note du pays : ${RATINGS[from]} → ${RATINGS[M_.rating]} (${why}).`);
   }
   function pensionsMult(s) {
     let m = 1;
@@ -2638,6 +2664,46 @@
     { ks: 'services.fonction_publique', theme: 'institutions', primary: 4, label: 'État de l’administration' },
     { ks: 'secteurs.absorption', theme: 'institutions' }
   ];
+  function fmtFig(f, v) { const d = f.dec || 0; return Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/\u202f/g, '\u00a0') + f.unit; }
+  function goalStep(f) {
+    if (f.id === 'dette') return 1.5; if (f.id === 'deficit') return 0.4;
+    const def = FIGS.find(x => x.id === f.id);
+    if (def && def.ind && def.b) return Math.max(Math.abs(def.b) * 0.015, Math.pow(10, -(f.dec || 0)));
+    return Math.max(Math.abs(f.value) * 0.03, Math.pow(10, -(f.dec || 0)));
+  }
+  const NO_GOAL = ['inflation', 'balance', 'taux', 'prelevements'];
+  // feuille de route : chaque ministre reçoit deux objectifs chiffrés pour l'année
+  function assignGoals(s, cat, m) {
+    const F = figures(s, cat).filter(f => f.good && f.primary && !NO_GOAL.includes(f.id));
+    const picks = F.map(f => ({ f, r: rand(s) })).sort((a, b) => a.r - b.r).slice(0, 2).map(x => x.f);
+    m.goals = picks.map(f => ({ fig: f.id, label: f.label, from: f.value, target: f.value + f.good * goalStep(f), dir: f.good, deadline: s.turn + 4, unit: f.unit, dec: f.dec }));
+  }
+  function ministersTurn(s, report) {
+    Object.entries(s.cabinet).forEach(([cat, m]) => {
+      if (!m.goals || !m.goals.length) { assignGoals(s, cat, m); return; }
+      if (s.turn < m.goals[0].deadline) return;
+      const F = Object.fromEntries(figures(s, cat).map(f => [f.id, f]));
+      let met = 0;
+      m.goals.forEach(g => { const f = F[g.fig]; g.final = f ? f.value : g.from; g.met = !!f && (g.dir > 0 ? f.value >= g.target - 1e-9 : f.value <= g.target + 1e-9); if (g.met) met++; });
+      const n = m.goals.length;
+      m.record = [...(m.record || []), { turn: s.turn, met, of: n, goals: m.goals.map(g => ({ label: g.label, met: g.met })) }].slice(-4);
+      m.loyalty = clamp(m.loyalty + 0.05 * met - 0.03 * (n - met), 0, 1);
+      const mi = MINISTRIES.find(x => x.id === cat).name;
+      if (met === n) { s.capital = clamp(s.capital + 2, 0, 60); m.comp = clamp(m.comp + 0.02, 0, 1); log(s, 'bonus', `${m.name} (${mi}) tient sa feuille de route : ${m.goals.map(g => `${g.label.toLowerCase()} ${fmtFig(g, g.final)}`).join(', ')}.`); }
+      else if (met === 0) { s.ind.confiance = clamp(s.ind.confiance - 0.005, 0, 1); log(s, 'crise', `${m.name} (${mi}) manque ses objectifs : ${m.goals.map(g => `${g.label.toLowerCase()} ${fmtFig(g, g.final)} au lieu de ${fmtFig(g, g.target)}`).join(', ')}.`); }
+      (report.ministers = report.ministers || []).push({ cat, name: m.name, met, of: n });
+      assignGoals(s, cat, m);
+    });
+  }
+  // ce que l'opposition attaque : le chiffre qui s'est le plus dégradé
+  const FIG_ATTACK = {
+    chomage: v => `${v} de chômage : ce gouvernement a renoncé à l’emploi.`, deficit: v => `Un déficit à ${v} : le pays vit à crédit.`, dette: v => `${v} de dette : on envoie la facture à nos enfants.`,
+    inflation: v => `${v} d’inflation : les fins de mois sont devenues impossibles.`, sante_rdv: v => `${v} pour voir un médecin : nos hôpitaux s’effondrent.`, securite_cambriolages: v => `${v} cambriolages : l’insécurité gagne chaque quartier.`,
+    climat_emissions: v => `${v} de CO₂ : ce gouvernement sacrifie le climat.`, inegalites_pauvrete: v => `${v} de pauvreté : la honte de ce gouvernement.`, pouvoir_achat: v => `Le pouvoir d’achat recule : les Français s’appauvrissent.`,
+    croissance: v => `${v} de croissance : le pays est à l’arrêt.`, prix_logement: v => `Se loger est devenu impossible.`, eleves: v => `${v} aux évaluations : l’école décroche.`, sentiment: v => `Seuls ${v} des habitants se sentent en sécurité.`,
+    confiance: v => `${v} de confiance : ce gouvernement ment aux Français.`, prix_elec: v => `${v} le mégawattheure : l’énergie devient un luxe.`
+  };
+  const THEME_GROUPS = { fiscalite: ['entrepreneurs', 'retraites', 'conservateurs'], economie: ['ouvriers', 'entrepreneurs'], social: ['precaires', 'familles'], services: ['retraites', 'familles'], securite: ['conservateurs', 'retraites'], ecologie: ['ecologistes', 'jeunes'], institutions: ['classeMoyenne'] };
   function figBase(s, f) { return f.a !== undefined ? f.a : null; }
   function figures(s, theme) {
     const ks = {}; keyStats(s).forEach(sec => sec.items.forEach(it => { ks[sec.id + '.' + it.id] = it; }));

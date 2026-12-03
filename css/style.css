@@ -1059,3 +1059,4 @@ button.why-l .ico { width: 12px; height: 12px; transform: rotate(45deg); vertica
 .mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
 .mini { display: grid; gap: 2px; text-align: left; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
 .mini small { font-size: .74rem; color: var(--muted); font-weight: 650; } .mini:hover { border-color: var(--accent); }
+.roadmap { display: grid; gap: 6px; margin: 4px 0 8px; } .rm-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; text-align: left; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font: inherit; color: var(--ink); cursor: pointer; font-size: .82rem; } .rm-row .gp-bar { grid-column: 1 / -1; height: 5px; }
