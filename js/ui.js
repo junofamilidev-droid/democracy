@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v15';
+  const SAVE_KEY = 'mandat-save-v16';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -118,6 +118,7 @@
     { id: 'plateau', name: 'Plateau', icon: 'dashboard' },
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
     { id: 'chiffres', name: 'Chiffres clés', icon: 'gauge' },
+    { id: 'decrets', name: 'Décrets', icon: 'laws' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
     { id: 'budget', name: 'Budget', icon: 'budget' },
@@ -253,6 +254,30 @@
 
 
 
+
+  // ------------------------------------------------------------------ décrets
+  function viewDecrets() {
+    const list = M.decreeStats(S), used = M.decreesUsed(S);
+    const fxTxt = d => [...Object.entries(d.fx || {}).map(([k, v]) => `${M.IND[k].name} ${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`), ...(d.svc ? [`état du service +${Math.round(d.svc * 100)} %`] : []), ...(d.svcAll ? [`tous les services ${Math.round(d.svcAll * 100)} %`] : [])].join(' · ');
+    const card = d => {
+      const a = d.active, can = d.can;
+      const targets = d.target === 'svc' ? Object.entries(M.SVC).map(([id, sv]) => `<button class="btn sm" data-action="decree" data-id="${d.id}" data-target="${id}" ${can.ok ? '' : 'disabled'}>${esc(sv.name)} <small class="muted">${pct(S.svc[id])}</small></button>`).join('')
+        : d.target === 'strike' ? Object.keys(S.strikes || {}).map(id => `<button class="btn sm danger" data-action="decree" data-id="${d.id}" data-target="${id}" ${can.ok ? '' : 'disabled'}>${esc(M.MOV[id].name)}</button>`).join('') : '';
+      return `<div class="dec ${a ? 'on' : ''}"><div class="dec-top">${I(d.icon)}<b>${esc(d.name)}</b></div>
+        <small>${esc(d.desc)}</small>
+        ${fxTxt(d) ? `<small class="num">${esc(fxTxt(d))}${d.dur ? ` · pendant ${d.dur} trimestre${d.dur > 1 ? 's' : ''}` : ''}</small>` : ''}
+        ${d.after ? `<small class="bad">Ensuite : ${esc(d.afterLabel.toLowerCase())}</small>` : ''}
+        <div class="dec-meta"><span class="cost">${I('capital')}${d.cap}</span>${d.money ? `<span class="num ${d.money > 0 ? 'good' : 'bad'}">${sign(d.money, md)}</span>` : ''}${d.risk ? `<span class="pill warn" title="${esc(d.riskText)}">Risque d’annulation ${pct(d.risk)}</span>` : ''}</div>
+        ${a ? `<span class="pill good">${a.phase === 'on' ? `En vigueur jusqu’en ${M.quarterLabel(a.until)}` : 'Effets secondaires en cours'}</span>`
+          : d.target ? (targets ? `<div class="dec-targets">${targets}</div>` : `<small class="muted">${esc(can.why || '')}</small>`) + (can.ok || !targets ? '' : `<small class="muted">${esc(can.why)}</small>`)
+          : `<button class="btn ${can.ok ? 'primary' : ''}" data-action="decree" data-id="${d.id}" ${can.ok ? '' : 'disabled'}>Signer le décret</button>${can.ok ? '' : `<small class="muted">${esc(can.why)}</small>`}`}
+      </div>`;
+    };
+    return `<div class="stats-page">
+      <div class="panel-head"><h3>Décrets et actions de l’exécutif</h3><p>Agir sans passer par le Parlement : effet immédiat, mais au prix de votre capital politique. Le Conseil d’État peut annuler un décret juridiquement fragile. ${M.DECREE_MAX - used} décret${M.DECREE_MAX - used > 1 ? 's' : ''} encore possible${M.DECREE_MAX - used > 1 ? 's' : ''} ce trimestre.</p></div>
+      <div class="dec-grid">${list.map(card).join('')}</div>
+    </div>`;
+  }
 
   // ------------------------------------------------------------------ chiffres clés
   function statFmt(it, v) { return v == null ? '—' : (it.dec ? nf1.format(v) : nf0.format(v)) + it.unit; }
@@ -1601,7 +1626,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { chiffres: viewChiffres, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
+  const VIEWS = { decrets: viewDecrets, chiffres: viewChiffres, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
@@ -1749,6 +1774,7 @@
       case 'amend': M.amendSet(S, id, el.dataset.aid, el.dataset.v); save(); break;
       case 'open-crisis': ui.sheet = { type: 'crisis' }; break;
       case 'open-stat': ui.sheet = { type: 'stat', id }; break;
+      case 'decree': { const r = M.issueDecree(S, id, el.dataset.target); toast(r.ok ? 'Décret signé : il s’applique immédiatement.' : r.error); save(); break; }
       case 'restructure': { const r = M.restructureDebt(S); toast(r.ok ? `Dette restructurée : ${Math.round(r.cut)} Md€ effacés.` : r.error); save(); break; }
       case 'open-eco': ui.sheet = id.startsWith('ind:') ? { type: 'ind', id: id.slice(4) } : { type: 'eco', id }; break;
       case 'emergency': { const r = M.declareEmergency(S); toast(r.ok ? 'État d’urgence déclaré : ordonnances, procédures accélérées, mesures exceptionnelles.' : r.error); save(); break; }
