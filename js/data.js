@@ -1605,23 +1605,23 @@
   //  risk : sensibilité aux recours et aux retards
   // ---------------------------------------------------------------------------
   const GRAND_PROJECTS = [
-    { id: 'tgv', name: 'Ligne à grande vitesse Sud-Ouest', icon: 'transports', cost: 14, q: 20, pc: 6, risk: 0.5, reg: { sud: 0.03, ouest: 0.02 },
+    { id: 'tgv', host: 'transports', variants: ['Ligne nouvelle à grande vitesse', 'Modernisation des lignes existantes'], name: 'Ligne à grande vitesse Sud-Ouest', icon: 'transports', cost: 14, q: 20, pc: 6, risk: 0.5, reg: { sud: 0.03, ouest: 0.02 },
       desc: 'Mettre les grandes villes du Sud-Ouest à trois heures de la capitale.', fx: { infrastructures: 0.04, tourisme: 0.02, environnement: 0.01 } },
-    { id: 'reacteurs', name: 'Deux nouveaux réacteurs nucléaires', icon: 'nucleaire', cost: 26, q: 32, pc: 8, risk: 0.8, reg: { est: 0.02 },
+    { id: 'reacteurs', host: 'nucleaire', variants: ['Réacteurs de grande puissance', 'Petits réacteurs modulaires'], name: 'Deux nouveaux réacteurs nucléaires', icon: 'nucleaire', cost: 26, q: 32, pc: 8, risk: 0.8, reg: { est: 0.02 },
       desc: 'De l’électricité décarbonée pour soixante ans… après un chantier réputé pour ses retards.', fx: { energie: 0.06, environnement: 0.02, industrie: 0.02 } },
-    { id: 'canal', name: 'Canal à grand gabarit du Nord', icon: 'exportations', cost: 6, q: 16, pc: 4, risk: 0.4, reg: { nord: 0.04 },
+    { id: 'canal', host: 'infrastructures', variants: ['Canal à grand gabarit', 'Mise au gabarit partielle'], name: 'Canal à grand gabarit du Nord', icon: 'exportations', cost: 6, q: 16, pc: 4, risk: 0.4, reg: { nord: 0.04 },
       desc: 'Relier les ports du Nord aux grands fleuves européens : des péniches à la place des camions.', fx: { exportations: 0.02, infrastructures: 0.02, industrie: 0.01 } },
-    { id: 'metro', name: 'Métro automatique de la capitale', icon: 'infrastructures', cost: 30, q: 24, pc: 7, risk: 0.5, reg: { capitale: 0.05 },
+    { id: 'metro', host: 'transports', variants: ['Quatre lignes nouvelles', 'Deux lignes prioritaires'], name: 'Métro automatique de la capitale', icon: 'infrastructures', cost: 30, q: 24, pc: 7, risk: 0.5, reg: { capitale: 0.05 },
       desc: 'Deux cents kilomètres de lignes nouvelles autour de la capitale.', fx: { infrastructures: 0.03, logement: 0.02, environnement: 0.02, emploi: 0.01 } },
-    { id: 'campus', name: 'Campus d’excellence et cité de l’IA', icon: 'tech', cost: 5, q: 12, pc: 4, risk: 0.2, reg: { capitale: 0.01, sud: 0.01 },
+    { id: 'campus', host: 'universites', variants: ['Campus unique d’excellence', 'Réseau de pôles régionaux'], name: 'Campus d’excellence et cité de l’IA', icon: 'tech', cost: 5, q: 12, pc: 4, risk: 0.2, reg: { capitale: 0.01, sud: 0.01 },
       desc: 'Laboratoires, écoles et startups réunis sur un même site.', fx: { innovation: 0.03, tech: 0.03, entreprises: 0.02 } },
-    { id: 'renovation', name: 'Rénovation thermique de 5 millions de logements', icon: 'logement_social', cost: 20, q: 20, pc: 6, risk: 0.3, reg: {},
+    { id: 'renovation', host: 'logement_social', variants: ['Rénovation globale des logements', 'Gestes simples : combles et chaudières'], name: 'Rénovation thermique de 5 millions de logements', icon: 'logement_social', cost: 20, q: 20, pc: 6, risk: 0.3, reg: {},
       desc: 'Isoler les passoires thermiques : factures en baisse, emplois dans le bâtiment, émissions en recul.', fx: { environnement: 0.03, pouvoir_achat: 0.02, energie: 0.02, logement: 0.01 } },
-    { id: 'stockage', name: 'Stockage d’énergie et réseaux intelligents', icon: 'renouvelables', cost: 8, q: 12, pc: 4, risk: 0.3, reg: {},
+    { id: 'stockage', host: 'renouvelables', variants: ['Stations de pompage et batteries', 'Filière hydrogène'], name: 'Stockage d’énergie et réseaux intelligents', icon: 'renouvelables', cost: 8, q: 12, pc: 4, risk: 0.3, reg: {},
       desc: 'Batteries géantes, stations de pompage et compteurs intelligents pour absorber les renouvelables.', fx: { energie: 0.03, climat: 0.01 } },
-    { id: 'hopitaux', name: 'Cent hôpitaux de proximité', icon: 'hopital', cost: 10, q: 16, pc: 5, risk: 0.3, reg: { vallee: 0.02, montagnes: 0.03 },
+    { id: 'hopitaux', host: 'hopital', variants: ['Cent hôpitaux neufs', 'Rénovation et centres de santé'], name: 'Cent hôpitaux de proximité', icon: 'hopital', cost: 10, q: 16, pc: 5, risk: 0.3, reg: { vallee: 0.02, montagnes: 0.03 },
       desc: 'Des hôpitaux neufs dans les villes moyennes et les campagnes.', fx: { sante: 0.03, cohesion: 0.01 } },
-    { id: 'port', name: 'Grand port à conteneurs', icon: 'exportations', cost: 7, q: 16, pc: 4, risk: 0.5, reg: { littoral: 0.03 },
+    { id: 'port', host: 'infrastructures', variants: ['Terminal géant', 'Extension du port existant'], name: 'Grand port à conteneurs', icon: 'exportations', cost: 7, q: 16, pc: 4, risk: 0.5, reg: { littoral: 0.03 },
       desc: 'Un terminal géant pour reprendre du trafic aux ports voisins.', fx: { exportations: 0.03, industrie: 0.01, environnement: -0.01 } }
   ];
 

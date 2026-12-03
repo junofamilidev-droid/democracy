@@ -12,7 +12,7 @@
   const COUNTRY = Object.fromEntries(COUNTRIES.map(c => [c.id, c]));
   const ALL_DILEMMAS = [...DILEMMAS, ...INTL_DILEMMAS];
 
-  const VERSION = 19;
+  const VERSION = 20;
   const TERM = 16;           // trimestres par mandat
   const SEATS = 400;
   const MAJORITY = 201;
@@ -163,7 +163,7 @@
       POLICIES.forEach(p => { if (p.reg && p.reg[r.id]) v += p.reg[r.id] * (s.pol[p.id] - p.start); });
       if (s.lev) v += (r.id === 'capitale' ? -0.0002 : 0.0003) * (s.lev.decentralisation || 0);
       if (s.indStart) Object.entries(REG_IND[r.id] || {}).forEach(([k, w]) => { v += w * (s.ind[k] - s.indStart[k]); });
-      (s.projects || []).forEach(p => { if (p.state === 'done' && GP[p.id].reg[r.id]) v += GP[p.id].reg[r.id]; });
+      (s.projects || []).forEach(p => { if (p.state === 'done' && GP[p.id].reg[r.id]) v += GP[p.id].reg[r.id] * projectYield(p); });
       out[r.id] = v;
     });
     return out;
@@ -196,7 +196,8 @@
     });
     if (s.nb) { const el = elecFlows(s); if (el.revenue > 0.05) { revenue += el.revenue; lines.revenue.push({ id: '_elec', name: 'Ventes d’électricité aux voisins', value: el.revenue }); } }
     euLawsActive(s).forEach(P => { if (!P.money) return; const v = P.money * scale; if (v > 0) { revenue += v; lines.revenue.push({ id: '_eu_' + P.id, name: 'Union : ' + P.name, value: v }); } else { spending -= v; lines.spending.push({ id: '_eu_' + P.id, name: 'Union : ' + P.name, value: -v }); } });
-    { const gp = s.projects ? projectSpend(s) : 0; if (gp > 0.05) { spending += gp; lines.spending.push({ id: '_projets', name: 'Grands projets', value: gp }); } }
+    { const gp = s.projects ? projectSpend(s) : 0; if (gp > 0.05) { spending += gp; lines.spending.push({ id: '_projets', name: 'Grands projets (chantiers)', value: gp }); }
+      const op = s.projects ? projectOperating(s) : 0; if (op > 0.05) { spending += op; lines.spending.push({ id: '_projets_op', name: 'Grands équipements : entretien et loyers', value: op }); } }
     if (s.svc) { const o = overheat(s); if (o > 0.01) { const x = 0.35 * o * investExtra(s); spending += x; lines.spending.push({ id: '_surcout', name: 'Surcoûts des chantiers (entreprises et ouvriers saturés)', value: x }); } }
     if (s.demo && s.demo.stock) {
       const d = s.demo;
@@ -352,7 +353,7 @@
     euLawsActive(s).forEach(P => Object.entries(P.fx || {}).forEach(([k, w]) => parts[k].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w })));
     (s.projects || []).forEach(p => {
       const g = GP[p.id];
-      if (p.state === 'done') Object.entries(g.fx).forEach(([k, w]) => parts[k].push({ kind: 'project', id: p.id, label: 'Grand projet : ' + g.name, value: w }));
+      if (p.state === 'done') Object.entries(g.fx).forEach(([k, w]) => parts[k].push({ kind: 'project', id: p.id, label: 'Grand projet : ' + g.name, value: w * projectYield(p) }));
       else if (p.state === 'run') { parts.emploi.push({ kind: 'project', id: p.id, label: 'Chantier : ' + g.name, value: 0.004 }); parts.economie.push({ kind: 'project', id: p.id, label: 'Chantier : ' + g.name, value: 0.003 }); }
     });
     if (s.svc) Object.entries(SVC).forEach(([id, sv]) => { const st = s.svc[id]; if (st < 0.92) parts[sv.ind].push({ kind: 'service', id, label: `${sv.name} à bout de souffle`, value: -0.9 * (0.92 - st) }); });
@@ -2514,47 +2515,111 @@
   function euLawsActive(s) { return Object.keys(s.euLaws || {}).map(id => EUP[id]); }
 
   // --------------------------------------------------------------------------- grands projets
+  // un projet vit des étapes : proposition, étude, débat public, financement, chantier, mise en service
   function projectsRunning(s) { return (s.projects || []).filter(p => p.state === 'run'); }
   function projectDone(s, id) { return (s.projects || []).some(p => p.id === id && p.state === 'done'); }
-  function projectSpend(s) { const sc = s.gdp / GDP0; return projectsRunning(s).reduce((a, p) => a + GP[p.id].cost * p.overrun / (GP[p.id].q / 4) * sc, 0); }
-  function canLaunch(s, id) {
-    const g = GP[id];
-    if ((s.projects || []).some(p => p.id === id && p.state !== 'abandoned')) return { ok: false, why: 'Déjà lancé.' };
-    if (s.capital < g.pc) return { ok: false, why: `Capital politique insuffisant (${g.pc} requis).` };
-    return { ok: true };
+  function projectActive(s, id) { return (s.projects || []).find(p => p.id === id && p.state !== 'abandoned'); }
+  const VAR = [{ cost: 1, fx: 1, q: 1, risk: 1 }, { cost: 0.5, fx: 0.55, q: 0.7, risk: 0.6 }];
+  function pCost(p) { return GP[p.id].cost * VAR[p.variant || 0].cost; }
+  function pQ(p) { return Math.round(GP[p.id].q * VAR[p.variant || 0].q); }
+  // ce que rapporte un équipement : selon le besoin qu'il comble au moment où on le décide
+  function projectYield(p) { return VAR[p.variant || 0].fx * (0.35 + 1.3 * (p.need0 ?? 0.5)); }
+  function projectSpend(s) { const sc = s.gdp / GDP0; return projectsRunning(s).reduce((a, p) => a + (p.funding === 'ppp' ? 0 : pCost(p) * p.overrun / (pQ(p) / 4) * (p.funding === 'ue' ? 0.7 : 1)) * sc, 0); }
+  function projectOperating(s) {
+    const sc = s.gdp / GDP0;
+    return (s.projects || []).filter(p => p.state === 'done').reduce((a, p) => a + pCost(p) * p.overrun * (0.03 + (p.funding === 'ppp' && s.turn - p.end < 60 ? 0.09 : 0)) * sc, 0);
   }
-  function launchProject(s, id) {
-    const c = canLaunch(s, id); if (!c.ok) return { ok: false, error: c.why };
-    const g = GP[id];
-    s.capital -= g.pc;
-    (s.projects = s.projects || []).push({ id, start: s.turn, prog: 0, overrun: 1, delays: 0, state: 'run' });
-    log(s, 'info', `Grand projet lancé : ${g.name} (${Math.round(g.cost)} Md€ prévus, livraison espérée en ${quarterLabel(s.turn + g.q)}).`);
-    return { ok: true };
+  // le besoin : mesuré sur les chiffres du pays
+  const NEED = {
+    tgv: s => [['Réseaux de transport en mauvais état', (0.55 - s.ind.infrastructures) * 3], ['Tourisme à soutenir', (0.55 - s.ind.tourisme) * 1.5], ['Régions du Sud-Ouest qui décrochent', Math.max(0, -(regionalBias(s).sud || 0)) * 3], ['Demande de déplacements', 0.2]],
+    reacteurs: s => [['Électricité produite au gaz', Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables) * 3], ['Électricité chère', (0.55 - s.ind.energie) * 3], ['Parc nucléaire vieillissant', 0.25 + 0.01 * s.turn], ['Programme de prolongation', (s.levEff.prolongation || 0) * -0.1]],
+    canal: s => [['Exportations à relancer', (0.47 - s.ind.exportations) * 3], ['Industrie du Nord en difficulté', (0.4 - s.ind.industrie) * 2.5], ['Fret routier saturé', 0.2]],
+    metro: s => [['Logement trop cher dans la capitale', (0.4 - s.ind.logement) * 2.5], ['Réseaux saturés', (0.55 - s.ind.infrastructures) * 2.5], ['Pollution', (0.42 - s.ind.environnement) * 2], ['Croissance de la capitale', 0.2]],
+    campus: s => [['Innovation en retard', (0.47 - s.ind.innovation) * 3], ['Numérique et IA en retard', (0.47 - s.ind.tech) * 2], ['Fuite des cerveaux', riskOf(s, RISK.fuite_cerveaux).risk * 0.5], ['Base', 0.1]],
+    renovation: s => [['Émissions au-dessus de l’objectif', Math.max(0, emissions(s).value / emissionsTarget(s) - 1) * 4], ['Factures d’énergie trop lourdes', (0.47 - s.ind.pouvoir_achat) * 2 + (0.55 - s.ind.energie) * 1.5], ['Passoires thermiques', 0.25]],
+    stockage: s => [['Part des renouvelables à absorber', Math.max(0, s.eff.renouvelables - 0.3) * 3], ['Risque de coupures', riskOf(s, RISK.blackout).risk], ['Base', 0.1]],
+    hopitaux: s => [['Délais pour voir un médecin', (rdvDelay(s) - 26) / 25], ['Hôpital à bout de souffle', (1 - (s.svc ? s.svc.hopital : 1)) * 2.5], ['Déserts médicaux ruraux', Math.max(0, -(s.mood.ruraux || 0)) * 0.5]],
+    port: s => [['Exportations à relancer', (0.47 - s.ind.exportations) * 3], ['Balance commerciale', Math.max(0, -tradeStats(s).balance - 60) / 200], ['Concurrence des ports voisins', 0.15]]
+  };
+  function projectNeed(s, id) { const parts = NEED[id](s).filter(p => Math.abs(p[1]) > 0.005).map(([label, value]) => ({ label, value })); return { need: clamp(parts.reduce((a, p) => a + p.value, 0), 0, 1), parts }; }
+  function proposer(s, g) {
+    const reg = Object.keys(g.reg || {});
+    if (reg.length && rand(s) < 0.5) return `La région ${REGIONS.find(r => r.id === reg[0]).name}`;
+    if (['renovation', 'stockage'].includes(g.id) && s.rel.union > 0.55 && rand(s) < 0.5) return 'L’Union';
+    const m = s.cabinet[POL[g.host].cat]; return m ? `${m.name}, ${MINISTRIES.find(x => x.id === POL[g.host].cat).name.toLowerCase()}` : 'Le gouvernement';
   }
-  function abandonProject(s, id) {
-    const p = (s.projects || []).find(x => x.id === id && x.state === 'run'); if (!p) return { ok: false };
-    p.state = 'abandoned'; p.end = s.turn;
-    s.ind.confiance = clamp(s.ind.confiance - 0.02, 0, 1); s.capital = clamp(s.capital - 2, 0, 60);
-    log(s, 'crise', `Grand projet abandonné : ${GP[id].name}. Des milliards engloutis pour rien, s’indigne l’opposition.`);
-    return { ok: true };
+  // opposition locale : les projets lourds pour l'environnement mobilisent
+  function localOpposition(s, p) { const g = GP[p.id]; return clamp(0.15 + 0.5 * g.risk * VAR[p.variant || 0].risk + 0.4 * Math.max(0, (s.mood.ecologistes || 0) < 0 ? -(s.mood.ecologistes) : 0) - (p.concert ? 0.3 : 0), 0, 1); }
+  function projectAction(s, id, action, arg) {
+    const g = GP[id]; let p = projectActive(s, id);
+    if (action === 'etude') {
+      if (p) return { ok: false, error: 'Projet déjà engagé.' };
+      if (s.capital < 2) return { ok: false, error: 'Capital politique insuffisant (2 requis).' };
+      s.capital -= 2;
+      const nd = projectNeed(s, id).need;
+      (s.projects = s.projects || []).push({ id, state: 'etude', variant: +arg || 0, need0: nd, at: s.turn, until: s.turn + 2, prog: 0, overrun: 1, delays: 0, by: (s.gpProp || {})[id] ? s.gpProp[id].by : null });
+      if (s.gpProp) delete s.gpProp[id];
+      log(s, 'info', `Étude lancée : ${g.name} (${g.variants[+arg || 0].toLowerCase()}).`);
+      return { ok: true };
+    }
+    if (!p) return { ok: false, error: 'Aucun projet en cours.' };
+    if (action === 'concerter' && p.state === 'debat') { if (s.capital < 2) return { ok: false, error: 'Capital politique insuffisant (2 requis).' }; s.capital -= 2; p.concert = true; p.state = 'concertation'; p.until = s.turn + 2; log(s, 'info', `${g.name} : grande concertation avec les riverains et les associations.`); return { ok: true }; }
+    if (action === 'outre' && p.state === 'debat') {
+      p.state = 'financement'; p.forced = true;
+      if (rand(s) < localOpposition(s, p)) { p.zad = true; s.moodTemp.ecologistes = (s.moodTemp.ecologistes || 0) - 0.08; s.moodTemp.jeunes = (s.moodTemp.jeunes || 0) - 0.03; log(s, 'crise', `${g.name} : passé en force, le projet déclenche l’occupation du site par des opposants.`); }
+      return { ok: true };
+    }
+    if (action === 'financer' && p.state === 'financement') {
+      if (s.capital < g.pc) return { ok: false, error: `Capital politique insuffisant (${g.pc} requis).` };
+      if (arg === 'ue' && s.rel.union < 0.5) return { ok: false, error: 'L’Union ne cofinance que les pays avec qui elle entretient de bonnes relations.' };
+      s.capital -= g.pc; p.funding = arg || 'etat'; p.state = 'run'; p.start = s.turn;
+      log(s, 'info', `${g.name} : chantier lancé (${p.funding === 'ppp' ? 'partenariat public-privé' : p.funding === 'ue' ? 'cofinancé par l’Union' : 'financé par l’État'}).`);
+      return { ok: true };
+    }
+    if (action === 'abandon') { p.state = 'abandoned'; p.end = s.turn; s.ind.confiance = clamp(s.ind.confiance - (p.prog > 0 ? 0.02 : 0.005), 0, 1); if (p.prog > 0) s.capital = clamp(s.capital - 2, 0, 60); log(s, p.prog > 0 ? 'crise' : 'info', `Projet abandonné : ${g.name}.`); return { ok: true }; }
+    return { ok: false, error: 'Action impossible à ce stade.' };
   }
   function projectsTurn(s, report) {
+    s.gpProp = s.gpProp || {};
+    (s.projects || []).forEach(p => {
+      const g = GP[p.id];
+      if (p.state === 'etude' && s.turn >= p.until) { p.state = 'debat'; log(s, 'info', `${g.name} : l’étude est rendue, le débat public s’ouvre. Opposition locale estimée : ${Math.round(localOpposition(s, p) * 100)} %.`); }
+      if (p.state === 'concertation' && s.turn >= p.until) { p.state = 'financement'; log(s, 'info', `${g.name} : la concertation est close, reste à décider du financement.`); }
+    });
     projectsRunning(s).forEach(p => {
       const g = GP[p.id];
-      const pDelay = 0.04 + 0.35 * overheat(s) + 0.15 * Math.max(0, 1 - (s.svc ? s.svc.fonction_publique : 1)) + 0.06 * g.risk + 0.05 * lv(s, 'digues');
+      const pDelay = 0.04 + 0.35 * overheat(s) + 0.15 * Math.max(0, 1 - (s.svc ? s.svc.fonction_publique : 1)) + 0.06 * g.risk * VAR[p.variant || 0].risk + (p.zad ? 0.15 : 0) - (p.concert ? 0.03 : 0) + (p.funding === 'ppp' ? -0.02 : 0);
       if (rand(s) < pDelay) {
         p.delays++; p.overrun *= 1.04;
-        const why = rand(s) < 0.4 * g.risk ? 'un recours d’associations suspend le chantier' : overheat(s) > 0.1 ? 'les entreprises du bâtiment sont débordées' : 'des difficultés techniques imprévues';
+        const why = p.zad && rand(s) < 0.5 ? 'les opposants occupent toujours le site' : rand(s) < 0.4 * g.risk ? 'un recours d’associations suspend le chantier' : overheat(s) > 0.1 ? 'les entreprises du bâtiment sont débordées' : 'des difficultés techniques imprévues';
         if (p.delays % 2 === 1) log(s, 'crise', `${g.name} : nouveau retard, ${why}.`);
-      } else p.prog += 4 / g.q / 4;
+      } else p.prog += 1 / pQ(p);
       if (s.eff.anticorruption < 0.3 && rand(s) < 0.03) { p.overrun *= 1.1; log(s, 'crise', `${g.name} : soupçons de surfacturation, le coût dérape.`); }
       if (p.prog >= 1) {
         p.state = 'done'; p.end = s.turn;
         s.capital = clamp(s.capital + 4, 0, 60);
-        log(s, 'bonus', `Inauguration : ${g.name}${p.delays ? ` (avec ${p.delays} trimestre${p.delays > 1 ? 's' : ''} de retard, coût final ${Math.round(g.cost * p.overrun)} Md€)` : ', dans les temps'}.`);
+        log(s, 'bonus', `Inauguration : ${g.name}${p.delays ? ` (avec ${p.delays} trimestre${p.delays > 1 ? 's' : ''} de retard, coût final ${Math.round(pCost(p) * p.overrun)} Md€)` : ', dans les temps'}.`);
         (report.events = report.events || []).push({ kind: 'gp_' + p.id, title: 'Inauguration', text: g.name, cost: 0, good: true });
       }
     });
+    // des acteurs proposent un projet quand le besoin se fait sentir
+    GRAND_PROJECTS.forEach(g => {
+      if (projectActive(s, g.id) || (s.projects || []).some(p => p.id === g.id && p.state === 'done')) return;
+      const pr = s.gpProp[g.id];
+      if (pr && s.turn - pr.turn > 8) delete s.gpProp[g.id];
+      if (s.gpProp[g.id]) return;
+      const nd = projectNeed(s, g.id);
+      if (nd.need >= 0.5 && rand(s) < 0.35) {
+        const by = proposer(s, g);
+        s.gpProp[g.id] = { by, turn: s.turn, need: nd.need };
+        log(s, 'info', `${by} propose un grand projet : ${g.name.toLowerCase()}. ${nd.parts.sort((a, b) => b.value - a.value)[0].label}.`);
+        (report.events = report.events || []).push({ kind: 'gp_prop_' + g.id, title: 'Proposition de grand projet', text: `${by} propose : ${g.name}.`, cost: 0, good: true });
+      }
+    });
+  }
+  function projectsStats(s, host) {
+    return GRAND_PROJECTS.filter(g => !host || g.host === host).map(g => { const p = (s.projects || []).slice().reverse().find(x => x.id === g.id && x.state !== 'abandoned') || null; const nd = projectNeed(s, g.id);
+      return { g, p, need: nd.need, needParts: nd.parts, prop: (s.gpProp || {})[g.id] || null, opposition: p && ['debat', 'concertation'].includes(p.state) ? localOpposition(s, p) : null, cost: p ? pCost(p) * p.overrun : g.cost, q: p ? pQ(p) : g.q, yieldF: p ? projectYield(p) : null }; });
   }
 
   // --------------------------------------------------------------------------- budget : chaque ministre défend son enveloppe, la Cour des comptes juge
@@ -3113,7 +3178,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, canLaunch, launchProject, abandonProject, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

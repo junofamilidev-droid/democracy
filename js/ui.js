@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v19';
+  const SAVE_KEY = 'mandat-save-v20';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -118,7 +118,6 @@
   const NAV = [
     { id: 'plateau', name: 'Plateau', icon: 'dashboard' },
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
-    { id: 'projets', name: 'Grands projets', icon: 'infrastructures' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
     { id: 'budget', name: 'Budget', icon: 'budget' },
@@ -228,11 +227,12 @@
     const figs = M.figures(S);
     return `<div class="board">
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
         ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
+        ${M.projectsStats(S).filter(x => (x.prop && !x.p) || (x.p && ['debat', 'financement'].includes(x.p.state))).map(x => `<button class="sit-chip warn" data-action="open-policy" data-id="${x.g.host}">${I('infrastructures')}<span>${x.p ? (x.p.state === 'debat' ? 'Débat public' : 'Financement à décider') : 'Projet proposé'} : ${esc(x.g.name)}</span></button>`).join('')}
         ${sits.map(s => `<button class="sit-chip ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}" data-key="sit:${s.id}">${I(s.bad ? 'alert' : 'star')}<span>${esc(s.name)}</span></button>`).join('')}
         ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${esc(M.fmtPol(S.referendum.pid, S.referendum.from))} → ${esc(M.fmtPol(S.referendum.pid, S.referendum.to))}</span></button>` : ''}
         ${S.bills.map(b => `<button class="bill-chip ${b.stage === 'cmp' ? 'cmp' : ''}" data-action="open-policy" data-id="${b.id}">${I('ballot')}<span>${b.stage === 'cmp' ? 'Navette · ' : ''}${esc(M.POL[b.id].name)}${Math.abs(b.to - b.from) > 1e-9 ? ` · ${esc(M.fmtPol(b.id, b.from))} → ${esc(M.fmtPol(b.id, b.to))}` : ''}${(b.amends || []).some(a => a.state === 'open') ? ' · amendements à trancher' : ''}${b.levers && Object.keys(b.levers).length ? ` · ${Object.keys(b.levers).length} réglage${Object.keys(b.levers).length > 1 ? 's' : ''}` : ''}</span></button>`).join('')}
@@ -270,22 +270,39 @@
       <div class="actions"><button class="btn primary big" data-action="eu-vote">Voter</button></div>`;
   }
   // ------------------------------------------------------------------ grands projets
-  function viewProjets() {
-    const run = S.projects || [];
-    const card = g => {
-      const p = run.find(x => x.id === g.id && x.state !== 'abandoned');
-      const fxT = Object.entries(g.fx).map(([k, v]) => `${M.IND[k].name} ${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`).join(' · ');
-      const can = M.canLaunch(S, g.id);
-      let foot;
-      if (!p) foot = `<div class="dec-meta"><span class="cost">${I('capital')}${g.pc}</span><span class="num">${Math.round(g.cost * S.gdp / M.GDP0)} Md€ sur ${g.q / 4} ans</span><span class="pill ${g.risk > 0.6 ? 'warn' : ''}">Risque de retards ${g.risk > 0.6 ? 'élevé' : g.risk > 0.35 ? 'moyen' : 'faible'}</span></div><button class="btn ${can.ok ? 'primary' : ''}" data-action="gp-launch" data-id="${g.id}" ${can.ok ? '' : 'disabled'}>Lancer le chantier</button>${can.ok ? '' : `<small class="muted">${esc(can.why)}</small>`}`;
-      else if (p.state === 'run') foot = `<div class="gp-bar"><i style="width:${Math.min(100, p.prog * 100)}%"></i></div><small class="num">${pct(p.prog)} réalisé · ${p.delays} trimestre${p.delays > 1 ? 's' : ''} de retard · coût ${Math.round(g.cost * p.overrun)} Md€${p.overrun > 1.05 ? ` (+${Math.round((p.overrun - 1) * 100)} %)` : ''}</small><small class="muted">Livraison prévue : ${M.quarterLabel(S.turn + Math.ceil((1 - p.prog) * g.q))}</small><button class="btn sm danger" data-action="gp-abandon" data-id="${g.id}">${ui.gpConfirm === g.id ? 'Confirmer l’abandon' : 'Abandonner'}</button>`;
-      else foot = `<span class="pill good">Inauguré en ${M.quarterLabel(p.end)}</span>`;
-      return `<div class="dec ${p && p.state === 'done' ? 'on' : ''}"><div class="dec-top">${I(g.icon)}<b>${esc(g.name)}</b></div><small>${esc(g.desc)}</small><small class="num">À la livraison : ${esc(fxT)}</small>${foot}</div>`;
+  // grands projets : dans la fiche de la politique concernée
+  const STAGES = { etude: 'Étude', debat: 'Débat public', concertation: 'Concertation', financement: 'Financement', run: 'Chantier', done: 'En service' };
+  const mdx = v => Math.abs(v) < 10 ? nf1.format(v) + '\u00a0Md€' : md(v);
+  function projectsBlock(host) {
+    const list = M.projectsStats(S, host);
+    if (!list.length) return '';
+    const card = x => {
+      const g = x.g, p = x.p, sc = S.gdp / M.GDP0;
+      const needTxt = x.need >= 0.6 ? 'fort' : x.need >= 0.35 ? 'réel' : 'faible';
+      const why = x.needParts.filter(q => q.value > 0.02).sort((a, b) => b.value - a.value).slice(0, 2).map(q => q.label.toLowerCase()).join(', ');
+      const fxT = Object.entries(g.fx).map(([k, v]) => `${(M.FIGS.find(f => f.ind === k) || { label: M.IND[k].name }).label}`).join(', ');
+      const steps = ['etude', 'debat', 'financement', 'run', 'done'];
+      const cur = p ? (p.state === 'concertation' ? 'debat' : p.state) : null;
+      const track = `<div class="gp-steps">${steps.map(st => `<span class="${cur === st ? 'on' : cur && steps.indexOf(st) < steps.indexOf(cur) ? 'past' : ''}">${STAGES[st]}</span>`).join('')}</div>`;
+      let body = '';
+      if (!p) body = `${x.prop ? `<p class="small"><b>${esc(x.prop.by)}</b> le propose depuis ${M.quarterLabel(x.prop.turn)}.</p>` : ''}
+        <div class="gp-variants">${g.variants.map((v, k) => `<button class="opt" data-action="gp" data-id="${g.id}" data-op="etude" data-arg="${k}" ${S.capital < 2 ? 'disabled' : ''}><b>${esc(v)}</b><small>${mdx(g.cost * M.VAR[k].cost * sc)} sur ${Math.round(g.q * M.VAR[k].q / 4)} ans · effets ×${nf1.format(M.VAR[k].fx)}</small><small class="muted">Lancer l’étude · 2 de capital</small></button>`).join('')}</div>`;
+      else if (p.state === 'etude') body = `<p class="small">Étude en cours (${esc(g.variants[p.variant].toLowerCase())}), rendue en ${M.quarterLabel(p.until)}.</p>`;
+      else if (p.state === 'debat') body = `<p class="small">Opposition locale : <b class="${x.opposition > 0.5 ? 'bad' : x.opposition > 0.3 ? 'warn' : ''}">${pct(x.opposition)}</b>. Passer outre expose à une occupation du site et à des recours.</p>
+        <div class="actions"><button class="btn sm" data-action="gp" data-id="${g.id}" data-op="concerter" ${S.capital < 2 ? 'disabled' : ''}>Concerter (2 trimestres, 2 de capital)</button><button class="btn sm" data-action="gp" data-id="${g.id}" data-op="outre">Passer outre</button></div>`;
+      else if (p.state === 'concertation') body = `<p class="small">Concertation en cours jusqu’en ${M.quarterLabel(p.until)}. Opposition locale ramenée à ${pct(x.opposition)}.</p>`;
+      else if (p.state === 'financement') body = `<p class="small">Comment le financer ? (${g.pc} de capital pour lancer le chantier)</p><div class="gp-variants">
+        <button class="opt" data-action="gp" data-id="${g.id}" data-op="financer" data-arg="etat"><b>Budget de l’État</b><small>${mdx(x.cost * sc / (x.q / 4))} par an pendant le chantier</small></button>
+        <button class="opt" data-action="gp" data-id="${g.id}" data-op="financer" data-arg="ue" ${S.rel.union < 0.5 ? 'disabled' : ''}><b>Cofinancement de l’Union</b><small>30 % pris en charge${S.rel.union < 0.5 ? ' · relation avec l’Union insuffisante' : ''}</small></button>
+        <button class="opt" data-action="gp" data-id="${g.id}" data-op="financer" data-arg="ppp"><b>Partenariat public-privé</b><small>Rien pendant le chantier, puis un loyer de ${mdx(x.cost * sc * 0.09)} par an pendant 15 ans</small></button></div>`;
+      else if (p.state === 'run') body = `<div class="gp-bar"><i style="width:${Math.min(100, p.prog * 100)}%"></i></div><p class="small num">${pct(p.prog)} réalisé · ${p.delays} trimestre${p.delays > 1 ? 's' : ''} de retard · ${mdx(x.cost * sc)}${p.overrun > 1.05 ? ` (+${Math.round((p.overrun - 1) * 100)} %)` : ''}${p.zad ? ' · site occupé' : ''}</p>`;
+      else if (p.state === 'done') body = `<p class="small">En service depuis ${M.quarterLabel(p.end)}. Rendement ×${nf1.format(x.yieldF)} selon le besoin comblé au départ. Entretien${p.funding === 'ppp' ? ' et loyer' : ''} à la charge de l’État.</p>`;
+      return `<div class="gp ${p && p.state === 'done' ? 'on' : ''}"><div class="gp-head"><b>${esc(g.name)}</b>${p && !['done'].includes(p.state) ? `<button class="link small" data-action="gp" data-id="${g.id}" data-op="abandon">abandonner</button>` : ''}</div>
+        ${!p || p.state !== 'done' ? `<div class="gp-need"><span class="small muted">Besoin ${needTxt}</span><span class="gp-bar"><i style="width:${x.need * 100}%;background:${x.need >= 0.5 ? 'var(--bad)' : 'var(--warn)'}"></i></span>${why ? `<small class="muted">${esc(why)}</small>` : ''}</div>` : ''}
+        <small class="muted">${esc(g.desc)} Agit sur : ${esc(fxT.toLowerCase())}.</small>
+        ${p ? track : ''}${body}</div>`;
     };
-    return `<div class="stats-page">
-      <div class="panel-head"><h3>Grands projets</h3><p>Des chantiers sur plusieurs années, qui laissent un héritage durable. Ils comptent dans la capacité des chantiers : trop de projets à la fois, et retards et dépassements s’enchaînent. Un projet en cours alimente aussi le risque de scandale si les contrôles sont faibles. Dépense annuelle actuelle : <b>${md(M.projectSpend(S))}</b>.</p></div>
-      <div class="dec-grid">${D.GRAND_PROJECTS.map(card).join('')}</div>
-    </div>`;
+    return `<div><div class="label">Grands projets</div><p class="small muted">Plus le besoin est fort au moment où vous le décidez, plus l’équipement rapporte. Un projet inutile coûte surtout son entretien.</p><div class="gp-list">${list.map(card).join('')}</div></div>`;
   }
   function neighborsPanel() {
     const el = M.elecFlows(S), tg = M.taxGap(S), mig = S.nbMigr || 0;
@@ -670,6 +687,7 @@
     if (id === 'integration') notes.push(`<div class="nuance">${I('info')}<span><b>Intégration</b> : ${pct(M.integrationRate(S))} des nouveaux arrivants s’intègrent chaque année (langue, emploi, logement). Plus ce rythme est élevé, plus vous pouvez accueillir sans tensions.</span></div>`);
     let body = controlsBox(id, to, levDraft);
     if (notes.length) body += `<div class="nuances">${notes.join('')}</div>`;
+    body += projectsBlock(id);
     if (p.reg) {
       const lvl = to;
       const vals = D.REGIONS.map(r => (p.reg[r.id] || 0) * (lvl - p.start));
@@ -1413,6 +1431,7 @@
     const hist = S.history.filter(x => x.reg).map(x => x.reg[k]);
     return `<div class="sheet-head"><span class="sheet-icon">${I('map')}</span><div><div class="label">Région</div><h2>${esc(rg.name)}</h2><p class="small muted">${esc(rg.desc)}</p></div></div>
       <div class="facts"><div><span class="label">Vote pour vous</span><b class="${pl.byRegion[k] >= 0.5 ? 'good' : 'bad'}">${pct(pl.byRegion[k])}</b></div><div><span class="label">Électeurs</span><b>${pct(M.voters(S.seed).regionShare[k])}</b><small>du corps électoral</small></div></div>
+      ${(() => { const pj = M.projectsStats(S).filter(x => x.g.reg && x.g.reg[id]); return pj.length ? `<div><div class="label">Grands projets qui concernent la région</div><div class="chips">${pj.map(x => `<button class="mini-chip" data-action="open-policy" data-id="${x.g.host}">${I(x.g.icon)}${esc(x.g.name)} · ${x.p ? esc(STAGES[x.p.state] || 'abandonné') : x.prop ? 'proposé' : 'besoin ' + (x.need >= 0.6 ? 'fort' : x.need >= 0.35 ? 'réel' : 'faible')}</button>`).join('')}</div></div>` : ''; })()}
       ${hist.length > 1 ? lineChart([{ values: hist, color: 'var(--accent)', area: true }], { min: 0.2, max: 0.8, ref: 0.5, ticks: [0.2, 0.5, 0.8], fmt: v => Math.round(v * 100) + '%', h: 120 }) : ''}
       ${(() => { const fx = M.regionalPolicyFx(S, id).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)); return fx.length ? `<div><div class="label">Les mesures qui comptent ici</div><div class="reg-pol">${fx.map(f => `<button class="mini-chip" data-action="open-policy" data-id="${f.id}">${I(f.id)}${esc(f.name)} <b class="${toneOf(f.value)}">${pts(f.value)}</b><small>${f.weight > 0 ? '↑ aide' : '↑ pénalise'}</small></button>`).join('')}</div></div>` : ''; })()}
       <div><div class="label">Groupes surreprésentés</div><div class="chips">${over.map(o => `<button class="mini-chip" data-action="explain-grp" data-id="${o.g}">${I(o.g)}${esc(M.GRP[o.g].name)} · ${pct(o.s)}</button>`).join('')}</div></div>
@@ -1749,7 +1768,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { projets: viewProjets, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
+  const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
@@ -1904,8 +1923,7 @@
       case 'eu-stance': ui.euStance = id; break;
       case 'eu-lobby': ui.euLobby = el.checked; break;
       case 'eu-vote': { const r = M.euDecide(S, ui.euStance || 'pour', !!ui.euLobby); ui.euStance = null; ui.euLobby = false; if (!r.ok) toast(r.error || 'Impossible.'); else toast(`Conseil de l’Union : « ${r.name} » ${r.adopted ? 'adoptée' : 'rejetée'} (${Math.round(r.share * 100)} %).`); save(); break; }
-      case 'gp-launch': { const r = M.launchProject(S, id); toast(r.ok ? 'Chantier lancé.' : r.error); save(); break; }
-      case 'gp-abandon': { if (ui.gpConfirm !== id) { ui.gpConfirm = id; toast('Cliquez à nouveau pour confirmer : l’argent déjà dépensé sera perdu.'); break; } ui.gpConfirm = null; M.abandonProject(S, id); toast('Projet abandonné.'); save(); break; }
+      case 'gp': { const r = M.projectAction(S, id, el.dataset.op, el.dataset.arg); if (!r.ok) toast(r.error); save(); break; }
       case 'restructure': { const r = M.restructureDebt(S); toast(r.ok ? `Dette restructurée : ${Math.round(r.cut)} Md€ effacés.` : r.error); save(); break; }
       case 'open-eco': ui.sheet = id.startsWith('ind:') ? { type: 'ind', id: id.slice(4) } : { type: 'eco', id }; break;
       case 'emergency': { const r = M.declareEmergency(S); toast(r.ok ? 'État d’urgence déclaré : ordonnances, procédures accélérées, mesures exceptionnelles.' : r.error); save(); break; }

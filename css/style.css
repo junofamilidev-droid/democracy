@@ -1060,3 +1060,13 @@ button.why-l .ico { width: 12px; height: 12px; transform: rotate(45deg); vertica
 .mini { display: grid; gap: 2px; text-align: left; padding: 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
 .mini small { font-size: .74rem; color: var(--muted); font-weight: 650; } .mini:hover { border-color: var(--accent); }
 .roadmap { display: grid; gap: 6px; margin: 4px 0 8px; } .rm-row { display: grid; grid-template-columns: 1fr auto; gap: 3px 8px; text-align: left; padding: 6px 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); font: inherit; color: var(--ink); cursor: pointer; font-size: .82rem; } .rm-row .gp-bar { grid-column: 1 / -1; height: 5px; }
+.gp-list { display: grid; gap: 8px; }
+.gp { display: grid; gap: 6px; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); }
+.gp.on { border-color: var(--good); }
+.gp-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.gp-need { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; }
+.gp-need small { grid-column: 1 / -1; }
+.gp-steps { display: flex; gap: 4px; flex-wrap: wrap; }
+.gp-steps span { font-size: .66rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); }
+.gp-steps span.past { color: var(--good); } .gp-steps span.on { background: var(--accent); color: #fff; }
+.gp-variants { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; }

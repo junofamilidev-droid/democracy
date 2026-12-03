@@ -75,13 +75,6 @@ influence ; cliquer ouvre une fiche pour agir.
   de fin du thermique, droits de douane sur les voitures importées et usines de batteries (sans elles, la voiture
   électrique s’importe). Création d’entreprises et startups : capital-risque public, crédit d’impôt recherche,
   simplification, micro-entreprise, visa talents, droit à l’échec ; défaillances qui montent avec les taux.
-- **Tout s’explique** : chaque chiffre de l’économie réelle s’ouvre sur une fiche qui détaille ce qui le fait bouger
-  (prix de l’immobilier, commerce, voitures électriques, entreprises), avec les leviers correspondants.
-- **Chiffres clés d’un vrai pays** (onglet dédié) : chômage des jeunes et des seniors, emplois non pourvus, télétravail,
-  diffusion de l’IA, pauvreté, écart femmes-hommes, concentration du patrimoine, mobilité sociale, espérance de vie,
-  obésité, tabac, délais médicaux, pénuries de médicaments, préparation aux pandémies, cambriolages, violences, trafic,
-  menace terroriste, cyberattaques, prisons, émissions de CO₂ face à l’objectif de l’Union, risque climatique, charge et
-  durée de la dette, tourisme, défense, risque bancaire. Chaque chiffre détaille ce qui le fait bouger.
 - **Nouveaux secteurs** : tourisme (grands événements, taxe de séjour, visas, quotas), numérique et IA (fibre, taxe sur
   les géants du numérique, cloud souverain, encadrement et reconversion), défense (budget, armes, spatial, service
   national, opérations extérieures), médicaments (relocalisation, prix, stocks, biotech), banques (fonds propres, taxe
@@ -111,8 +104,20 @@ influence ; cliquer ouvre une fiche pour agir.
   déficit, défense commune, répartition des réfugiés, emprunt commun…). Vous votez, faites campagne, et la loi
   adoptée s’impose à vous.
 - **Budget défendu par les ministres** : chacun réclame son enveloppe, la Cour des comptes juge l’efficacité de chaque ministère.
-- **Grands projets** : ligne à grande vitesse, réacteurs, canal, métro, campus de l’IA, rénovation thermique, stockage
-  d’énergie, hôpitaux, port. Retards, dépassements, recours, inauguration et héritage durable.
+- **Une seule vérité : des chiffres réels**. Le plateau montre, pour chaque domaine, ses chiffres essentiels (déficit,
+  chômage, croissance, pauvreté, espérance de vie, émissions, confiance…) juste au-dessus des mesures qui agissent dessus.
+  Chaque chiffre a sa fiche : évolution, tendance, causes chiffrées dans son unité depuis le début du mandat, chaîne de
+  causes cliquable (le chômage remonte à la croissance, qui remonte aux exportations, qui remontent aux voisins).
+- **Une économie lisible** : croissance décomposée en moteurs (consommation, investissement, dépense publique, commerce,
+  productivité, vos mesures) ; budget ligne par ligne avec ce qui a changé en un an et pourquoi ; prévisions du ministère
+  des Finances sur deux ans ; note de conjoncture chaque trimestre ; simulation d’un projet de loi sur deux ans.
+- **Des chiffres qui font gagner ou perdre** : promesses de campagne chiffrées, feuille de route annuelle de chaque
+  ministre, attaques de l’opposition et titres de presse sur les chiffres qui bougent, Union et agences de notation qui
+  surveillent les leurs, électeurs qui jugent sur ce qu’ils vivent.
+- **Des grands projets qui naissent d’un besoin** : le besoin se mesure sur les chiffres du pays ; ministres, régions ou
+  l’Union proposent un projet ; il passe par l’étude (deux variantes), le débat public (concerter ou passer outre), le
+  financement (État, Union, partenariat public-privé), le chantier puis la mise en service. Il rapporte selon le besoin
+  comblé et coûte son entretien. Les projets se gèrent dans la fiche de la politique concernée.
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.
