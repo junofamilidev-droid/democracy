@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v21';
+  const SAVE_KEY = 'mandat-save-v22';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface

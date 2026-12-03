@@ -1506,8 +1506,13 @@
   }
 
   // --------------------------------------------------------------------------- dilemmes
+  // dilemmes d'un même sujet : un seul à la fois, puis une pause (les agriculteurs ne reviennent pas chaque trimestre)
+  const DIL_FAMILY = { agriculteurs: 'agri', saisonniers: 'agri', libre_echange: 'agri', mvt_agriculteurs: 'agri', scandale: 'scandale', inondations: 'climat', rapport_climat: 'climat', sommet_climat: 'climat', conference_salariale: 'prix', choc_petrolier: 'prix', banque_centrale: 'prix' };
+  function markFamily(s, id) { if (DIL_FAMILY[id]) (s.dilFam = s.dilFam || {})[DIL_FAMILY[id]] = s.turn; }
   function pickDilemma(s) {
-    const pool = ALL_DILEMMAS.filter(d => !d.forced && !s.recentDilemmas.includes(d.id) && (!d.cond || d.cond(s)));
+    const fam = s.dilFam || {};
+    const famOk = d => !DIL_FAMILY[d.id] || fam[DIL_FAMILY[d.id]] === undefined || s.turn - fam[DIL_FAMILY[d.id]] >= 6;
+    const pool = ALL_DILEMMAS.filter(d => !d.forced && !s.recentDilemmas.includes(d.id) && famOk(d) && (!d.cond || d.cond(s)));
     if (!pool.length) return null;
     return pool[Math.floor(rand(s) * pool.length)].id;
   }
@@ -1776,7 +1781,7 @@
     if (!report.election && !s.debate && !s.oppBill && !s.dilemma && rand(s) < 0.45) {
       const id = pickDilemma(s);
       if (id) {
-        s.dilemma = id; report.dilemma = id;
+        s.dilemma = id; report.dilemma = id; markFamily(s, id);
         s.recentDilemmas.push(id); if (s.recentDilemmas.length > 10) s.recentDilemmas.shift();
       }
     }
@@ -2105,10 +2110,14 @@
     else if (r < 0.085) { M_.energy = 0.025; M_.energyTurns = 6; report.shock = 'energie'; log(s, 'crise', 'Choc énergétique : le prix du gaz et du pétrole s’envole.'); }
     M_.cycle = clamp(0.85 * M_.cycle + gauss(s) * 0.05, -1, 1);
     const fi = M_.pdef0 !== undefined ? -(s.lastPrimary ?? s.lastBalance) / s.gdp - M_.pdef0 : -s.lastBalance / s.gdp - M_.def0;
-    M_.gap = clamp(0.5 * M_.cycle + 3 * fi - 2.5 * (M_.cb - 0.02) + 0.5 * (s.ind.economie - s.indStart.economie), -1, 1);
-    const target = 0.02 + 0.05 * M_.gap + M_.energy + 0.012 * overheat(s) + 0.03 * (s.pol.protectionnisme - POL.protectionnisme.start) + 0.015 * (s.pol.salaire_minimum - POL.salaire_minimum.start);
+    // une économie plus forte durablement relève aussi sa capacité de production : seule l'accélération récente fait monter les prix
+    M_.ecoTrend = (M_.ecoTrend ?? s.indStart.economie) + (s.ind.economie - (M_.ecoTrend ?? s.indStart.economie)) * 0.12;
+    M_.gap = clamp(0.5 * M_.cycle + 3 * fi - 4 * (M_.cb - 0.02) + 0.8 * (s.ind.economie - M_.ecoTrend), -1, 1);
+    const target = 0.02 + 0.05 * M_.gap + M_.energy + 0.02 * Math.tanh(overheat(s) / 1.5) + 0.03 * (s.pol.protectionnisme - POL.protectionnisme.start) + 0.015 * (s.pol.salaire_minimum - POL.salaire_minimum.start);
     M_.infl = clamp(M_.infl + 0.25 * (target - M_.infl), -0.01, 0.15);
     if (M_.energyTurns > 0 && --M_.energyTurns === 0) M_.energy = 0;
+    // le BTP embauche et s'équipe : un effort d'investissement durable finit par être absorbé
+    { const base = investCapacity(s) / (1 + (M_.capAdj || 0)); M_.capAdj = (M_.capAdj || 0) + (clamp(investExtra(s) / base - 1, 0, 1.5) - (M_.capAdj || 0)) * 0.05; }
     const cbT = Math.max(0, 0.02 + 1.5 * (M_.infl - 0.02) + 0.04 * M_.gap);
     const cbOld = M_.cb;
     M_.cb = clamp(M_.cb + 0.3 * (cbT - M_.cb), 0, 0.12);
@@ -2364,7 +2373,7 @@
   function svcStats(s) { return Object.entries(SVC).map(([id, sv]) => ({ id, name: sv.name, state: s.svc ? s.svc[id] : 1, funding: s.svc ? svcFunding(s, id) : 1 })); }
   // --------------------------------------------------------------------------- capacité d'absorption de l'investissement
   function investExtra(s) { const sc = s.gdp / GDP0; return INVEST.reduce((a, id) => a + Math.max(0, s.pol[id] - POL[id].start) * (POL[id].cost || 0) * sc, 0) + (s.projects ? projectSpend(s) : 0); }
-  function investCapacity(s) { return 35 * (s.gdp / GDP0) * clamp(1 + 2.5 * (0.5 - s.ind.emploi), 0.5, 1.8); }
+  function investCapacity(s) { return 35 * (1 + ((s.macro && s.macro.capAdj) || 0)) * (s.gdp / GDP0) * clamp(1 + 2.5 * (0.5 - s.ind.emploi), 0.5, 1.8); }
   function overheat(s) { return Math.max(0, investExtra(s) / investCapacity(s) - 1); }
   // --------------------------------------------------------------------------- mouvements sociaux
   function movementTension(s, m) {
@@ -2388,7 +2397,7 @@
       if (t > 0.5 && rand(s) < (t - 0.5) * 0.7) {
         s.strikes[m.id] = { q: 0, int: clamp(t, 0.5, 1.2), hold: false };
         log(s, 'crise', `${m.title} : ${m.text}`);
-        (report.events = report.events || []).push({ kind: 'mvt_' + m.id, title: m.title, text: m.text, cost: 0 });
+        (report.events = report.events || []).push({ kind: 'mvt_' + m.id, title: m.title, text: m.text, cost: 0 }); markFamily(s, 'mvt_' + m.id);
         if (!s.dilemma) { s.dilemma = 'mvt_' + m.id; report.dilemma = s.dilemma; }
         else (s.strikeQueue = s.strikeQueue || []).push(m.id);
       }
@@ -2876,7 +2885,7 @@
   }
   function inflationParts(s) {
     const M_ = s.macro;
-    return [{ label: 'Cible de la banque centrale', value: 2 }, { label: 'Économie en surchauffe ou en sous-régime', value: 5 * M_.gap }, { label: 'Prix de l’énergie', value: M_.energy * 100 }, { label: 'Chantiers saturés', value: 1.2 * overheat(s) },
+    return [{ label: 'Cible de la banque centrale', value: 2 }, { label: 'Économie en surchauffe ou en sous-régime', value: 5 * M_.gap }, { label: 'Prix de l’énergie', value: M_.energy * 100 }, { label: 'Chantiers saturés', value: 2 * Math.tanh(overheat(s) / 1.5) },
       { label: 'Droits de douane', value: 3 * pe(s, 'protectionnisme') }, { label: 'Salaire minimum', value: 1.5 * pe(s, 'salaire_minimum') }].filter(p => Math.abs(p.value) > 0.02);
   }
   function rateParts(s) {
@@ -2979,11 +2988,12 @@
   function emissionsTarget(s) { return 400 * Math.pow(1 - 0.045, s.turn / 4); }
 
   // --------------------------------------------------------------------------- risques
+  function waterShield(s) { return clamp(((s.levEff && s.levEff.eau) || 0.5) - 0.5, 0, 3.5) / 3.5; }
   function cyberShield(s) { return clamp(LEVERS.reduce((a, l) => a + (l.cyber ? l.cyber * (s.levEff[l.id] - l.start) : 0), 0), -0.5, 0.85); }
   function preparedness(s) { return clamp(40 + 6 * lv(s, 'stocks') + 60 * pe(s, 'pharma') + 30 * pe(s, 'hopital') + 20 * pe(s, 'prevention') + 20 * dI(s, 'medicaments'), 5, 95); }
   function terrorIndex(s) { return clamp(50 * (1 - 1.2 * pe(s, 'surveillance') - 1.0 * dI(s, 'cohesion') + 0.04 * lv(s, 'opex') - 0.6 * ((s.rel ? s.rel.orient : 0.5) - (s.macro.relOrient0 ?? 0.5)) - 0.3 * pe(s, 'defense')), 5, 100); }
   function bankRisk(s) { const M_ = s.macro; return clamp(0.004 + 0.08 * Math.max(0, 0.45 - s.ind.finance) + (housingReal(s) > 118 ? 0.015 : 0) + (M_.cb > (M_.cbPrev || 0.02) + 0.004 ? 0.01 : 0), 0, 0.3); }
-  function climateRisk(s) { return Math.min(0.9, 0.35 + 0.03 * s.turn / 4); }
+  function climateRisk(s) { return clamp(0.3 + 0.02 * s.turn / 4 + 0.8 * (IND.climat.start - s.ind.climat), 0.1, 0.7); }
   function eventsTurn(s, report) {
     const E = s.events || (s.events = {}), M_ = s.macro, scale = s.gdp / GDP0;
     const ok = (k, cd) => !E[k] || s.turn - E[k] >= cd;
@@ -2996,11 +3006,17 @@
     };
     // climat : une saison d'événements extrêmes par an, de plus en plus fréquents
     if (s.turn % 4 === 2 && rand(s) < climateRisk(s)) {
-      const k = (1 - 0.75 * s.ind.climat) * (1 + 0.04 * s.turn / 4), r = rand(s);
-      if (r < 0.3) hit('canicule', 'Canicule', 'des semaines au-delà de 40 °C : hôpitaux saturés, récoltes brûlées, centrales ralenties.', { sante: -0.03 * k, agriculture: -0.02 * k, energie: -0.015 * k, tourisme: -0.01 * k }, 1 * k);
-      else if (r < 0.55) hit('secheresse', 'Sécheresse', 'les nappes sont à sec, l’irrigation est interdite, les rivières ne refroidissent plus les centrales.', { agriculture: -0.06 * k, energie: -0.02 * k, environnement: -0.01 * k }, 2 * k);
-      else if (r < 0.8) hit('inondation', 'Inondations', 'des vallées entières sous l’eau, des routes et des ponts emportés.', { infrastructures: -0.04 * k, logement: -0.015 * k, agriculture: -0.01 * k }, 4 * k);
-      else hit('incendies', 'Méga-feux', 'des dizaines de milliers d’hectares de forêt partent en fumée.', { environnement: -0.025 * k, tourisme: -0.03 * k }, 1.5 * k);
+      const k = (1 - 0.75 * s.ind.climat) * (1 + 0.04 * s.turn / 4);
+      const kinds = [
+        ['canicule', 0.3, () => hit('canicule', 'Canicule', 'des semaines au-delà de 40 °C : hôpitaux saturés, récoltes brûlées, centrales ralenties.', { sante: -0.03 * k, agriculture: -0.015 * k, energie: -0.015 * k, tourisme: -0.01 * k }, 1 * k)],
+        ['secheresse', 0.25, () => hit('secheresse', 'Sécheresse', 'les nappes sont à sec, l’irrigation est interdite, les rivières ne refroidissent plus les centrales.', { agriculture: -0.05 * k * (1 - 0.5 * waterShield(s)), energie: -0.02 * k, environnement: -0.01 * k }, 2 * k)],
+        ['inondation', 0.25, () => hit('inondation', 'Inondations', 'des vallées entières sous l’eau, des routes et des ponts emportés.', { infrastructures: -0.04 * k, logement: -0.015 * k, agriculture: -0.01 * k }, 4 * k)],
+        ['incendies', 0.2, () => hit('incendies', 'Méga-feux', 'des dizaines de milliers d’hectares de forêt partent en fumée.', { environnement: -0.025 * k, tourisme: -0.03 * k }, 1.5 * k)]
+      ].filter(([id]) => ok(id, 12)); // le même fléau ne revient pas deux étés de suite
+      const tot = kinds.reduce((a, x) => a + x[1], 0);
+      let r = rand(s) * tot;
+      const pick = kinds.find(x => (r -= x[1]) <= 0);
+      if (pick) pick[2]();
     }
     if (ok('pandemie', 24) && rand(s) < 0.006) {
       const sev = 1 - 0.75 * preparedness(s) / 100;

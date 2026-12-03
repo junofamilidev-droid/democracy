@@ -571,7 +571,7 @@
         { label: 'Nommer un médiateur', hint: '−5 capital', fx: { capital: -5, grp: { fonctionnaires: 0.05 } } }
       ] },
     { id: 'scandale', title: 'Un ministre dans la tourmente', text: 'La presse révèle qu’un de vos ministres a attribué un marché public à une entreprise de son beau-frère.',
-      cond: s => s.eff.anticorruption < 0.45 || Object.values(s.cabinet || {}).some(m => m.loyalty < 0.45),
+      cond: s => (s.eff.anticorruption < 0.25 || Object.values(s.cabinet || {}).some(m => m.loyalty < 0.35)) && !(s.events && s.events.scandale !== undefined && s.turn - s.events.scandale < 12),
       options: [
         { label: 'Le limoger sur-le-champ', hint: '−4 capital, fidélité −', fx: { capital: -4, loyalty: -0.05, ind: { confiance: 0.02 } } },
         { label: 'Le soutenir publiquement', hint: 'Confiance −', fx: { ind: { confiance: -0.06 }, loyalty: 0.04, grp: { progressistes: -0.08, classeMoyenne: -0.05 } } }
@@ -633,7 +633,7 @@
         { label: 'Laisser faire', hint: 'Capitaux frais', fx: { ind: { economie: 0.01, innovation: -0.02 }, grp: { entrepreneurs: 0.08, conservateurs: -0.08 } } }
       ] },
     { id: 'agriculteurs', title: 'Colère agricole', text: 'Les tracteurs bloquent les autoroutes. Les agriculteurs dénoncent les normes et les prix trop bas.',
-      cond: s => s.ind.agriculture < 0.49,
+      cond: s => s.ind.agriculture < (s.indStart ? s.indStart.agriculture : 0.48) - 0.03 && !(s.strikes && s.strikes.agriculteurs),
       options: [
         { label: 'Assouplir les normes', hint: 'Environnement −', fx: { ind: { environnement: -0.03 }, grp: { ruraux: 0.25, ecologistes: -0.20 } } },
         { label: 'Aide d’urgence', hint: '−4 Md€', fx: { money: -4, grp: { ruraux: 0.15 } } },
@@ -822,6 +822,7 @@
         { label: 'Attirer des talents étrangers', hint: '+20 000 arrivées qualifiées', fx: { mig: { origin: 'proche', channel: 'qual', n: 0.02 }, ind: { innovation: 0.02 }, grp: { entrepreneurs: 0.1, conservateurs: -0.05 } } },
         { label: 'Laisser faire', hint: 'Innovation −', fx: { ind: { innovation: -0.02 }, grp: { jeunes: -0.05 } } }] },
     { id: 'saisonniers', intl: true, title: 'Récoltes en péril', text: 'Faute de saisonniers, les fruits pourrissent sur pied. Les agriculteurs réclament des travailleurs étrangers.',
+      cond: s => s.ind.emploi > 0.52 || s.ind.agriculture < (s.indStart ? s.indStart.agriculture : 0.48) - 0.02,
       options: [
         { label: 'Visas saisonniers massifs', hint: '+40 000 arrivées peu qualifiées', fx: { mig: { origin: 'sud', channel: 'unsk', n: 0.04 }, grp: { ruraux: 0.12, entrepreneurs: 0.05, ouvriers: -0.05 } } },
         { label: 'Mobiliser les chômeurs', hint: 'Difficile', fx: { ind: { emploi: 0.01 }, grp: { ruraux: -0.12, conservateurs: 0.05 } } }] },
