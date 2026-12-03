@@ -304,6 +304,13 @@
     };
     return `<div><div class="label">Grands projets</div><p class="small muted">Plus le besoin est fort au moment où vous le décidez, plus l’équipement rapporte. Un projet inutile coûte surtout son entretien.</p><div class="gp-list">${list.map(card).join('')}</div></div>`;
   }
+  function rankingPanel() {
+    const rk = M.worldRanking(S), me = rk.find(r => r.me), r0 = S.rank0;
+    return `<section class="panel"><div class="panel-head"><h3>Classement des puissances économiques</h3><p>Dans les sept premières, le pays siège au sommet annuel des grandes puissances (capital et relations en hausse). Son rang pèse sur son poids au Conseil de l’Union, l’attrait pour les investisseurs et la fierté nationale. En sortir est vécu comme un déclassement.</p></div>
+      <div class="rank">${rk.map(r => `<div class="rank-row ${r.me ? 'me' : ''} ${r.rank === 7 ? 'cut' : ''}"><span class="num">${r.rank}</span><span>${esc(r.name)}</span><span class="num">${nf0.format(r.gdp)} Md€</span><span class="num small ${r.growth >= 0 ? "good" : "bad"}">${sign(r.growth * 100, v => nf1.format(v))} %</span></div>`).join('')}</div>
+      <p class="small muted">Votre pays est ${me.rank}e${r0 && r0 !== me.rank ? ` (${r0}e au début du mandat)` : ''}. ${me.rank <= 7 ? 'Il fait partie du club des grandes puissances.' : 'Il est hors du club des grandes puissances.'} Dernière colonne : croissance depuis le début du mandat. Les pays émergents progressent vite.</p>
+    </section>`;
+  }
   function neighborsPanel() {
     const el = M.elecFlows(S), tg = M.taxGap(S), mig = S.nbMigr || 0;
     return `<section class="panel"><div class="panel-head"><h3>Nos voisins</h3><p>Ils ont leur propre économie, leurs gouvernements et leurs élections. Leur santé tire vos exportations ; leurs choix détournent vers vous migrants, électricité et capitaux.</p></div>
@@ -401,17 +408,18 @@
     const ticks = []; for (let t = lo; t <= hi + stp / 2; t += stp) ticks.push(+t.toFixed(6));
     return { min: lo, max: hi, ticks, step: stp };
   }
-  function statHistory(key) { return S.history.filter(h => h.ks && h.ks[key] != null); }
+  function statHistory(key) { return S.history.filter(h => (h.fg && h.fg[key] != null) || (h.ks && h.ks[key] != null)); }
+  const hv = (h, key) => h.fg && h.fg[key] != null ? h.fg[key] : h.ks[key];
   function sparkline(key, tone) {
     const h = statHistory(key); if (h.length < 2) return '';
-    const v = h.map(x => x.ks[key]), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
+    const v = h.map(x => hv(x, key)), lo = Math.min(...v), hi = Math.max(...v), r = hi - lo || 1;
     const pts = v.map((y, i) => `${(i / (v.length - 1) * 100).toFixed(1)},${(26 - (y - lo) / r * 22).toFixed(1)}`).join(' ');
     return `<svg class="spark ${tone}" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
   }
   function statChart(key, it) {
     const h = statHistory(key);
     if (h.length < 2) return `<p class="small muted">${I('stats')} La courbe apparaîtra dès la fin du premier trimestre.</p>`;
-    const vals = h.map(x => x.ks[key]), tgt = h.map(x => x.kt && x.kt[key] != null ? x.kt[key] : null);
+    const vals = h.map(x => hv(x, key)), tgt = h.map(x => x.kt && x.kt[key] != null ? x.kt[key] : null);
     const hasT = tgt.every(v => v != null);
     const sc = niceScale([...vals, ...(hasT ? tgt : []), ...(it.base != null ? [it.base] : [])]);
     const fmt = v => (sc.step < 1 ? nf1.format(v) : nf0.format(v));
@@ -430,6 +438,7 @@
         ${it.base != null ? `<div><span class="label">Au début du mandat</span><b>${statFmt(it, it.base)}</b></div>` : ''}
         ${it.target != null ? `<div><span class="label">${esc((it.targetLabel || 'objectif').replace(/^./, c => c.toUpperCase()))}</span><b>${statFmt(it, it.target)}</b></div>` : ''}</div>
       ${statChart(key, it)}
+      ${sid === 'risques' ? (() => { const im = M.riskImpact(S, iid); return `<div><div class="label">S’il survient</div><div class="why">${im.figs.map(f => `<div class="why-row"><button class="why-l" data-action="open-fig" data-id="${f.id}">${esc(f.label)}</button><b class="num ${f.delta * f.good > 0 ? 'good' : 'bad'}">${figDeltaFmt(f, f.delta)}</b></div>`).join('')}${im.cost > 0.5 ? `<div class="why-row"><span class="why-l">Coût pour l’État</span><b class="num bad">${md(im.cost)}</b></div>` : ''}</div>${im.extra.length ? `<p class="small muted">Et aussi : ${esc(im.extra.join(', '))}.</p>` : ''}<p class="small muted">${I('info')} Effet immédiat, qui s’estompe ensuite selon la vitesse de chaque chiffre.</p></div>`; })() : ''}
       ${shown.length ? `<div><div class="label">Ce qui le fait bouger</div><div class="fx-list">${shown.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="fx-row"><span>${esc(p.label)}</span><b class="num ${p.value * (it.good || 1) > 0 ? 'good' : 'bad'}">${p.value > 0 ? '+' : '−'}${it.dec ? nf1.format(Math.abs(p.value)) : nf0.format(Math.abs(p.value))}${esc(it.unit)}</b></div>`).join('')}</div></div>` : '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'}
       ${it.levers && it.levers.length ? `<div><div class="label">Vos leviers</div>${polButtons(it.levers)}</div>` : ''}`;
   }
@@ -1450,6 +1459,7 @@
         </article>`; }).join('')}</div>
         <p class="small muted">Indice commercial pondéré : <b>${nf0.format(trade * 100)}</b>. Les crises internationales arrivent comme des arbitrages au fil des trimestres.</p>
       </section>
+      ${rankingPanel()}
       ${neighborsPanel()}
     </div>`;
   }
@@ -1634,7 +1644,7 @@
       <div class="report-hero"><span class="pop-big ${(S.pollShown ?? S.poll) >= 0.5 ? 'good' : 'bad'}">${nf1.format((S.pollShown ?? S.poll) * 100)}<small>%</small></span><span class="pop-delta ${toneOf(r.deltaPoll)}">${r.deltaPoll >= 0 ? I('arrowUp') : I('arrowDown')}${nf1.format(Math.abs(r.deltaPoll * 100))} pt</span><span class="small muted">dans les sondages</span></div>
       ${r.votes.length ? `<div><div class="label">Votes au Parlement</div><ul class="clean report-list">${r.votes.map(voteLine).join('')}</ul></div>` : ''}${r.votes.some(v => v.navette) ? `<p class="small muted">${I('info')} Navette : ouvrez la fiche du texte pour choisir entre le compromis du Sénat et le dernier mot de l’Assemblée.</p>` : ''}${r.senate ? `<p class="small">${I('parliament')} Sénatoriales : votre parti passe de ${r.senate.before} à ${r.senate.after} sénateurs.</p>` : ''}
       <div class="conj">${M.conjoncture(S).map(t => `<p>${esc(t)}</p>`).join('')}${r.ministers ? `<p>Feuilles de route : ${r.ministers.filter(m => m.met === m.of).length} ministre${r.ministers.filter(m => m.met === m.of).length > 1 ? 's' : ''} sur ${r.ministers.length} ${r.ministers.filter(m => m.met === m.of).length > 1 ? 'ont' : 'a'} tenu tous leurs objectifs.</p>` : ''}</div>
-      ${moves.length ? `<div><div class="label">Ce qui a le plus bougé</div><div class="move-grid">${moves.map(x => `<span class="move ${figTone(x.f, x.d)}"><span>${esc(x.f.label)}</span><b>${figDeltaFmt(x.f, x.d)}</b></span>`).join('')}</div></div>` : ''}
+      ${moves.length ? `<div><div class="label">Ce qui a le plus bougé</div><div class="move-grid">${moves.map(x => `<span class="move fm ${figTone(x.f, x.d)}"><span>${esc(x.f.label)}</span><b>${figDeltaFmt(x.f, x.d)}</b></span>`).join('')}</div></div>` : ''}
       ${false ? `<div><div class="label">Ce qui a bougé</div><div class="move-grid">${[].map(([k, v]) => `<span class="move ${toneOf(v)}">${I(k)}<span>${esc(M.IND[k].name)}</span><b>${pts(v)}</b></span>`).join('')}</div></div>` : ''}
       ${r.newSituations.length ? `<div class="sits">${r.newSituations.map(id => `<div class="sit ${M.SIT[id].bad ? 'bad' : 'good'}"><b>${esc(M.SIT[id].name)}</b><span class="small">${esc(M.SIT[id].text)}</span></div>`).join('')}</div>` : ''}
       ${r.resignations && r.resignations.length ? `<div><div class="label">Démissions</div><ul class="clean report-list">${r.resignations.map(x => `<li><span class="pill bad">Démission</span> ${esc(x.name)}, remplacé par ${esc(x.by)}</li>`).join('')}</ul></div>` : ''}
@@ -1644,7 +1654,7 @@
       ${r.headlines ? `<div><div class="label">À la une</div><div class="unes">${r.headlines.map(hl => `<div class="une t${hl.tone}"><small>${esc(M.MED[hl.media].name)}</small><b>${esc(hl.text)}</b></div>`).join('')}</div></div>` : ''}
       ${r.referendum ? `<div class="sit ${r.referendum.won ? 'good' : 'bad'}"><b>Référendum : le ${r.referendum.won ? 'oui' : 'non'} l’emporte (${pct(r.referendum.won ? r.referendum.yes : 1 - r.referendum.yes, 1)})</b><span class="small">${esc(r.referendum.name)} · participation ${pct(r.referendum.turnout)}. ${r.referendum.won ? 'La réforme est adoptée.' : 'Un revers personnel qui affaiblit votre autorité.'}</span></div>` : ''}
       ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000 (${nf0.format((r.demo.gross || 0) * 1000)} 000 arrivées), population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
-      ${(r.events || []).map(ev => `<div class="sit ${ev.good ? 'good' : 'bad'}"><b>${esc(ev.title)}</b><span class="small">${esc(ev.text)}${ev.cost > 0.5 ? ` Coût : ${md(ev.cost)}.` : ''}</span></div>`).join('')}
+      ${(r.events || []).map(ev => `<div class="sit ${ev.good ? 'good' : 'bad'}"><b>${esc(ev.title)}</b><span class="small">${esc(ev.text)}${ev.cost > 0.5 ? ` Coût : ${md(ev.cost)}.` : ''}</span>${ev.figs && ev.figs.length ? `<span class="ev-figs">${ev.figs.map(f => `<span class="${f.delta * f.good > 0 ? 'good' : 'bad'}">${esc(f.label)} ${figDeltaFmt(f, f.delta)}</span>`).join('')}</span>` : ''}</div>`).join('')}
       ${r.shock ? `<div class="sit ${r.shock === 'boom' ? 'good' : 'bad'}"><b>${r.shock === 'recession' ? 'Récession mondiale' : r.shock === 'boom' ? 'Reprise mondiale' : r.shock === 'immobilier' ? 'Krach immobilier' : 'Choc énergétique'}</b><span class="small">${r.shock === 'recession' ? 'La demande étrangère s’effondre : relancer maintenant est efficace, mais coûte cher.' : r.shock === 'boom' ? 'Le vent porte l’économie : c’est le moment de réduire les déficits.' : 'Les prix de l’énergie s’envolent : l’inflation va grimper pendant plusieurs trimestres.'}</span></div>` : ''}
       ${r.rating ? `<div class="sit ${r.rating.to > r.rating.from ? 'bad' : 'good'}"><b>Note souveraine : ${D.RATINGS[r.rating.from]} → ${D.RATINGS[r.rating.to]}</b><span class="small">${r.rating.to > r.rating.from ? 'Les agences s’inquiètent : vos emprunts vont coûter plus cher.' : 'Les agences saluent vos efforts : vos emprunts coûteront moins cher.'}</span></div>` : ''}
       ${r.budgetLaw ? `<div class="sit"><b>La loi de finances arrive</b><span class="small">Préparez le budget de l’an prochain : ministère par ministère, coupes ou hausses, puis vote au Parlement.</span></div>` : ''}

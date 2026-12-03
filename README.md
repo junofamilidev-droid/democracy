@@ -118,6 +118,9 @@ influence ; cliquer ouvre une fiche pour agir.
   l’Union proposent un projet ; il passe par l’étude (deux variantes), le débat public (concerter ou passer outre), le
   financement (État, Union, partenariat public-privé), le chantier puis la mise en service. Il rapporte selon le besoin
   comblé et coûte son entretien. Les projets se gèrent dans la fiche de la politique concernée.
+- **Classement des puissances économiques** : votre PIB face à celui des voisins et des grandes puissances, qui
+  croissent chacune à leur rythme. Dans les sept premières, le pays siège au sommet annuel des grandes puissances ; son rang
+  pèse sur son poids au Conseil de l’Union, l’attrait pour les investisseurs et la fierté nationale ; en sortir est un déclassement.
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.

@@ -275,6 +275,12 @@
       axis: { econ: -0.4, social: -0.3 }, desc: 'Places en crèche, assistantes maternelles, garde périscolaire.',
       fx: { natalite: 0.12, emploi: 0.04, egalite: 0.03 },
       grp: { familles: 0.30, jeunes: 0.10, classeMoyenne: 0.08 } },
+    { id: 'dependance', cat: 'social', name: 'Grand âge et dépendance', start: 0.35, cost: 40, pc: 7, lag: 0.3,
+      axis: { econ: -0.4 }, desc: 'Maisons de retraite, aides à domicile, soutien aux aidants : la société qui vieillit a besoin de bras.',
+      fx: { sante: 0.04, emploi: 0.03, egalite: 0.02, cohesion: 0.02 }, grp: { retraites: 0.20, familles: 0.06, fonctionnaires: 0.04, entrepreneurs: -0.03 } },
+    { id: 'bourses', cat: 'social', name: 'Bourses et aides aux jeunes', start: 0.3, cost: 12, pc: 5, lag: 0.3,
+      axis: { econ: -0.5 }, desc: 'Bourses étudiantes, logement étudiant, aide à l’insertion des 18-25 ans.',
+      fx: { mobilite: 0.08, education: 0.03, pouvoir_achat: 0.01 }, grp: { jeunes: 0.18, precaires: 0.05, familles: 0.04 } },
     { id: 'conge_parental', cat: 'social', name: 'Congé parental', start: 0.3, cost: 8, pc: 8, lag: 0.4,
       axis: { econ: -0.5, social: -0.2 }, desc: 'Durée et indemnisation du congé à la naissance, pour les deux parents.',
       fx: { natalite: 0.10, sante: 0.02, economie: -0.02 },
@@ -302,6 +308,9 @@
       grp: { jeunes: 0.30, progressistes: 0.05 } },
 
     // Sécurité & justice
+    { id: 'culture', cat: 'services', name: 'Culture et patrimoine', start: 0.4, cost: 10, pc: 4, lag: 0.3,
+      axis: { econ: -0.3, social: -0.1 }, desc: 'Musées, spectacle vivant, cinéma, monuments, sport amateur : ce qui rassemble et attire.',
+      fx: { cohesion: 0.04, tourisme: 0.06, confiance: 0.02, education: 0.01 }, grp: { progressistes: 0.08, jeunes: 0.04, ruraux: 0.02 } },
     { id: 'police', cat: 'securite', name: 'Effectifs de police', start: 0.5, cost: 25, pc: 8, lag: 0.4,
       axis: { social: 1 }, desc: 'Nombre et équipement des forces de l’ordre.',
       fx: { securite: 0.20, libertes: -0.06 },
@@ -369,6 +378,12 @@
       axis: { social: -0.2 }, desc: 'Autorité indépendante, déclarations de patrimoine, lobbying encadré.',
       fx: { confiance: 0.18 },
       grp: { progressistes: 0.10, classeMoyenne: 0.05 } },
+    { id: 'fraude', cat: 'institutions', name: 'Lutte contre la fraude', start: 0.3, cost: 3, pc: 6, lag: 0.25,
+      axis: { econ: -0.4 }, desc: 'Contrôleurs du fisc et des prestations, croisement des données, coopération internationale : chaque euro investi en rapporte plusieurs.',
+      fx: { confiance: 0.04, egalite: 0.03, libertes: -0.01 }, grp: { progressistes: 0.06, ouvriers: 0.04, entrepreneurs: -0.08, conservateurs: 0.02 } },
+    { id: 'aide_developpement', cat: 'institutions', name: 'Aide au développement', start: 0.3, cost: 25, pc: 5, lag: 0.15,
+      axis: { econ: -0.3, social: -0.4 }, desc: 'Écoles, santé, agriculture dans les pays pauvres : des alliés, un rayonnement, et sur le long terme moins de départs forcés.',
+      fx: { confiance: 0.01 }, grp: { progressistes: 0.08, conservateurs: -0.06, ruraux: -0.02 } },
     { id: 'participation', cat: 'institutions', name: 'Démocratie participative', start: 0.1, cost: 2, pc: 8, lag: 0.3,
       axis: { social: -0.5 }, desc: 'Référendums d’initiative citoyenne, conventions tirées au sort.',
       fx: { confiance: 0.12, libertes: 0.05, cohesion: 0.04 },
@@ -973,6 +988,11 @@
     finance: [4, 20, 0.5, ' %', 'Fonds propres exigés des banques'],
     dette: [2, 15, 0.5, ' ans', 'Durée moyenne de la dette'],
     startups: [0, 10, 0.1, ' Md€/an', 'Fonds public de capital-risque'],
+    dependance: [0, 1000000, 10000, ' places', 'Places en établissement et à domicile'],
+    bourses: [0, 100, 1, ' %', 'Étudiants boursiers'],
+    culture: [0, 25, 0.5, ' Md€/an', 'Budget de la culture'],
+    fraude: [0, 60000, 1000, ' agents', 'Contrôleurs du fisc et des prestations'],
+    aide_developpement: [0, 1, 0.01, ' % du revenu national', 'Aide au développement'],
     numerique: [0, 100, 1, ' %', 'Démarches faisables en ligne']
   };
   // effets des mesures sur les nouveaux indicateurs (par niveau, comme fx)
@@ -1383,6 +1403,19 @@
     { id: 'uniforme', host: 'ecoles', name: 'Uniforme à l’école', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.5, axis: { social: 0.5 }, society: true,
       desc: 'Effacer les marques et les différences de milieu… ou une nostalgie coûteuse.',
       money: -0.5, fx: { cohesion: 0.006, education: 0.002 }, grp: { conservateurs: 0.04, familles: 0.01, progressistes: -0.02 } }
+,
+    // Nouvelles mesures
+    { id: 'heures_sup', host: 'temps_travail', name: 'Heures supplémentaires défiscalisées', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.5, axis: { econ: 0.5 },
+      desc: 'Travailler plus pour gagner plus, sans impôt ni cotisations : du pouvoir d’achat, moins d’embauches.',
+      money: -3, fx: { pouvoir_achat: 0.015, emploi: -0.004 }, grp: { ouvriers: 0.05, classeMoyenne: 0.03, entrepreneurs: 0.03 } },
+    { id: 'aidants', host: 'dependance', name: 'Congé indemnisé pour les aidants', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 4, lag: 0.5, axis: { econ: -0.3 },
+      desc: 'Trois mois rémunérés pour s’occuper d’un parent dépendant.', money: -1.5, fx: { egalite: 0.005, cohesion: 0.005 }, grp: { familles: 0.04, retraites: 0.03 } },
+    { id: 'pass_culture', host: 'culture', name: 'Pass culture pour les jeunes', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 3, lag: 0.5, axis: { econ: -0.2 },
+      desc: 'Un crédit de 300 € à 18 ans pour les livres, spectacles et musées.', money: -0.3, fx: { cohesion: 0.004, mobilite: 0.003 }, grp: { jeunes: 0.04 } },
+    { id: 'velo', host: 'transports', name: 'Plan vélo et mobilités douces', min: 0, max: 3, step: 0.25, start: 0.25, unit: ' Md€/an', span: 1, pc: 3, lag: 0.3, axis: { eco: 0.6 },
+      desc: 'Pistes cyclables, primes au vélo électrique : moins de voitures en ville, peu d’effet à la campagne.', money: -1, fx: { environnement: 0.006, sante: 0.003, pouvoir_achat: 0.002 }, grp: { ecologistes: 0.01, jeunes: 0.006, ruraux: -0.004 } },
+    { id: 'fraude_sociale', host: 'fraude', name: 'Priorité aux contrôles des prestations sociales', min: 0, max: 100, step: 10, start: 30, unit: ' %', span: 40, pc: 4, lag: 0.4, axis: { econ: 0.5, social: 0.3 },
+      desc: 'La part des contrôles consacrée aux allocations plutôt qu’à la fraude fiscale : rapporte moins, plaît à droite.', money: -0.02, fx: { egalite: -0.0002 }, grp: { conservateurs: 0.001, precaires: -0.001, progressistes: -0.001 } }
   ];
 
   // ---------------------------------------------------------------------------
@@ -1565,6 +1598,14 @@
     { id: 'albion', name: 'Albion', union: false, trade: 0.07, eco: 0.50, elec: -0.03, migr: 0.7, tax: 0.25, euw: 0, ideo: { econ: 0.6, social: 0.2, eco: 0 },
       desc: 'Île voisine sortie de l’Union : grande place financière, migrants bloqués à la frontière, accords commerciaux à renégocier.' }
   ];
+  // Puissances économiques mondiales (PIB en Md€ au début du mandat, croissance tendancielle)
+  const WORLD = [
+    { id: 'atlantique', name: 'Fédération atlantique', gdp: 24000, g: 0.020 }, { id: 'orient', name: 'Empire d’Orient', gdp: 17000, g: 0.042 },
+    { id: 'gange', name: 'République du Gange', gdp: 3600, g: 0.062 }, { id: 'rhenanie', name: 'Rhénanie', gdp: 4300, nb: true },
+    { id: 'albion', name: 'Albion', gdp: 3100, nb: true }, { id: 'tropique', name: 'Confédération tropicale', gdp: 2100, g: 0.028 },
+    { id: 'transalpie', name: 'Transalpie', gdp: 2100, nb: true }, { id: 'ibérie', name: 'Ibérie', gdp: 1500, nb: true, nbId: 'iberie' },
+    { id: 'sud', name: 'Alliance du Sud (autres)', gdp: 1900, g: 0.045 }
+  ];
   const EU_OTHERS = { name: 'Autres membres', euw: 0.20, ideo: { econ: 0.1, social: 0.1, eco: 0.3 } };
   // ---------------------------------------------------------------------------
   // Conseil de l'Union : chaque année, une proposition est mise aux voix ; adoptée, elle s'impose à tous
@@ -1633,7 +1674,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
