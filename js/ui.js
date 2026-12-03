@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v14';
+  const SAVE_KEY = 'mandat-save-v15';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -227,8 +227,10 @@
     const sits = Object.keys(S.situations).map(id => M.SIT[id]);
     return `<div class="board">
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
+        ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
+        ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
         ${sits.map(s => `<button class="sit-chip ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}" data-key="sit:${s.id}">${I(s.bad ? 'alert' : 'star')}<span>${esc(s.name)}</span></button>`).join('')}
         ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${esc(M.fmtPol(S.referendum.pid, S.referendum.from))} → ${esc(M.fmtPol(S.referendum.pid, S.referendum.to))}</span></button>` : ''}
         ${S.bills.map(b => `<button class="bill-chip ${b.stage === 'cmp' ? 'cmp' : ''}" data-action="open-policy" data-id="${b.id}">${I('ballot')}<span>${b.stage === 'cmp' ? 'Navette · ' : ''}${esc(M.POL[b.id].name)}${Math.abs(b.to - b.from) > 1e-9 ? ` · ${esc(M.fmtPol(b.id, b.from))} → ${esc(M.fmtPol(b.id, b.to))}` : ''}${(b.amends || []).some(a => a.state === 'open') ? ' · amendements à trancher' : ''}${b.levers && Object.keys(b.levers).length ? ` · ${Object.keys(b.levers).length} réglage${Object.keys(b.levers).length > 1 ? 's' : ''}` : ''}</span></button>`).join('')}
@@ -542,6 +544,10 @@
     const changed = Math.abs(to - cur) > 1e-9 || levCh.length > 0;
     const notes = [];
     if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${esc(M.fmtPol(id, p.perverse.from))}</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
+    if (M.SVC[id]) { const st = S.svc[id], f = M.svcFunding(S, id), f2 = to / p.start * M.catF(S, p.cat);
+      notes.push(`<div class="nuance ${st < 0.9 || f < st - 0.03 ? 'on' : ''}">${I('hourglass')}<span><b>État réel du service : ${pct(st)}</b> (financé pour ${pct(f)}${Math.abs(to - cur) > 1e-9 ? `, ${pct(f2)} avec ce budget` : ''}). ${f < st - 0.02 ? 'Sous-financé, il tient encore sur ses réserves, mais il se dégrade, de plus en plus vite sous 85 %, jusqu’à l’effondrement possible.' : f > st + 0.02 ? 'Il se reconstruit lentement : recruter et former prend des années, et coûte cher.' : 'Le budget couvre ses besoins.'}</span></div>`); }
+    if (M.INVEST.includes(id)) { const ab = M.investExtra(S) / M.investCapacity(S);
+      notes.push(`<div class="nuance ${ab > 1 ? 'on' : ''}">${I('alert')}<span><b>Rendements décroissants</b> : les premiers milliards rapportent beaucoup, les suivants de moins en moins. Capacité des chantiers utilisée : <b>${pct(ab)}</b>${ab > 1 ? ' : au-delà de 100 %, les coûts flambent, une partie de l’argent est gaspillée et l’inflation monte.' : '.'}</span></div>`); }
     M.synergiesOf(S, id).forEach(sy => notes.push(`<div class="nuance ${sy.value < -0.05 ? 'on' : ''}">${I('link')}<span><b>${esc(sy.names[sy.value >= 0 ? 0 : 1])}</b> ${Math.abs(sy.value) < 0.03 ? '<span class="muted">(sans effet pour l’instant)</span>' : `<span class="num ${sy.value >= 0 ? 'good' : 'bad'}">${sy.value >= 0 ? '+' : '−'}${Math.round(Math.abs(sy.value) * 100)} %</span>`} : ${esc(sy.desc)}</span></div>`));
     if (levCh.some(x => M.levReversal(S, x.id, x.to))) notes.push(`<div class="nuance on">${I('alert')}<span><b>Volte-face</b> : vous revenez sur un réglage modifié il y a moins de deux ans. Cela coûte plus de capital et entame la confiance.</span></div>`);
     if (Math.abs(to - cur) > 1e-9 && M.isReversal(S, id, to)) notes.push(`<div class="nuance on">${I('alert')}<span><b>Volte-face</b> : vous avez modifié cette mesure dans l’autre sens il y a moins de deux ans. Revenir dessus coûte 50 % de capital en plus, entame la confiance et renforce votre rival.</span></div>`);

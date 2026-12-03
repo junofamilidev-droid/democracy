@@ -92,6 +92,14 @@ influence ; cliquer ouvre une fiche pour agir.
   immobilière), attentats (selon le renseignement et la cohésion), cyberattaques (selon la cyberdéfense).
 - **Choix de société** : fin de vie, cannabis, vote à 16 ans, signes religieux, uniforme à l’école. Et une conférence
   salariale quand l’inflation rogne les salaires.
+- **Des services publics qui s’usent** : hôpital, école, universités, police, justice, transports et administration ont un
+  état réel distinct de leur budget. Sous-financés, ils tiennent un temps sur leurs réserves, puis se dégradent de plus en
+  plus vite jusqu’à l’effondrement ; les reconstruire prend des années et coûte des recrutements.
+- **Des investissements qui saturent** : rendements décroissants, capacité limitée des entreprises et des ouvriers
+  (au-delà : surcoûts, gaspillage, inflation), et un déficit trop lourd qui fait monter les taux.
+- **Des mouvements sociaux** : soignants, enseignants, cheminots, agents publics, agriculteurs, automobilistes et
+  syndicats accumulent de la tension selon vos choix. Une grève bloque le pays tant qu’elle dure : céder, négocier ou
+  tenir bon, avec ses conséquences.
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.

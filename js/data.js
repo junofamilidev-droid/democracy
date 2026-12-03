@@ -1481,6 +1481,67 @@
   };
   const RATINGS = ['AAA', 'AA', 'A', 'BBB', 'BB', 'B'];
 
+  // ---------------------------------------------------------------------------
+  // Services publics : un budget, et un état réel (personnel, équipements) qui s'use ou se reconstruit lentement
+  // ---------------------------------------------------------------------------
+  const SVC = {
+    hopital: { name: 'Hôpital', ind: 'sante', grp: ['retraites', 'familles', 'ruraux'], crash: 'les urgences ferment la nuit dans des dizaines de villes, les soignants démissionnent en masse.' },
+    ecoles: { name: 'École', ind: 'education', grp: ['familles', 'classeMoyenne'], crash: 'des classes sans professeur, des remplaçants introuvables, des écoles de village qui ferment.' },
+    universites: { name: 'Universités', ind: 'education', grp: ['jeunes'], crash: 'amphis bondés, laboratoires à l’abandon, les meilleurs étudiants partent à l’étranger.' },
+    police: { name: 'Police', ind: 'securite', grp: ['retraites', 'conservateurs'], crash: 'des commissariats fermés la nuit, des plaintes qui ne sont plus traitées.' },
+    justice: { name: 'Justice', ind: 'securite', grp: ['conservateurs', 'classeMoyenne'], crash: 'des procès renvoyés de plusieurs années, des prévenus relâchés faute de juges.' },
+    transports: { name: 'Transports publics', ind: 'infrastructures', grp: ['ruraux', 'jeunes', 'classeMoyenne'], crash: 'trains supprimés, lignes fermées, pannes en série.' },
+    fonction_publique: { name: 'Administration', ind: 'confiance', grp: ['ruraux', 'retraites'], crash: 'guichets fermés, préfectures débordées, plus personne au téléphone.' }
+  };
+  // Investissements : rendements décroissants et capacité d'absorption limitée
+  const INVEST = ['recherche', 'infrastructures', 'aides_entreprises', 'tech', 'startups', 'renouvelables', 'apprentissage', 'automobile', 'pharma', 'adaptation', 'logement_social', 'agriculture'];
+
+  // ---------------------------------------------------------------------------
+  // Mouvements sociaux : chaque catégorie peut bloquer le pays si on la pousse à bout
+  //  tension(s) : 0 = calme, au-delà de 0,5 une grève devient possible ; damage : effets par trimestre de grève
+  // ---------------------------------------------------------------------------
+  const P0 = id => POLICIES.find(p => p.id === id).start;
+  const lv0 = (s, id) => s.levEff ? s.levEff[id] - (LEVERS.find(l => l.id === id) || { start: 0 }).start : 0;
+  const pos0 = v => Math.max(0, v);
+  const svcGap = (s, id) => pos0(0.98 - ((s.svc || {})[id] ?? 1));
+  const moodDrop = (s, g) => pos0((s.mood0 ? s.mood0[g] : 0) - (s.mood ? s.mood[g] : 0) - 0.08);
+  const MOVEMENTS = [
+    { id: 'soignants', name: 'Soignants', group: 'fonctionnaires', icon: 'hopital', title: 'Grève des soignants',
+      text: 'Infirmières et médecins hospitaliers débrayent : urgences en service minimum, opérations reportées. Ils réclament des postes et des moyens.',
+      tension: s => 3 * svcGap(s, 'hopital') + 1.5 * pos0(P0('hopital') - s.pol.hopital) + 1.2 * moodDrop(s, 'fonctionnaires'),
+      damage: { sante: -0.04, confiance: -0.01 }, annoy: { retraites: -0.03 }, concede: { money: -3, pol: { hopital: 0.1 } } },
+    { id: 'enseignants', name: 'Enseignants', group: 'fonctionnaires', icon: 'ecoles', title: 'Grève des enseignants',
+      text: 'Écoles et collèges fermés à l’appel des syndicats : postes supprimés, salaires gelés, classes surchargées.',
+      tension: s => 3 * svcGap(s, 'ecoles') + 1.5 * pos0(P0('ecoles') - s.pol.ecoles) + 0.02 * pos0(-lv0(s, 'salaires_profs')) + 1.2 * moodDrop(s, 'fonctionnaires'),
+      damage: { education: -0.02 }, annoy: { familles: -0.05, classeMoyenne: -0.02 }, concede: { money: -2, pol: { ecoles: 0.1 } } },
+    { id: 'cheminots', name: 'Cheminots', group: 'ouvriers', icon: 'transports', title: 'Grève des transports',
+      text: 'Trains, métros et bus à l’arrêt. Les usagers marchent, les entreprises comptent les pertes.',
+      tension: s => 3 * svcGap(s, 'transports') + 1.5 * pos0(P0('transports') - s.pol.transports) + 0.012 * pos0(-lv0(s, 'etat_rail')) + 0.8 * moodDrop(s, 'ouvriers'),
+      damage: { economie: -0.03, tourisme: -0.05, pouvoir_achat: -0.01 }, annoy: { classeMoyenne: -0.04, entrepreneurs: -0.04 }, concede: { money: -2, pol: { transports: 0.1 } } },
+    { id: 'agents', name: 'Agents publics', group: 'fonctionnaires', icon: 'fonction_publique', title: 'Fonction publique en grève',
+      text: 'Préfectures, impôts, mairies : les agents publics protestent contre les suppressions de postes et le recours au privé.',
+      tension: s => 3 * svcGap(s, 'fonction_publique') + 2 * pos0(P0('fonction_publique') - s.pol.fonction_publique) + 0.01 * pos0(lv0(s, 'externalisation')) + 1.2 * moodDrop(s, 'fonctionnaires'),
+      damage: { confiance: -0.02, economie: -0.01 }, annoy: { ruraux: -0.02, retraites: -0.02 }, concede: { money: -3, pol: { fonction_publique: 0.1 } } },
+    { id: 'agriculteurs', name: 'Agriculteurs', group: 'ruraux', icon: 'agriculture', title: 'Colère agricole',
+      text: 'Tracteurs sur les autoroutes, préfectures couvertes de fumier : les agriculteurs dénoncent normes, revenus et concurrence étrangère.',
+      tension: s => 4 * pos0((s.indStart ? s.indStart.agriculture : 0.48) - s.ind.agriculture) + 0.005 * pos0(lv0(s, 'pesticides')) + (s.lev && s.lev.accords === 1 ? 0.35 : 0) + 1.5 * pos0(s.pol.normes_env - P0('normes_env')) + 1.2 * moodDrop(s, 'ruraux'),
+      damage: { economie: -0.01, securite: -0.015, confiance: -0.01 }, annoy: { entrepreneurs: -0.02 }, concede: { money: -3, pol: { agriculture: 0.1 } } },
+    { id: 'carburant', name: 'Automobilistes', group: 'ruraux', icon: 'taxe_carbone', title: 'Révolte contre le prix du carburant',
+      text: 'Ronds-points occupés chaque samedi, manifestations qui dégénèrent : la France des voitures se soulève contre la vie chère.',
+      tension: s => 2.5 * pos0(s.pol.taxe_carbone - P0('taxe_carbone')) * (1 - 0.008 * ((s.lev && s.lev.cheque) || 0)) + 4 * pos0((s.indStart ? s.indStart.pouvoir_achat : 0.45) - s.ind.pouvoir_achat) + 1.2 * moodDrop(s, 'ruraux') + 0.8 * moodDrop(s, 'precaires'),
+      damage: { economie: -0.025, securite: -0.02, confiance: -0.03 }, annoy: { classeMoyenne: -0.02, entrepreneurs: -0.03 }, concede: { money: -4, pol: { taxe_carbone: -0.1 } } },
+    { id: 'syndicats', name: 'Syndicats', group: 'ouvriers', icon: 'droit_travail', title: 'Grève générale',
+      text: 'Les syndicats unis appellent à la grève reconductible : raffineries, ports et usines à l’arrêt.',
+      tension: s => 0.18 * pos0(lv0(s, 'age')) + 0.15 * pos0(lv0(s, 'duree')) + 0.4 * pos0(lv0(s, 'indemnites')) + 1.5 * pos0(P0('droit_travail') - s.pol.droit_travail) + 1.5 * pos0(P0('chomage') - s.pol.chomage) + 1.2 * moodDrop(s, 'ouvriers'),
+      damage: { economie: -0.05, industrie: -0.03, exportations: -0.02, energie: -0.02 }, annoy: { entrepreneurs: -0.06, classeMoyenne: -0.03 }, concede: { money: -5, pol: { salaire_minimum: 0.1 } } }
+  ];
+  MOVEMENTS.forEach(m => DILEMMAS.push({ id: 'mvt_' + m.id, forced: true, title: m.title, text: m.text, movement: m.id,
+    options: [
+      { label: 'Céder', hint: `${m.concede.money} Md€ et une concession durable`, fx: { money: m.concede.money, pol: m.concede.pol, grp: { [m.group]: 0.12 }, strike: 'end' } },
+      { label: 'Négocier', hint: '−4 capital, la moitié du coût', fx: { capital: -4, money: m.concede.money / 2, grp: { [m.group]: 0.04 }, strike: 'end' } },
+      { label: 'Tenir bon', hint: 'Le mouvement continue, il peut s’essouffler… ou s’étendre', fx: { grp: { [m.group]: -0.08, conservateurs: 0.04 }, strike: 'hold' } }
+    ] }));
+
   // Regroupement des indicateurs sur le plateau, par grande thématique
   const IND_GROUPS = [
     { name: 'Économie', ids: ['economie', 'emploi', 'pouvoir_achat', 'competitivite', 'exportations', 'entreprises', 'finance'] },
@@ -1489,7 +1550,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
