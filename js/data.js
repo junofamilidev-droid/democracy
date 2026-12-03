@@ -555,70 +555,83 @@
         { label: 'Refuser', hint: 'Risque de grève', fx: { ind: { economie: -0.015, confiance: -0.02 }, grp: { ouvriers: -0.12, fonctionnaires: -0.06, entrepreneurs: 0.05 } } }
       ] },
     { id: 'greve_transports', title: 'Grève des cheminots', text: 'Les syndicats du rail réclament une revalorisation salariale. Le trafic est interrompu depuis cinq jours.',
+      cond: s => (s.svc ? s.svc.transports < 0.98 : true) || (s.mood && s.mood.fonctionnaires < -0.05),
       options: [
         { label: 'Accorder la hausse', hint: '−6 Md€', fx: { money: -6, grp: { ouvriers: 0.15, fonctionnaires: 0.20, entrepreneurs: -0.08 } } },
         { label: 'Tenir bon', hint: 'Bras de fer', fx: { ind: { economie: -0.02 }, grp: { fonctionnaires: -0.25, ouvriers: -0.10, conservateurs: 0.12 } } },
         { label: 'Nommer un médiateur', hint: '−5 capital', fx: { capital: -5, grp: { fonctionnaires: 0.05 } } }
       ] },
     { id: 'scandale', title: 'Un ministre dans la tourmente', text: 'La presse révèle qu’un de vos ministres a attribué un marché public à une entreprise de son beau-frère.',
+      cond: s => s.eff.anticorruption < 0.45 || Object.values(s.cabinet || {}).some(m => m.loyalty < 0.45),
       options: [
         { label: 'Le limoger sur-le-champ', hint: '−4 capital, fidélité −', fx: { capital: -4, loyalty: -0.05, ind: { confiance: 0.02 } } },
         { label: 'Le soutenir publiquement', hint: 'Confiance −', fx: { ind: { confiance: -0.06 }, loyalty: 0.04, grp: { progressistes: -0.08, classeMoyenne: -0.05 } } }
       ] },
     { id: 'usine', title: 'Une usine contre des exonérations', text: 'Un constructeur de batteries propose d’implanter une usine de 3 000 emplois, à condition d’être exonéré d’impôts pendant dix ans.',
+      cond: s => s.ind.industrie < 0.47 || s.ind.automobile < 0.45,
       options: [
         { label: 'Accepter', hint: '−3 Md€, emplois', fx: { money: -3, ind: { emploi: 0.02, innovation: 0.01 }, grp: { ouvriers: 0.10, ruraux: 0.08, progressistes: -0.08 } } },
         { label: 'Refuser', hint: 'Principe d’équité', fx: { grp: { entrepreneurs: -0.10, progressistes: 0.05 } } }
       ] },
     { id: 'epidemie', title: 'Épidémie hivernale', text: 'Un virus respiratoire sature les urgences. Les médecins demandent des mesures fortes.',
+      cond: s => s.turn % 4 === 0 && (s.svc ? s.svc.hopital < 1.02 : true),
       options: [
         { label: 'Restrictions sanitaires', hint: 'Croissance −, libertés −', fx: { ind: { economie: -0.03, sante: 0.03, libertes: -0.04 }, grp: { retraites: 0.12, jeunes: -0.15, entrepreneurs: -0.10 } } },
         { label: 'Campagne de vaccination', hint: '−8 Md€', fx: { money: -8, ind: { sante: 0.03 }, grp: { retraites: 0.10 } } },
         { label: 'Laisser passer', hint: 'Risqué', fx: { ind: { sante: -0.06 }, grp: { retraites: -0.20, fonctionnaires: -0.10 } } }
       ] },
     { id: 'inondations', title: 'Inondations dans le Sud', text: 'Des crues historiques ont dévasté plusieurs vallées. Des milliers de sinistrés attendent l’aide de l’État.',
+      cond: s => s.ind.climat < 0.45,
       options: [
         { label: 'Plan d’aide massif', hint: '−12 Md€', fx: { money: -12, grp: { ruraux: 0.25, classeMoyenne: 0.05 }, ind: { confiance: 0.02 } } },
         { label: 'Aide minimale', hint: '−2 Md€', fx: { money: -2, grp: { ruraux: -0.30 }, ind: { confiance: -0.02 } } }
       ] },
     { id: 'fuite_donnees', title: 'Fuite de données', text: 'Les données de santé de deux millions de citoyens ont été dérobées sur un serveur ministériel.',
+      cond: s => !s.levEff || s.levEff.cyber < 1,
       options: [
         { label: 'Enquête indépendante', hint: '−3 capital', fx: { capital: -3, ind: { confiance: 0.02 } } },
         { label: 'Minimiser l’affaire', hint: 'Confiance −', fx: { ind: { confiance: -0.05, libertes: -0.02 }, grp: { jeunes: -0.08 } } }
       ] },
     { id: 'jeux', title: 'Candidature aux Jeux', text: 'Le comité sportif national veut que le pays se porte candidat pour accueillir les Jeux dans huit ans.',
+      cond: s => s.ind.economie > 0.45 && (!s.lev || s.lev.evenement === 0),
       options: [
         { label: 'Candidater', hint: '−10 Md€, fierté', fx: { money: -10, ind: { economie: 0.02, confiance: 0.02 }, grp: { classeMoyenne: 0.08, jeunes: 0.08, ecologistes: -0.12 } } },
         { label: 'Décliner', hint: 'Prudence', fx: { grp: { ecologistes: 0.05, classeMoyenne: -0.03 } } }
       ] },
     { id: 'lanceur', title: 'Un lanceur d’alerte', text: 'Un agent du renseignement révèle que des journalistes ont été écoutés illégalement.',
+      cond: s => s.eff.surveillance > 0.3 || s.eff.anticorruption < 0.4,
       options: [
         { label: 'Le protéger', hint: 'Libertés +', fx: { ind: { libertes: 0.04, confiance: 0.02 }, grp: { progressistes: 0.15, jeunes: 0.08, conservateurs: -0.12 } } },
         { label: 'Le poursuivre', hint: 'Autorité', fx: { ind: { libertes: -0.04 }, grp: { conservateurs: 0.10, progressistes: -0.20, jeunes: -0.10 } } }
       ] },
     { id: 'etudiants', title: 'Mobilisation étudiante', text: 'Des milliers d’étudiants occupent les universités contre la précarité.',
+      cond: s => s.eff.universites < 0.42 || (s.mood && s.mood.jeunes < -0.1),
       options: [
         { label: 'Ouvrir le dialogue', hint: '−3 capital, −2 Md€', fx: { capital: -3, money: -2, grp: { jeunes: 0.18, progressistes: 0.05 } } },
         { label: 'Faire évacuer', hint: 'Fermeté', fx: { grp: { jeunes: -0.25, progressistes: -0.10, conservateurs: 0.12 }, ind: { libertes: -0.02 } } }
       ] },
     { id: 'energie', title: 'Flambée des prix de l’énergie', text: 'Le prix du gaz a triplé en trois mois. Les factures de chauffage s’envolent.',
+      cond: s => (s.macro && s.macro.energy > 0) || s.eff.nucleaire + s.eff.renouvelables < 0.98,
       options: [
         { label: 'Bouclier tarifaire général', hint: '−18 Md€', fx: { money: -18, ind: { environnement: -0.02 }, grp: { classeMoyenne: 0.10, ouvriers: 0.10, ruraux: 0.12, retraites: 0.08 } } },
         { label: 'Chèque énergie ciblé', hint: '−6 Md€', fx: { money: -6, grp: { precaires: 0.20, ouvriers: 0.05, classeMoyenne: -0.05 } } },
         { label: 'Ne rien faire', hint: 'Colère', fx: { grp: { ouvriers: -0.18, ruraux: -0.22, classeMoyenne: -0.10, precaires: -0.20 }, ind: { economie: -0.02 } } }
       ] },
     { id: 'rachat', title: 'Rachat d’un fleuron', text: 'Un fonds étranger veut racheter le leader national de l’intelligence artificielle.',
+      cond: s => s.ind.competitivite < 0.5 || s.ind.industrie < 0.45,
       options: [
         { label: 'Bloquer le rachat', hint: 'Souveraineté', fx: { grp: { conservateurs: 0.10, ouvriers: 0.05, entrepreneurs: -0.10 }, ind: { innovation: 0.01 } } },
         { label: 'Laisser faire', hint: 'Capitaux frais', fx: { ind: { economie: 0.01, innovation: -0.02 }, grp: { entrepreneurs: 0.08, conservateurs: -0.08 } } }
       ] },
     { id: 'agriculteurs', title: 'Colère agricole', text: 'Les tracteurs bloquent les autoroutes. Les agriculteurs dénoncent les normes et les prix trop bas.',
+      cond: s => s.ind.agriculture < 0.49,
       options: [
         { label: 'Assouplir les normes', hint: 'Environnement −', fx: { ind: { environnement: -0.03 }, grp: { ruraux: 0.25, ecologistes: -0.20 } } },
         { label: 'Aide d’urgence', hint: '−4 Md€', fx: { money: -4, grp: { ruraux: 0.15 } } },
         { label: 'Ne pas céder', hint: 'Fermeté', fx: { grp: { ruraux: -0.25, ecologistes: 0.05 } } }
       ] },
     { id: 'rapport_climat', title: 'Rapport climatique alarmant', text: 'Le conseil scientifique publie un rapport accablant sur le retard du pays.',
+      cond: s => s.ind.environnement < 0.45,
       options: [
         { label: 'Plan d’urgence climat', hint: '−7 Md€', fx: { money: -7, ind: { environnement: 0.03 }, grp: { ecologistes: 0.25, jeunes: 0.10 } } },
         { label: 'Communiquer sans agir', hint: 'Gratuit', fx: { grp: { ecologistes: -0.15, jeunes: -0.05 }, ind: { confiance: -0.02 } } }
@@ -630,6 +643,7 @@
         { label: 'Ignorer la menace', hint: 'Taux +0,8 pt', fx: { rate: { value: 0.008, turns: 8 }, grp: { entrepreneurs: -0.05 } } }
       ] },
     { id: 'cyberattaque', title: 'Cyberattaque contre les hôpitaux', text: 'Un groupe criminel a chiffré les systèmes de quinze hôpitaux et réclame une rançon.',
+      cond: s => !s.levEff || s.levEff.cyber < 1,
       options: [
         { label: 'Payer la rançon', hint: '−1 Md€, discret', fx: { money: -1, ind: { confiance: -0.03 } } },
         { label: 'Refuser et reconstruire', hint: 'Santé −', fx: { ind: { sante: -0.03, innovation: 0.01 }, grp: { retraites: -0.05, conservateurs: 0.05 } } }
@@ -1584,6 +1598,80 @@
       fx: { cohesion: 0.01 }, grp: { ruraux: 0.06, retraites: 0.02 }, risk: 0 }
   ];
 
+  // ---------------------------------------------------------------------------
+  // Pays voisins simulés : leur économie, leur gouvernement, leurs élections, et les flux qui nous relient
+  //  trade : poids dans nos exportations ; elec : besoin (−) ou surplus (+) d'électricité ; migr : sévérité migratoire ; tax : impôt sur les sociétés
+  // ---------------------------------------------------------------------------
+  const NEIGHBORS = [
+    { id: 'rhenanie', name: 'Rhénanie', union: true, trade: 0.18, eco: 0.55, elec: -0.10, migr: 0.5, tax: 0.30, euw: 0.28, ideo: { econ: 0.3, social: 0, eco: 0.3 },
+      desc: 'Puissance industrielle voisine, première cliente de nos usines, attachée à la rigueur budgétaire. Sans nucléaire, elle importe de l’électricité.' },
+    { id: 'iberie', name: 'Ibérie', union: true, trade: 0.08, eco: 0.48, elec: 0.03, migr: 0.4, tax: 0.25, euw: 0.13, ideo: { econ: -0.2, social: -0.2, eco: 0.4 },
+      desc: 'Voisin du Sud : tourisme, agriculture et solaire en plein essor. Une porte d’entrée des migrations africaines.' },
+    { id: 'transalpie', name: 'Transalpie', union: true, trade: 0.09, eco: 0.44, elec: -0.05, migr: 0.6, tax: 0.27, euw: 0.17, ideo: { econ: 0.1, social: 0.4, eco: 0 },
+      desc: 'Voisin très endetté, aux gouvernements instables. Ses crises de dette secouent toute l’Union.' },
+    { id: 'albion', name: 'Albion', union: false, trade: 0.07, eco: 0.50, elec: -0.03, migr: 0.7, tax: 0.25, euw: 0, ideo: { econ: 0.6, social: 0.2, eco: 0 },
+      desc: 'Île voisine sortie de l’Union : grande place financière, migrants bloqués à la frontière, accords commerciaux à renégocier.' }
+  ];
+  const EU_OTHERS = { name: 'Autres membres', euw: 0.20, ideo: { econ: 0.1, social: 0.1, eco: 0.3 } };
+  // ---------------------------------------------------------------------------
+  // Conseil de l'Union : chaque année, une proposition est mise aux voix ; adoptée, elle s'impose à tous
+  //  axis : orientation de la proposition (les gouvernements proches votent pour) ; fx/grp : effets permanents si adoptée
+  // ---------------------------------------------------------------------------
+  const EU_PROPOSALS = [
+    { id: 'taxe_frontiere', name: 'Taxe carbone aux frontières de l’Union', axis: { eco: 0.8, econ: -0.2 },
+      desc: 'Les importations polluantes paient le prix du carbone : l’industrie de l’Union est protégée, les pays exportateurs protestent.',
+      fx: { industrie: 0.03, environnement: 0.02, exportations: -0.02 }, rel: { orient: -0.05, sud: -0.04 }, grp: { ouvriers: 0.03, ecologistes: 0.04 } },
+    { id: 'regles_dette', name: 'Assouplir les règles de déficit', axis: { econ: -0.7 },
+      desc: 'Plus de latitude pour investir et dépenser, au risque d’inquiéter les marchés et les pays du Nord.',
+      fx: {}, rate: 0.002, ratingEase: true, grp: { fonctionnaires: 0.03, entrepreneurs: -0.02 } },
+    { id: 'defense_commune', name: 'Fonds européen de défense', axis: { social: 0.3, econ: 0.1 },
+      desc: 'Acheter des armes européennes ensemble : de grosses commandes pour l’aéronautique, une contribution au budget commun.',
+      fx: { aeronautique: 0.04, securite: 0.02 }, money: -2, rel: { atlantique: -0.03 }, grp: { conservateurs: 0.03, progressistes: -0.02 } },
+    { id: 'repartition_asile', name: 'Répartition obligatoire des demandeurs d’asile', axis: { social: -0.7 },
+      desc: 'Chaque pays accueille sa part des réfugiés : les pays d’arrivée sont soulagés, les autres doivent ouvrir des places.',
+      fx: { cohesion: -0.01 }, migrFactor: 0.08, grp: { conservateurs: -0.05, progressistes: 0.04 } },
+    { id: 'budget_ue', name: 'Augmenter le budget de l’Union', axis: { econ: -0.4, eco: 0.2 },
+      desc: 'Plus de fonds régionaux et agricoles, financés par une contribution nationale plus lourde.',
+      fx: { infrastructures: 0.02, agriculture: 0.02 }, money: -4, grp: { ruraux: 0.03, entrepreneurs: -0.01 } },
+    { id: 'emprunt_commun', name: 'Grand emprunt commun pour la transition', axis: { econ: -0.5, eco: 0.6 },
+      desc: 'L’Union emprunte ensemble et redistribue pour les énergies propres : des subventions pour vous, une dette commune qui fâche les pays frugaux.',
+      fx: { energie: 0.02, climat: 0.02 }, money: 6, rate: -0.002, grp: { ecologistes: 0.04, conservateurs: -0.02 } },
+    { id: 'pac_reforme', name: 'Réduire les aides agricoles de l’Union', axis: { econ: 0.5, eco: 0.2 },
+      desc: 'Moins de subventions aux grandes exploitations pour financer la recherche et le numérique.',
+      fx: { agriculture: -0.04, innovation: 0.02 }, money: 1, grp: { ruraux: -0.07, entrepreneurs: 0.02 } },
+    { id: 'smic_europeen', name: 'Salaire minimum européen', axis: { econ: -0.6 },
+      desc: 'Un plancher salarial dans toute l’Union : fin d’une partie du dumping social, des coûts en hausse chez les voisins à bas salaires.',
+      fx: { competitivite: 0.02, industrie: 0.01 }, grp: { ouvriers: 0.04, entrepreneurs: -0.02 } },
+    { id: 'taxe_numerique', name: 'Taxe européenne sur les géants du numérique', axis: { econ: -0.5 },
+      desc: 'Une taxe commune plutôt que des taxes nationales : plus de poids face aux plateformes, une Fédération atlantique furieuse.',
+      fx: {}, money: 3, rel: { atlantique: -0.06 }, grp: { progressistes: 0.03 } }
+  ];
+  // ---------------------------------------------------------------------------
+  // Grands projets : chantiers pluriannuels, avec retards, dépassements, recours… et un héritage durable
+  //  cost : Md€ (au PIB de départ) ; q : trimestres prévus ; fx : effets permanents à la livraison ; reg : régions gagnantes
+  //  risk : sensibilité aux recours et aux retards
+  // ---------------------------------------------------------------------------
+  const GRAND_PROJECTS = [
+    { id: 'tgv', name: 'Ligne à grande vitesse Sud-Ouest', icon: 'transports', cost: 14, q: 20, pc: 6, risk: 0.5, reg: { sud: 0.03, ouest: 0.02 },
+      desc: 'Mettre les grandes villes du Sud-Ouest à trois heures de la capitale.', fx: { infrastructures: 0.04, tourisme: 0.02, environnement: 0.01 } },
+    { id: 'reacteurs', name: 'Deux nouveaux réacteurs nucléaires', icon: 'nucleaire', cost: 26, q: 32, pc: 8, risk: 0.8, reg: { est: 0.02 },
+      desc: 'De l’électricité décarbonée pour soixante ans… après un chantier réputé pour ses retards.', fx: { energie: 0.06, environnement: 0.02, industrie: 0.02 } },
+    { id: 'canal', name: 'Canal à grand gabarit du Nord', icon: 'exportations', cost: 6, q: 16, pc: 4, risk: 0.4, reg: { nord: 0.04 },
+      desc: 'Relier les ports du Nord aux grands fleuves européens : des péniches à la place des camions.', fx: { exportations: 0.02, infrastructures: 0.02, industrie: 0.01 } },
+    { id: 'metro', name: 'Métro automatique de la capitale', icon: 'infrastructures', cost: 30, q: 24, pc: 7, risk: 0.5, reg: { capitale: 0.05 },
+      desc: 'Deux cents kilomètres de lignes nouvelles autour de la capitale.', fx: { infrastructures: 0.03, logement: 0.02, environnement: 0.02, emploi: 0.01 } },
+    { id: 'campus', name: 'Campus d’excellence et cité de l’IA', icon: 'tech', cost: 5, q: 12, pc: 4, risk: 0.2, reg: { capitale: 0.01, sud: 0.01 },
+      desc: 'Laboratoires, écoles et startups réunis sur un même site.', fx: { innovation: 0.03, tech: 0.03, entreprises: 0.02 } },
+    { id: 'renovation', name: 'Rénovation thermique de 5 millions de logements', icon: 'logement_social', cost: 20, q: 20, pc: 6, risk: 0.3, reg: {},
+      desc: 'Isoler les passoires thermiques : factures en baisse, emplois dans le bâtiment, émissions en recul.', fx: { environnement: 0.03, pouvoir_achat: 0.02, energie: 0.02, logement: 0.01 } },
+    { id: 'stockage', name: 'Stockage d’énergie et réseaux intelligents', icon: 'renouvelables', cost: 8, q: 12, pc: 4, risk: 0.3, reg: {},
+      desc: 'Batteries géantes, stations de pompage et compteurs intelligents pour absorber les renouvelables.', fx: { energie: 0.03, climat: 0.01 } },
+    { id: 'hopitaux', name: 'Cent hôpitaux de proximité', icon: 'hopital', cost: 10, q: 16, pc: 5, risk: 0.3, reg: { vallee: 0.02, montagnes: 0.03 },
+      desc: 'Des hôpitaux neufs dans les villes moyennes et les campagnes.', fx: { sante: 0.03, cohesion: 0.01 } },
+    { id: 'port', name: 'Grand port à conteneurs', icon: 'exportations', cost: 7, q: 16, pc: 4, risk: 0.5, reg: { littoral: 0.03 },
+      desc: 'Un terminal géant pour reprendre du trafic aux ports voisins.', fx: { exportations: 0.03, industrie: 0.01, environnement: -0.01 } }
+  ];
+
   // Regroupement des indicateurs sur le plateau, par grande thématique
   const IND_GROUPS = [
     { name: 'Économie', ids: ['economie', 'emploi', 'pouvoir_achat', 'competitivite', 'exportations', 'entreprises', 'finance'] },
@@ -1592,7 +1680,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { DECREES, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, DECREES, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

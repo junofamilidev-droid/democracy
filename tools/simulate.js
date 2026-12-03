@@ -15,7 +15,7 @@ for (const party of ['rupture','progres','vert','centre','ordre','ligue']) {
       }
     }
     M.endTurn(s);
-    const settle = () => { if (s.budgetLaw) M.budgetVote(s, 'vote'); if (s.coalitionOffers) M.acceptCoalition(s, 0); while (s.debate) M.answerDebate(s, 0); if (s.oppBill) M.resolveOppBill(s, 'rejeter'); };
+    const settle = () => { if (s.budgetLaw) M.budgetVote(s, 'vote'); if (s.euCouncil) M.euDecide(s, 'pour', false); if (s.coalitionOffers) M.acceptCoalition(s, 0); while (s.debate) M.answerDebate(s, 0); if (s.oppBill) M.resolveOppBill(s, 'rejeter'); };
     settle();
     if (s.dilemma) { for (let k = 0; k < 3 && s.dilemma; k++) M.resolveDilemma(s, k); }
   }

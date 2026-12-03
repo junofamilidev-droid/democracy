@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v16';
+  const SAVE_KEY = 'mandat-save-v17';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -119,6 +119,7 @@
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
     { id: 'chiffres', name: 'Chiffres clés', icon: 'gauge' },
     { id: 'decrets', name: 'Décrets', icon: 'laws' },
+    { id: 'projets', name: 'Grands projets', icon: 'infrastructures' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
     { id: 'budget', name: 'Budget', icon: 'budget' },
@@ -228,8 +229,9 @@
     const sits = Object.keys(S.situations).map(id => M.SIT[id]);
     return `<div class="board">
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
+        ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
         ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
         ${sits.map(s => `<button class="sit-chip ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}" data-key="sit:${s.id}">${I(s.bad ? 'alert' : 'star')}<span>${esc(s.name)}</span></button>`).join('')}
@@ -254,6 +256,63 @@
 
 
 
+
+
+  // ------------------------------------------------------------------ Conseil de l'Union
+  function euModal() {
+    const P = M.EUP[S.euCouncil.pid];
+    const stance = ui.euStance || 'pour', lobby = !!ui.euLobby;
+    const f = M.euForecast(S, stance, lobby);
+    const fx = [...Object.entries(P.fx || {}).map(([k, v]) => `${M.IND[k].name} ${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`), ...(P.money ? [`${sign(P.money, md)} par an`] : []), ...(P.rate ? [`taux d’emprunt ${P.rate > 0 ? '+' : '−'}${nf1.format(Math.abs(P.rate) * 100)} pt`] : []), ...(P.ratingEase ? ['notation plus clémente'] : [])].join(' · ');
+    return `<div class="paper-top"><span class="kicker">Conseil de l’Union</span><span class="pill">Relation avec l’Union ${Math.round(S.rel.union * 100)}</span></div>
+      <h2>${esc(P.name)}</h2><p>${esc(P.desc)}</p>
+      <p class="small"><b>Si elle est adoptée</b>, elle s’imposera à votre pays : ${esc(fx || 'effets politiques')}${Object.keys(P.grp || {}).length ? ' · ' + Object.entries(P.grp).map(([g, v]) => `${M.GRP[g].name} ${v > 0 ? 'satisfaits' : 'mécontents'}`).join(', ') : ''}.</p>
+      <div class="cmp-choice">${[['pour', 'Voter pour'], ['contre', 'Voter contre'], ['abstention', 'S’abstenir']].map(([k, l]) => `<button class="opt ${stance === k ? 'on' : ''}" data-action="eu-stance" data-id="${k}"><b>${l}</b></button>`).join('')}</div>
+      <label class="small"><input type="checkbox" data-action="eu-lobby" ${lobby ? 'checked' : ''} ${S.capital < 4 ? 'disabled' : ''}> Faire campagne auprès des autres capitales (−4 capital) pour rallier les hésitants</label>
+      <div class="eu-rows">${f.rows.map(r => `<div class="eu-row"><span>${esc(r.name)}</span><small class="muted">${r.me ? 'votre vote' : esc(r.id === 'autres' ? 'divers gouvernements' : 'gouvernement ' + (S.nb[r.id] ? S.nb[r.id].gov : ''))} · poids ${pct(r.euw)}</small><b class="num ${r.p > 0.6 ? 'good' : r.p < 0.4 ? 'bad' : 'warn'}">${r.me ? (stance === 'pour' ? 'pour' : stance === 'contre' ? 'contre' : 'abstention') : pct(r.p) + ' pour'}</b></div>`).join('')}</div>
+      <p class="small">Majorité qualifiée requise : 55 % des voix pondérées. Probabilité d’adoption : <b>${pct(f.prob)}</b>. Voter avec la majorité améliore votre relation avec l’Union, voter contre elle la dégrade.</p>
+      <div class="actions"><button class="btn primary big" data-action="eu-vote">Voter</button></div>`;
+  }
+  // ------------------------------------------------------------------ grands projets
+  function viewProjets() {
+    const run = S.projects || [];
+    const card = g => {
+      const p = run.find(x => x.id === g.id && x.state !== 'abandoned');
+      const fxT = Object.entries(g.fx).map(([k, v]) => `${M.IND[k].name} ${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`).join(' · ');
+      const can = M.canLaunch(S, g.id);
+      let foot;
+      if (!p) foot = `<div class="dec-meta"><span class="cost">${I('capital')}${g.pc}</span><span class="num">${Math.round(g.cost * S.gdp / M.GDP0)} Md€ sur ${g.q / 4} ans</span><span class="pill ${g.risk > 0.6 ? 'warn' : ''}">Risque de retards ${g.risk > 0.6 ? 'élevé' : g.risk > 0.35 ? 'moyen' : 'faible'}</span></div><button class="btn ${can.ok ? 'primary' : ''}" data-action="gp-launch" data-id="${g.id}" ${can.ok ? '' : 'disabled'}>Lancer le chantier</button>${can.ok ? '' : `<small class="muted">${esc(can.why)}</small>`}`;
+      else if (p.state === 'run') foot = `<div class="gp-bar"><i style="width:${Math.min(100, p.prog * 100)}%"></i></div><small class="num">${pct(p.prog)} réalisé · ${p.delays} trimestre${p.delays > 1 ? 's' : ''} de retard · coût ${Math.round(g.cost * p.overrun)} Md€${p.overrun > 1.05 ? ` (+${Math.round((p.overrun - 1) * 100)} %)` : ''}</small><small class="muted">Livraison prévue : ${M.quarterLabel(S.turn + Math.ceil((1 - p.prog) * g.q))}</small><button class="btn sm danger" data-action="gp-abandon" data-id="${g.id}">${ui.gpConfirm === g.id ? 'Confirmer l’abandon' : 'Abandonner'}</button>`;
+      else foot = `<span class="pill good">Inauguré en ${M.quarterLabel(p.end)}</span>`;
+      return `<div class="dec ${p && p.state === 'done' ? 'on' : ''}"><div class="dec-top">${I(g.icon)}<b>${esc(g.name)}</b></div><small>${esc(g.desc)}</small><small class="num">À la livraison : ${esc(fxT)}</small>${foot}</div>`;
+    };
+    return `<div class="stats-page">
+      <div class="panel-head"><h3>Grands projets</h3><p>Des chantiers sur plusieurs années, qui laissent un héritage durable. Ils comptent dans la capacité des chantiers : trop de projets à la fois, et retards et dépassements s’enchaînent. Un projet en cours alimente aussi le risque de scandale si les contrôles sont faibles. Dépense annuelle actuelle : <b>${md(M.projectSpend(S))}</b>.</p></div>
+      <div class="dec-grid">${D.GRAND_PROJECTS.map(card).join('')}</div>
+    </div>`;
+  }
+  function neighborsPanel() {
+    const el = M.elecFlows(S), tg = M.taxGap(S), mig = S.nbMigr || 0;
+    return `<section class="panel"><div class="panel-head"><h3>Nos voisins</h3><p>Ils ont leur propre économie, leurs gouvernements et leurs élections. Leur santé tire vos exportations ; leurs choix détournent vers vous migrants, électricité et capitaux.</p></div>
+      <div class="dec-grid">${M.neighborStats(S).map(n => { const st = n.st, d = st.eco - n.eco; return `<div class="dec"><div class="dec-top">${I('globe')}<b>${esc(n.name)}</b>${n.union ? '<span class="pill">Union</span>' : '<span class="pill warn">Hors Union</span>'}</div>
+        <small>${esc(n.desc)}</small>
+        <div class="kv"><span>Gouvernement</span><b>${esc(st.gov)}</b></div>
+        <div class="kv"><span>Économie</span><b class="${d > 0.02 ? 'good' : d < -0.02 ? 'bad' : ''}">${d > 0.02 ? 'en forme' : d < -0.02 ? 'en difficulté' : 'stable'}</b></div>
+        <div class="kv"><span>Relation avec vous</span><b>${Math.round(st.rel * 100)}</b></div>
+        <div class="kv"><span>Prochaines élections</span><b>${M.quarterLabel(st.nextElec)}</b></div>
+        <div class="kv"><span>Poids dans vos exportations</span><b>${pct(n.trade)}</b></div>
+        <div class="kv"><span>Politique migratoire</span><b>${st.migr > 0.7 ? 'très fermée' : st.migr > 0.5 ? 'stricte' : 'ouverte'}</b></div></div>`; }).join('')}</div>
+      <div class="cols2" style="margin-top:12px">
+        <div><div class="label">Flux qui nous relient</div><div class="fx-list">
+          <div class="fx-row"><span>Électricité vendue aux voisins</span><b class="num">${el.revenue > 0.05 ? md(el.revenue) + '/an' : el.surplus < 0 ? 'nous importons' : 'aucune (pas d’excédent)'}</b></div>
+          <div class="fx-row"><span>Demande d’électricité des voisins</span><b class="num">${pct(el.need)} de notre production</b></div>
+          <div class="fx-row"><span>Arrivées détournées par les frontières voisines</span><b class="num ${mig > 0.02 ? 'bad' : ''}">${mig >= 0 ? '+' : '−'}${pct(Math.abs(mig))}</b></div>
+          <div class="fx-row"><span>Impôt sur les sociétés comparé aux voisins</span><b class="num ${tg > 0.02 ? 'bad' : tg < -0.02 ? 'good' : ''}">${tg >= 0 ? '+' : '−'}${nf1.format(Math.abs(tg) * 100)} pt</b></div>
+        </div></div>
+        <div><div class="label">Lois de l’Union en vigueur</div>${M.euLawsActive(S).length ? `<ul class="clean mech-list">${M.euLawsActive(S).map(P => `<li>${I('check')}<span><b>${esc(P.name)}</b> (adoptée en ${M.quarterLabel(S.euLaws[P.id])})</span></li>`).join('')}</ul>` : '<p class="small muted">Aucune pour l’instant. Le Conseil de l’Union se réunit chaque année.</p>'}</div>
+      </div>
+    </section>`;
+  }
 
   // ------------------------------------------------------------------ décrets
   function viewDecrets() {
@@ -990,7 +1049,9 @@
     return `<div class="paper-top"><span class="kicker">Loi de finances ${L.year}</span><span class="pill">Note actuelle ${D.RATINGS[S.macro.rating]}</span></div>
       <h2>Le budget de l’an prochain</h2>
       <p class="small muted">Pour chaque ministère, coupez ou augmentez l’enveloppe (de −20 % à +20 %). Les coupes soulagent la dette mais affaiblissent les politiques du ministère et fâchent ceux qui en dépendent, deux fois plus qu’une hausse ne les réjouit.</p>
-      <div class="bud-grid">${D.CATEGORIES.filter(c => c.id !== 'fiscalite').map(c => { const f = L.draft[c.id], d = f - 1; return `<div class="bud-row z-${c.id}">
+      <p class="small muted">Chaque ministre réclame son enveloppe : lui donner moins que demandé entame sa loyauté. La Cour des comptes juge la part de chaque euro bien employée (compétence du ministre, état des services, chantiers saturés, contrôles anticorruption).</p>
+      <div class="bud-grid">${D.CATEGORIES.filter(c => c.id !== 'fiscalite').map(c => { const f = L.draft[c.id], d = f - 1, rq = (L.req || {})[c.id], ef = M.ministryEfficiency(S, c.id), mn = S.cabinet[c.id]; return `<div class="bud-row z-${c.id}">
+        <span class="bud-meta small">${mn ? `${avatar(mn, 'xs')} ${esc(mn.name.split(' ')[1] || mn.name)} demande <b class="${rq != null && f + 1e-9 < rq ? 'bad' : 'good'}">${rq != null ? sign((rq - 1) * 100, v => nf0.format(v)) + ' %' : '—'}</b>` : ''} · <span class="${ef < 0.5 ? 'bad' : ef > 0.7 ? 'good' : ''}">efficacité ${pct(ef)}</span></span>
         <span class="bud-name"><i></i><b>${esc(D.MINISTRIES.find(m => m.id === c.id).name)}</b>${c.id === partnerCat ? `<small class="pill" style="color:${M.party(S, S.deal.partner).color}">tenu par ${esc(M.party(S, S.deal.partner).short)}</small>` : ''}</span>
         <span class="st-ctl"><button class="st-b" data-action="bud" data-id="${c.id}" data-d="-0.05" ${f <= 0.8 ? 'disabled' : ''} aria-label="Couper">${I('minus')}</button><b class="num ${d < 0 ? 'bad' : d > 0 ? 'good' : ''}">${d === 0 ? '±0' : sign(d * 100, v => nf0.format(v))} %</b><button class="st-b" data-action="bud" data-id="${c.id}" data-d="0.05" ${f >= 1.2 ? 'disabled' : ''} aria-label="Augmenter">${I('plus')}</button></span>
       </div>`; }).join('')}</div>
@@ -1314,6 +1375,7 @@
         </article>`; }).join('')}</div>
         <p class="small muted">Indice commercial pondéré : <b>${nf0.format(trade * 100)}</b>. Les crises internationales arrivent comme des arbitrages au fil des trimestres.</p>
       </section>
+      ${neighborsPanel()}
     </div>`;
   }
 
@@ -1462,6 +1524,7 @@
     if (!m && S) {
       if (S.coalitionOffers) return wrapModal(coalitionModal(), 'wide');
       if (S.budgetLaw) return wrapModal(budgetLawModal(), 'wide');
+      if (S.euCouncil) return wrapModal(euModal(), 'wide');
       if (S.debate) return wrapModal(debateModal(), 'debate');
       if (S.oppBill) return wrapModal(oppBillModal());
       if (S.dilemma) return dilemmaModal();
@@ -1502,7 +1565,7 @@
       ${r.headlines ? `<div><div class="label">À la une</div><div class="unes">${r.headlines.map(hl => `<div class="une t${hl.tone}"><small>${esc(M.MED[hl.media].name)}</small><b>${esc(hl.text)}</b></div>`).join('')}</div></div>` : ''}
       ${r.referendum ? `<div class="sit ${r.referendum.won ? 'good' : 'bad'}"><b>Référendum : le ${r.referendum.won ? 'oui' : 'non'} l’emporte (${pct(r.referendum.won ? r.referendum.yes : 1 - r.referendum.yes, 1)})</b><span class="small">${esc(r.referendum.name)} · participation ${pct(r.referendum.turnout)}. ${r.referendum.won ? 'La réforme est adoptée.' : 'Un revers personnel qui affaiblit votre autorité.'}</span></div>` : ''}
       ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000 (${nf0.format((r.demo.gross || 0) * 1000)} 000 arrivées), population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
-      ${(r.events || []).map(ev => `<div class="sit bad"><b>${esc(ev.title)}</b><span class="small">${esc(ev.text)}${ev.cost > 0.5 ? ` Coût : ${md(ev.cost)}.` : ''}</span></div>`).join('')}
+      ${(r.events || []).map(ev => `<div class="sit ${ev.good ? 'good' : 'bad'}"><b>${esc(ev.title)}</b><span class="small">${esc(ev.text)}${ev.cost > 0.5 ? ` Coût : ${md(ev.cost)}.` : ''}</span></div>`).join('')}
       ${r.shock ? `<div class="sit ${r.shock === 'boom' ? 'good' : 'bad'}"><b>${r.shock === 'recession' ? 'Récession mondiale' : r.shock === 'boom' ? 'Reprise mondiale' : r.shock === 'immobilier' ? 'Krach immobilier' : 'Choc énergétique'}</b><span class="small">${r.shock === 'recession' ? 'La demande étrangère s’effondre : relancer maintenant est efficace, mais coûte cher.' : r.shock === 'boom' ? 'Le vent porte l’économie : c’est le moment de réduire les déficits.' : 'Les prix de l’énergie s’envolent : l’inflation va grimper pendant plusieurs trimestres.'}</span></div>` : ''}
       ${r.rating ? `<div class="sit ${r.rating.to > r.rating.from ? 'bad' : 'good'}"><b>Note souveraine : ${D.RATINGS[r.rating.from]} → ${D.RATINGS[r.rating.to]}</b><span class="small">${r.rating.to > r.rating.from ? 'Les agences s’inquiètent : vos emprunts vont coûter plus cher.' : 'Les agences saluent vos efforts : vos emprunts coûteront moins cher.'}</span></div>` : ''}
       ${r.budgetLaw ? `<div class="sit"><b>La loi de finances arrive</b><span class="small">Préparez le budget de l’an prochain : ministère par ministère, coupes ou hausses, puis vote au Parlement.</span></div>` : ''}
@@ -1626,7 +1689,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { decrets: viewDecrets, chiffres: viewChiffres, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
+  const VIEWS = { projets: viewProjets, decrets: viewDecrets, chiffres: viewChiffres, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, reseau: viewReseau, journal: viewJournal };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
@@ -1774,6 +1837,11 @@
       case 'amend': M.amendSet(S, id, el.dataset.aid, el.dataset.v); save(); break;
       case 'open-crisis': ui.sheet = { type: 'crisis' }; break;
       case 'open-stat': ui.sheet = { type: 'stat', id }; break;
+      case 'eu-stance': ui.euStance = id; break;
+      case 'eu-lobby': ui.euLobby = el.checked; break;
+      case 'eu-vote': { const r = M.euDecide(S, ui.euStance || 'pour', !!ui.euLobby); ui.euStance = null; ui.euLobby = false; if (!r.ok) toast(r.error || 'Impossible.'); else toast(`Conseil de l’Union : « ${r.name} » ${r.adopted ? 'adoptée' : 'rejetée'} (${Math.round(r.share * 100)} %).`); save(); break; }
+      case 'gp-launch': { const r = M.launchProject(S, id); toast(r.ok ? 'Chantier lancé.' : r.error); save(); break; }
+      case 'gp-abandon': { if (ui.gpConfirm !== id) { ui.gpConfirm = id; toast('Cliquez à nouveau pour confirmer : l’argent déjà dépensé sera perdu.'); break; } ui.gpConfirm = null; M.abandonProject(S, id); toast('Projet abandonné.'); save(); break; }
       case 'decree': { const r = M.issueDecree(S, id, el.dataset.target); toast(r.ok ? 'Décret signé : il s’applique immédiatement.' : r.error); save(); break; }
       case 'restructure': { const r = M.restructureDebt(S); toast(r.ok ? `Dette restructurée : ${Math.round(r.cut)} Md€ effacés.` : r.error); save(); break; }
       case 'open-eco': ui.sheet = id.startsWith('ind:') ? { type: 'ind', id: id.slice(4) } : { type: 'eco', id }; break;

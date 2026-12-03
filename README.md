@@ -104,6 +104,19 @@ influence ; cliquer ouvre une fiche pour agir.
   d’urgence pour un service, réquisition des grévistes, simplification des normes, contrôles aux frontières, sécurité
   exceptionnelle, réquisition de logements vacants, moratoire rural). Deux par trimestre, payés en capital, avec des
   effets secondaires et un risque d’annulation par le Conseil d’État.
+- **Des événements qui naissent de la situation** : émeutes, exode des soignants, faillites, fuite des cerveaux,
+  coupures d’électricité, fermetures d’usines, flambée alimentaire, scandale, fuite des capitaux, crise bancaire, attentat,
+  cyberattaque. Chacun a un risque calculé à partir de vos choix, annoncé par des signaux faibles puis des alertes ;
+  les dilemmes ne surgissent que si la situation s’y prête.
+- **Des pays voisins simulés** : Rhénanie, Ibérie, Transalpie et Albion ont leur économie, leurs récessions, leurs élections
+  et leurs gouvernements. Flux réels : exportations, électricité vendue, migrants détournés par leurs frontières,
+  concurrence fiscale.
+- **Le Conseil de l’Union** : chaque année, une proposition est mise aux voix (taxe carbone aux frontières, règles de
+  déficit, défense commune, répartition des réfugiés, emprunt commun…). Vous votez, faites campagne, et la loi
+  adoptée s’impose à vous.
+- **Budget défendu par les ministres** : chacun réclame son enveloppe, la Cour des comptes juge l’efficacité de chaque ministère.
+- **Grands projets** : ligne à grande vitesse, réacteurs, canal, métro, campus de l’IA, rénovation thermique, stockage
+  d’énergie, hôpitaux, port. Retards, dépassements, recours, inauguration et héritage durable.
 - **Un vrai budget** : loi de finances annuelle ministère par ministère, votée au Parlement ; cycle économique mondial
   (récessions, reprises, chocs énergétiques) ; inflation qui grignote le pouvoir d’achat ; banque centrale indépendante ;
   note souveraine revue chaque année ; plan d’urgence imposé si les marchés ferment la porte.
