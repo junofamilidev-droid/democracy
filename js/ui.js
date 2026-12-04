@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v22';
+  const SAVE_KEY = 'mandat-save-v23';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -225,11 +225,13 @@
   function viewPlateau() {
     const sits = Object.keys(S.situations).map(id => M.SIT[id]);
     const figs = M.figures(S);
+    const use = M.investExtra(S) / M.investCapacity(S);
     return `<div class="board">
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
+        ${use >= 0.9 ? `<button class="sit-chip ${use > 1 ? 'bad' : 'warn'}" data-action="open-stat" data-id="secteurs.absorption" title="Part de la capacité du bâtiment et des travaux publics prise par vos investissements">${I('infrastructures')}<span>${use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins'} : ${pct(use)}</span></button>` : ''}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
         ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
         ${M.projectsStats(S).filter(x => (x.prop && !x.p) || (x.p && ['debat', 'financement'].includes(x.p.state))).map(x => `<button class="sit-chip warn" data-action="open-policy" data-id="${x.g.host}">${I('infrastructures')}<span>${x.p ? (x.p.state === 'debat' ? 'Débat public' : 'Financement à décider') : 'Projet proposé'} : ${esc(x.g.name)}</span></button>`).join('')}
@@ -439,7 +441,7 @@
         ${it.target != null ? `<div><span class="label">${esc((it.targetLabel || 'objectif').replace(/^./, c => c.toUpperCase()))}</span><b>${statFmt(it, it.target)}</b></div>` : ''}</div>
       ${statChart(key, it)}
       ${sid === 'risques' ? (() => { const im = M.riskImpact(S, iid); return `<div><div class="label">S’il survient</div><div class="why">${im.figs.map(f => `<div class="why-row"><button class="why-l" data-action="open-fig" data-id="${f.id}">${esc(f.label)}</button><b class="num ${f.delta * f.good > 0 ? 'good' : 'bad'}">${figDeltaFmt(f, f.delta)}</b></div>`).join('')}${im.cost > 0.5 ? `<div class="why-row"><span class="why-l">Coût pour l’État</span><b class="num bad">${md(im.cost)}</b></div>` : ''}</div>${im.extra.length ? `<p class="small muted">Et aussi : ${esc(im.extra.join(', '))}.</p>` : ''}<p class="small muted">${I('info')} Effet immédiat, qui s’estompe ensuite selon la vitesse de chaque chiffre.</p></div>`; })() : ''}
-      ${shown.length ? `<div><div class="label">Ce qui le fait bouger</div><div class="fx-list">${shown.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="fx-row"><span>${esc(p.label)}</span><b class="num ${p.value * (it.good || 1) > 0 ? 'good' : 'bad'}">${p.value > 0 ? '+' : '−'}${it.dec ? nf1.format(Math.abs(p.value)) : nf0.format(Math.abs(p.value))}${esc(it.unit)}</b></div>`).join('')}</div></div>` : '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'}
+      ${shown.length ? `<div><div class="label">${esc(it.partsTitle || 'Ce qui le fait bouger')}</div><div class="fx-list">${shown.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="fx-row"><span>${esc(p.label)}</span><b class="num ${p.value * (it.good || 1) > 0 ? 'good' : 'bad'}">${p.value > 0 ? '+' : '−'}${it.dec ? nf1.format(Math.abs(p.value)) : nf0.format(Math.abs(p.value))}${esc(it.unit)}</b></div>`).join('')}</div></div>` : '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'}
       ${it.levers && it.levers.length ? `<div><div class="label">Vos leviers</div>${polButtons(it.levers)}</div>` : ''}`;
   }
 
@@ -680,7 +682,7 @@
     if (M.SVC[id]) { const st = S.svc[id], f = M.svcFunding(S, id), f2 = to / p.start * M.catF(S, p.cat);
       notes.push(`<div class="nuance ${st < 0.9 || f < st - 0.03 ? 'on' : ''}">${I('hourglass')}<span><b>État réel du service : ${pct(st)}</b> (financé pour ${pct(f)}${Math.abs(to - cur) > 1e-9 ? `, ${pct(f2)} avec ce budget` : ''}). ${f < st - 0.02 ? 'Sous-financé, il tient encore sur ses réserves, mais il se dégrade, de plus en plus vite sous 85 %, jusqu’à l’effondrement possible.' : f > st + 0.02 ? 'Il se reconstruit lentement : recruter et former prend des années, et coûte cher.' : 'Le budget couvre ses besoins.'}</span></div>`); }
     if (M.INVEST.includes(id)) { const ab = M.investExtra(S) / M.investCapacity(S);
-      notes.push(`<div class="nuance ${ab > 1 ? 'on' : ''}">${I('alert')}<span><b>Rendements décroissants</b> : les premiers milliards rapportent beaucoup, les suivants de moins en moins. Capacité des chantiers utilisée : <b>${pct(ab)}</b>${ab > 1 ? ' : au-delà de 100 %, les coûts flambent, une partie de l’argent est gaspillée et l’inflation monte.' : '.'}</span></div>`); }
+      notes.push(`<div class="nuance ${ab > 1 ? 'on' : ''}">${I('alert')}<span><b>Rendements décroissants</b> : les premiers milliards rapportent beaucoup, les suivants de moins en moins. Chantiers : <b>${pct(ab)}</b> de leur capacité (${nf0.format(M.investCapacity(S))} Md€/an)${ab > 1 ? ' : au-delà de 100 %, les coûts flambent, une partie de l’argent est gaspillée et l’inflation monte.' : '.'} <button class="link" data-action="open-stat" data-id="secteurs.capacite">Augmenter la capacité</button></span></div>`); }
     M.synergiesOf(S, id).forEach(sy => notes.push(`<div class="nuance ${sy.value < -0.05 ? 'on' : ''}">${I('link')}<span><b>${esc(sy.names[sy.value >= 0 ? 0 : 1])}</b> ${Math.abs(sy.value) < 0.03 ? '<span class="muted">(sans effet pour l’instant)</span>' : `<span class="num ${sy.value >= 0 ? 'good' : 'bad'}">${sy.value >= 0 ? '+' : '−'}${Math.round(Math.abs(sy.value) * 100)} %</span>`} : ${esc(sy.desc)}</span></div>`));
     if (levCh.some(x => M.levReversal(S, x.id, x.to))) notes.push(`<div class="nuance on">${I('alert')}<span><b>Volte-face</b> : vous revenez sur un réglage modifié il y a moins de deux ans. Cela coûte plus de capital et entame la confiance.</span></div>`);
     if (Math.abs(to - cur) > 1e-9 && M.isReversal(S, id, to)) notes.push(`<div class="nuance on">${I('alert')}<span><b>Volte-face</b> : vous avez modifié cette mesure dans l’autre sens il y a moins de deux ans. Revenir dessus coûte 50 % de capital en plus, entame la confiance et renforce votre rival.</span></div>`);
@@ -1186,11 +1188,43 @@
           <div class="fc-grid">${fcPanel('deficit', 'Déficit (% du PIB)', pc, 'var(--bad)')}${fcPanel('debt', 'Dette (% du PIB)', v => nf0.format(v) + ' %', 'var(--c-fiscalite)')}${fcPanel('growth', 'Croissance (%/an)', pc, 'var(--c-economie)')}${fcPanel('unemp', 'Chômage (%)', pc, 'var(--c-social)')}</div>
         </section>
       </div>
+      <div class="cols even">${gainsPanel(fin)}${tradePanel()}</div>
       <section class="panel"><div class="panel-head"><h3>Le budget ligne par ligne</h3><p>Montants annuels au rythme actuel, et ce qui a changé en un an. Ouvrez un domaine pour le détail.</p></div>
         <div class="cols2">${table(fin.lines.spending, -1, 'Dépenses')}${table(fin.lines.revenue, 1, 'Recettes')}</div>
       </section>
       ${macroPanel()}
     </div>`;
+  }
+
+  // ce qui a amélioré ou dégradé les comptes depuis le début du mandat, hors simple effet de la croissance
+  function gainsPanel(fin) {
+    const back = S.history.length - 1;
+    const head = `<div class="panel-head"><h3>Ce qui rapporte, ce qui coûte</h3><p>Ce qui a changé dans les comptes depuis le début du mandat, à taille d’économie égale. Les montants sont annuels.</p></div>`;
+    if (back < 1) return `<section class="panel">${head}<p class="small muted">Disponible après le premier trimestre.</p></section>`;
+    const dx = M.deficitExplain(S, back);
+    const names = Object.fromEntries([...fin.lines.revenue, ...fin.lines.spending].map(l => [l.id, l.name]));
+    const nameOf = id => names[id] || (M.POL[id] ? M.POL[id].name : id.replace(/^_/, ''));
+    const growth = dx.lines.reduce((a, l) => a + l.growth, 0);
+    const why = l => { const pol = Math.abs(l.policy), oth = Math.abs(l.other); return pol < 0.3 && oth < 0.3 ? '' : pol >= oth ? 'lois et réglages votés' : /chomage|pensions/.test(l.id) ? 'chômage, vieillissement' : l.id === '_interets' ? 'taux et niveau de la dette' : 'évolution du pays'; };
+    const items = dx.lines.map(l => ({ id: l.id, v: l.d - l.growth, why: why(l) })).filter(x => Math.abs(x.v) >= 0.5);
+    const list = (arr, empty) => arr.length ? `<div class="why">${arr.map(x => `<div class="why-row">${M.POL[x.id.replace(/^_(lev|rebuild)_/, '')] ? `<button class="why-l" data-action="open-policy" data-id="${x.id.replace(/^_(lev|rebuild)_/, '')}">${esc(nameOf(x.id))}</button>` : `<span class="why-l">${esc(nameOf(x.id))}</span>`}<b class="num ${toneOf(x.v)}">${sign(x.v, md)}</b>${x.why ? `<span class="why-sub">${esc(x.why)}</span>` : ''}</div>`).join('')}</div>` : `<p class="small muted">${empty}</p>`;
+    const gains = items.filter(x => x.v > 0).sort((a, b) => b.v - a.v).slice(0, 6), losses = items.filter(x => x.v < 0).sort((a, b) => a.v - b.v).slice(0, 6);
+    return `<section class="panel">${head}
+      <div class="cols2"><div><div class="label">Ce qui rapporte</div>${list(gains, 'Rien de notable.')}</div><div><div class="label">Ce qui coûte</div>${list(losses, 'Rien de notable.')}</div></div>
+      <p class="small muted">En plus, la croissance et l’inflation ont fait varier l’ensemble des recettes et des dépenses de <b class="${toneOf(growth)}">${sign(growth, md)}</b> par an. Au total, le solde a bougé de <b class="${toneOf(dx.delta)}">${sign(dx.delta, md)}</b>.</p></section>`;
+  }
+  // commerce extérieur par filière : ce que le pays gagne et perd face au reste du monde
+  function tradePanel() {
+    const rows = M.tradeSectors(S), t = M.tradeStats(S), gr = S.history.length ? S.history[0].gdp / S.gdp : 1;
+    const mx = Math.max(...rows.map(r => Math.abs(r.bal)), 1);
+    const bar = v => `<span class="dbar"><i class="${v >= 0 ? 'pos' : 'neg'}" style="${v >= 0 ? 'left:50%' : 'right:50%'};width:${Math.abs(v) / mx * 50}%"></i></span>`;
+    return `<section class="panel"><div class="panel-head"><h3>Échanges avec l’étranger</h3><p>Ce que chaque filière vend et achète au reste du monde, par an. Cliquez une filière pour voir ce qui la fait progresser.</p></div>
+      <div class="trade-table"><div class="tt-row tt-head"><span>Filière</span><span>Ventes</span><span>Achats</span><span>Solde</span><span></span></div>
+        ${rows.sort((a, b) => b.bal - a.bal).map(r => { const d = r.bal0 == null ? null : r.bal * gr - r.bal0; return `<button class="tt-row" data-action="open-eco" data-id="ind:${r.ind}" title="${esc(r.note || '')}${r.elec > 0.5 ? ` Dont ${nf0.format(r.elec)} Md€ d’électricité vendue aux voisins.` : ''}">
+          <span>${esc(r.name)}${d != null && Math.abs(d) >= 1 ? ` <small class="${toneOf(d)}">${d > 0 ? '▲' : '▼'} ${nf0.format(Math.abs(d))}</small>` : ''}</span><span class="num">${nf0.format(r.exp)}</span><span class="num">${nf0.format(r.imp)}</span><b class="num ${toneOf(r.bal)}">${sign(r.bal, v => nf0.format(v))}</b>${bar(r.bal)}</button>`; }).join('')}
+        <div class="tt-row tt-total"><span>Total</span><span class="num">${nf0.format(t.exports)}</span><span class="num">${nf0.format(t.imports)}</span><b class="num ${toneOf(t.balance)}">${sign(t.balance, v => nf0.format(v))}</b><span></span></div>
+      </div>
+      <p class="small muted">En milliards d’euros par an. ▲▼ : évolution du solde depuis le début du mandat, à taille d’économie égale. Un déficit commercial, c’est une partie de la demande qui fait tourner des usines à l’étranger.</p></section>`;
   }
 
   // ------------------------------------------------------------------ vue : parlement

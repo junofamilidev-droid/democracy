@@ -176,6 +176,11 @@ influence ; cliquer ouvre une fiche pour agir.
   qui y est hostile ; les petits ajustements coûtent 1 point.
 - **Conseil européen prévisible** : la probabilité affichée est calculée sur les mêmes votes que ceux du scrutin,
   pays par pays.
+- **Capacité des chantiers** : les investissements publics butent sur ce que le bâtiment peut absorber. On l’élargit
+  en formant aux métiers du bâtiment, en ouvrant des titres de séjour, en industrialisant la construction ou en
+  allégeant les procédures (plus de favoritisme possible) ; une alerte prévient quand les chantiers saturent.
+- **Comptes lisibles** : ce qui rapporte et ce qui coûte depuis le début du mandat, et les échanges avec l’étranger
+  filière par filière (aéronautique, automobile, énergie, tourisme…).
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure

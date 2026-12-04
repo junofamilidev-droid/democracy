@@ -1169,6 +1169,7 @@
     s.calibrated = true;
     s.parts0 = partsSnapshot(s);
     s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value]));
+    s.trade0 = Object.fromEntries(tradeSectors(s).map(r => [r.id, r.bal]));
     s.macro.migr0 = s.demo ? netMigration(s) / s.demo.pop : 0;
     s.macro.mort0 = s.macro.cb + 0.012;
     s.macro.growth = (s.ind.economie - 0.45) * 0.12 + 0.012;
@@ -1913,7 +1914,7 @@
     const t = q + u + h; q /= t; u /= t; h /= t;
     const redirect = (1 + (s.nbMigr || 0)) * (1 - 0.3 * ((s.eff && s.eff.aide_developpement !== undefined ? s.eff.aide_developpement : 0.3) - 0.3));
     const hum = (vol * h + 0.08 * asy * (1.2 - 0.4 * s.pol.immigration)) * (s.euLaws && s.euLaws.repartition_asile ? 0.9 : 1);
-    return { qual: vol * q * redirect, unsk: vol * u * redirect, hum: hum * redirect };
+    return { qual: vol * q * redirect, unsk: vol * u * redirect + 0.02 * ((s.levEff && s.levEff.metiers_tension) || 0), hum: hum * redirect };
   }
   // origine de chaque filière
   function originMix(s, ch) {
@@ -2117,7 +2118,10 @@
     M_.infl = clamp(M_.infl + 0.25 * (target - M_.infl), -0.01, 0.15);
     if (M_.energyTurns > 0 && --M_.energyTurns === 0) M_.energy = 0;
     // le BTP embauche et s'équipe : un effort d'investissement durable finit par être absorbé
-    { const base = investCapacity(s) / (1 + (M_.capAdj || 0)); M_.capAdj = (M_.capAdj || 0) + (clamp(investExtra(s) / base - 1, 0, 1.5) - (M_.capAdj || 0)) * 0.05; }
+    { const base = capBase(s); M_.capAdj = (M_.capAdj || 0) + (clamp(investExtra(s) / base - 1, 0, 1.5) - (M_.capAdj || 0)) * 0.05;
+      const use = investExtra(s) / investCapacity(s);
+      if (use > 1 && !M_.satOn) { M_.satOn = true; log(s, 'crise', `Chantiers saturés : vos investissements demandent ${Math.round(use * 100)} % de ce que les entreprises et les ouvriers peuvent faire. Les prix des marchés flambent, une partie de l’argent est perdue et l’inflation monte.`); (report.events = report.events || []).push({ kind: 'saturation', title: 'Chantiers saturés', text: `Les investissements publics dépassent la capacité du bâtiment et des travaux publics (${Math.round(use * 100)} %). Former, faire venir des ouvriers, industrialiser ou étaler les projets permet d’en sortir.`, cost: 0 }); }
+      else if (use < 0.95 && M_.satOn) { M_.satOn = false; log(s, 'info', 'Les chantiers ne sont plus saturés : les prix des marchés publics se normalisent.'); } }
     const cbT = Math.max(0, 0.02 + 1.5 * (M_.infl - 0.02) + 0.04 * M_.gap);
     const cbOld = M_.cb;
     M_.cb = clamp(M_.cb + 0.3 * (cbT - M_.cb), 0, 0.12);
@@ -2323,9 +2327,37 @@
   function tradeStats(s) {
     const scale = s.gdp / GDP0, st = s.indStart || {};
     const tp = tradeParts(s);
-    const exp = 0.30 * GDP0 * scale * (1 + 1.6 * (s.ind.exportations - (st.exportations ?? 0.47)));
+    const exp = 0.30 * GDP0 * scale * (1 + 1.6 * (s.ind.exportations - (st.exportations ?? 0.47))) + (s.nb ? elecFlows(s).revenue : 0);
     const imp = 0.33 * GDP0 * scale * (1 + [...tp.demand, ...tp.leak].reduce((a, p) => a + p.value, 0));
     return { exports: exp, imports: imp, balance: exp - imp, parts: tp, leak: tp.leak.reduce((a, p) => a + p.value, 0) };
+  }
+  // le commerce extérieur secteur par secteur : même total que le modèle agrégé, réparti selon la force de chaque filière
+  const TRADE_SECT = [
+    { id: 'aeronautique', name: 'Aéronautique et spatial', ind: 'aeronautique', e: 70, i: 25, k: 2 },
+    { id: 'automobile', name: 'Automobile', ind: 'automobile', e: 55, i: 70, k: 2, leak: { 'Voitures électriques importées': 1, 'Filière automobile nationale': 1 } },
+    { id: 'agri', name: 'Agriculture et agroalimentaire', ind: 'agriculture', e: 75, i: 62, k: 1.8, leak: { 'Accords de libre-échange': 0.3 } },
+    { id: 'pharma', name: 'Médicaments', ind: 'medicaments', e: 40, i: 35, k: 2 },
+    { id: 'industrie', name: 'Luxe, chimie, machines et autres biens', ind: 'industrie', e: 265, i: 360, k: 1.5, leak: { 'Droits de douane': 1, 'Industrie nationale': 1, 'Préférence nationale': 1, 'Accords de libre-échange': 0.7 } },
+    { id: 'energie', name: 'Énergie', ind: 'energie', e: 15, i: 110, k: 0.5, leak: { 'Gaz et pétrole importés': 1 }, note: 'Exportations : électricité et carburants raffinés. Importations : gaz et pétrole.' },
+    { id: 'numerique', name: 'Numérique et services aux entreprises', ind: 'tech', e: 145, i: 120, k: 1.5 },
+    { id: 'tourisme', name: 'Tourisme', ind: 'tourisme', e: 65, i: 48, k: 1.6, note: 'Exportations : ce que dépensent les touristes étrangers. Importations : les voyages des habitants à l’étranger.' },
+    { id: 'finance', name: 'Banque et assurance', ind: 'finance', e: 50, i: 28, k: 1.2 }
+  ];
+  function tradeSectors(s) {
+    const sc = s.gdp / GDP0, st = s.indStart || {}, t = tradeStats(s);
+    const el = s.nb ? elecFlows(s).revenue : 0;
+    const w = TRADE_SECT.map(x => Math.max(0.2, 1 + x.k * (s.ind[x.ind] - (st[x.ind] ?? IND[x.ind].start))) * x.e);
+    const W = w.reduce((a, b) => a + b, 0), base = t.exports - el;
+    const D = t.parts.demand.reduce((a, p) => a + p.value, 0), big = 0.33 * GDP0 * sc;
+    const rows = TRADE_SECT.map((x, k) => {
+      const exp = base * w[k] / W + (x.id === 'energie' ? el : 0);
+      const imp = x.i * sc * (1 + D) + big * t.parts.leak.reduce((a, p) => a + (x.leak && x.leak[p.label] ? x.leak[p.label] * p.value : 0), 0);
+      return { id: x.id, name: x.name, ind: x.ind, note: x.note, exp, imp, bal: exp - imp, elec: x.id === 'energie' ? el : 0 };
+    });
+    // les postes d'importation non affectés (demande intérieure) restent proportionnels ; le reste de l'écart va à l'industrie
+    const gap = t.imports - rows.reduce((a, r) => a + r.imp, 0);
+    const ind = rows.find(r => r.id === 'industrie'); ind.imp += gap; ind.bal = ind.exp - ind.imp;
+    return rows.map(r => ({ ...r, bal0: s.trade0 ? s.trade0[r.id] : null }));
   }
   function businessStats(s) {
     const st = s.indStart || {};
@@ -2373,7 +2405,29 @@
   function svcStats(s) { return Object.entries(SVC).map(([id, sv]) => ({ id, name: sv.name, state: s.svc ? s.svc[id] : 1, funding: s.svc ? svcFunding(s, id) : 1 })); }
   // --------------------------------------------------------------------------- capacité d'absorption de l'investissement
   function investExtra(s) { const sc = s.gdp / GDP0; return INVEST.reduce((a, id) => a + Math.max(0, s.pol[id] - POL[id].start) * (POL[id].cost || 0) * sc, 0) + (s.projects ? projectSpend(s) : 0); }
-  function investCapacity(s) { return 35 * (1 + ((s.macro && s.macro.capAdj) || 0)) * (s.gdp / GDP0) * clamp(1 + 2.5 * (0.5 - s.ind.emploi), 0.5, 1.8); }
+  // ce qui rend les chantiers plus capables : former, faire venir des ouvriers, industrialiser, alléger les procédures
+  function capBoostParts(s) {
+    const out = [['Apprentissage', 0.25 * pe(s, 'apprentissage')]];
+    LEVERS.forEach(l => {
+      if (l.opts) { const o = l.opts[s.lev[l.id]]; if (s.lev[l.id] && o && o.cap) out.push([o.name, o.cap * s.levEff[l.id]]); return; }
+      if (l.cap) out.push([l.name, l.cap * (s.levEff[l.id] - l.start)]);
+    });
+    return out.filter(p => Math.abs(p[1]) > 1e-4);
+  }
+  function capBase(s) { const boost = capBoostParts(s).reduce((a, p) => a + p[1], 0); return 35 * (s.gdp / GDP0) * clamp(1 + 2.5 * (0.5 - s.ind.emploi), 0.5, 1.8) * Math.max(0.5, 1 + boost); }
+  function investCapacity(s) { return capBase(s) * (1 + ((s.macro && s.macro.capAdj) || 0)); }
+  // décomposition exacte de la capacité, en Md€/an
+  function capacityParts(s) {
+    const sc = s.gdp / GDP0, base = 35 * sc, empF = clamp(1 + 2.5 * (0.5 - s.ind.emploi), 0.5, 1.8);
+    const bp = capBoostParts(s), boost = Math.max(0.5, 1 + bp.reduce((a, p) => a + p[1], 0)) - 1, adj = (s.macro && s.macro.capAdj) || 0;
+    const empV = base * (empF - 1), afterEmp = base * empF;
+    const out = [{ label: 'Capacité normale du secteur', value: base }, { label: empF < 1 ? 'Peu de chômeurs : main-d’œuvre rare' : 'Chômeurs disponibles pour les chantiers', value: empV }];
+    const totB = bp.reduce((a, p) => a + p[1], 0) || 1;
+    bp.forEach(([label, v]) => out.push({ label, value: afterEmp * boost * v / totB }));
+    out.push({ label: 'Le secteur a embauché et s’est équipé', value: afterEmp * (1 + boost) * adj });
+    return out.filter(p => Math.abs(p.value) > 0.05);
+  }
+  function investItems(s) { const sc = s.gdp / GDP0; return [...INVEST.map(id => ({ id, label: POL[id].name, value: Math.max(0, s.pol[id] - POL[id].start) * (POL[id].cost || 0) * sc })), { id: '_projets', label: 'Grands projets', value: s.projects ? projectSpend(s) : 0 }].filter(x => x.value > 0.05); }
   function overheat(s) { return Math.max(0, investExtra(s) / investCapacity(s) - 1); }
   // --------------------------------------------------------------------------- mouvements sociaux
   function movementTension(s, m) {
@@ -2436,7 +2490,7 @@
       parts: s => [['Agriculture', (0.48 - s.ind.agriculture) * 2.5], ['Sécheresse récente', s.events && s.events.secheresse !== undefined && s.turn - s.events.secheresse <= 3 ? 0.25 : 0], ['Accords commerciaux suspendus', s.lev.accords === 2 ? 0.15 : 0], ['Tension de fond', 0.1]] },
     { id: 'scandale', name: 'Scandale politico-financier', warn: 'Des journalistes enquêtent sur des marchés publics', icon: 'anticorruption', cd: 12, low: 0.2, levers: ['anticorruption'],
       text: 'une enquête révèle des marchés truqués et des commissions occultes autour de proches du pouvoir.', fx: { confiance: -0.05 }, capital: -6, rival: 0.05,
-      parts: s => [['Contrôles anticorruption', (0.35 - s.eff.anticorruption) * 1.5], ['Dépenses qui gonflent trop vite', overheat(s) * 0.5], ['Grands projets en cours', 0.04 * projectsRunning(s).length], ['Ministres peu loyaux', Object.values(s.cabinet).reduce((a, m) => a + Math.max(0, 0.5 - m.loyalty), 0) / Object.keys(s.cabinet).length * 0.6], ['Usure du pouvoir', Math.min(0.12, 0.006 * (s.turn - (s.leaderSince || 0)))], ['Ménage fait après le dernier scandale', s.events && s.events.scandale !== undefined ? -0.25 * clamp(1 - (s.turn - s.events.scandale) / 16, 0, 1) : 0], ['Tension de fond', 0.1]] },
+      parts: s => [['Contrôles anticorruption', (0.35 - s.eff.anticorruption) * 1.5], ['Dépenses qui gonflent trop vite', overheat(s) * 0.5], ['Grands projets en cours', 0.04 * projectsRunning(s).length], ['Procédures de marchés allégées', (() => { const o = LEV.procedures && LEV.procedures.opts[s.lev.procedures]; return o && o.scand ? o.scand * s.levEff.procedures : 0; })()], ['Ministres peu loyaux', Object.values(s.cabinet).reduce((a, m) => a + Math.max(0, 0.5 - m.loyalty), 0) / Object.keys(s.cabinet).length * 0.6], ['Usure du pouvoir', Math.min(0.12, 0.006 * (s.turn - (s.leaderSince || 0)))], ['Ménage fait après le dernier scandale', s.events && s.events.scandale !== undefined ? -0.25 * clamp(1 - (s.turn - s.events.scandale) / 16, 0, 1) : 0], ['Tension de fond', 0.1]] },
     { id: 'fuite_capitaux', name: 'Fuite des capitaux', warn: 'Grandes fortunes et sièges sociaux tentés par le départ', icon: 'impot_fortune', cd: 8, levers: ['impot_fortune', 'impot_societes'],
       text: 'plusieurs grandes fortunes et deux sièges sociaux partent pour Albion et la Rhénanie.', fx: { economie: -0.02, finance: -0.04, entreprises: -0.03 }, cost: 3,
       parts: s => [['Impôt sur la fortune', Math.max(0, s.eff.impot_fortune - 0.3) * 1.2], ['Impôt sur les sociétés', Math.max(0, s.pol.impot_societes - 0.55) * 1.5], ['Concurrence fiscale des voisins', Math.max(0, taxGap(s)) * 3], ['Note de la dette', s.macro.rating >= 3 ? 0.15 : 0], ['Tension de fond', 0.08]] },
@@ -2446,9 +2500,9 @@
     { id: 'attentat', name: 'Attentat', warn: 'La menace terroriste est élevée', icon: 'surveillance', cd: 6, bg: 0.004, levers: ['surveillance', 'defense'], rally: 0.02,
       text: 'une attaque terroriste endeuille le pays. Le pays fait bloc, mais demande des comptes.', fx: { securite: -0.04, cohesion: -0.02, tourisme: -0.06 },
       parts: s => [['Renseignement', -0.6 * pe(s, 'surveillance')], ['Cohésion sociale', -0.5 * dI(s, 'cohesion')], ['Soldats engagés à l’étranger', 0.02 * lv(s, 'opex')], ['Relations avec l’Empire d’Orient', -0.3 * (s.rel.orient - (s.macro.relOrient0 ?? 0.5))], ['Défense', -0.15 * pe(s, 'defense')], ['Menace de fond', 0.38]] },
-    { id: 'cyber', name: 'Cyberattaque majeure', warn: 'Des systèmes publics vulnérables', icon: 'tech', cd: 4, bg: 0.006, levers: ['surveillance', 'tech'],
+    { id: 'cyber', name: 'Cyberattaque majeure', warn: 'Des systèmes publics vulnérables', icon: 'tech', cd: 4, bg: 0.004, levers: ['surveillance', 'numerique', 'tech'],
       text: 'un rançongiciel paralyse des hôpitaux et des administrations.', fx: { economie: -0.01, sante: -0.015, confiance: -0.01 }, cost: 1,
-      parts: s => [['Cyberdéfense, cloud, satellites', -0.4 * cyberShield(s)], ['Diffusion de l’IA et du numérique', 0.8 * ((s.macro.ai ?? 0.15) - 0.15) + 0.2 * dI(s, 'tech')], ['Menace de fond', 0.35]] }
+      parts: s => [['Cyberdéfense, cloud, satellites', -0.6 * cyberShield(s)], ['Sécurité des systèmes de l’État (État numérique)', -0.5 * pe(s, 'numerique')], ['Diffusion de l’IA et du numérique', 0.6 * ((s.macro.ai ?? 0.15) - 0.15) + 0.15 * dI(s, 'tech')], ['Menace de fond', 0.27]] }
   ];
   const RISK = Object.fromEntries(RISKS.map(r => [r.id, r]));
   function riskOf(s, R) {
@@ -3042,7 +3096,7 @@
     });
   }
   function keyStatsCache(s) { return { cyber: cyberAttacks(s) }; }
-  function cyberAttacks(s) { return clamp(400 * (1 + 2 * ((s.macro.ai ?? 0.15) - 0.15) + 0.5 * dI(s, 'tech')) * (1 - cyberShield(s)), 20, 2000); }
+  function cyberAttacks(s) { return clamp(400 * (1 + 2 * ((s.macro.ai ?? 0.15) - 0.15) + 0.5 * dI(s, 'tech')) * (1 - cyberShield(s)) * (1 - clamp(pe(s, 'numerique'), -0.3, 0.5)), 20, 2000); }
   // restructurer la dette : le dernier recours
   function canRestructure(s) {
     if (s.restructured) return { ok: false, why: 'La dette a déjà été restructurée.' };
@@ -3110,13 +3164,14 @@
         { id: 'etrangers', label: 'Dette détenue à l’étranger', unit: ' %', dec: 0, good: 0, value: dbt.foreign * 100, base: null, parts: [], levers: [], desc: 'Les investisseurs étrangers fuient quand la note baisse : la dette doit alors être placée auprès des épargnants du pays.' }
       ] },
       { id: 'risques', name: 'Risques et signaux faibles', items: risksAll(s).map(r => ({ id: r.id, label: r.name, unit: ' %', dec: 0, good: -1, value: r.risk * 100, base: null, parts: r.parts.map(p => ({ label: p.label, value: p.value * 100 })), levers: r.levers,
-        desc: `${r.warn}. Au-delà de 45 %, l’événement peut survenir ; chaque point de plus le rend plus probable (${Math.round(r.p * 100)} % de chances ce trimestre).` })) },
+        desc: `${r.warn}. ${RISK[r.id].low !== undefined ? `Le danger devient réel dès ${Math.round(RISK[r.id].low * 100)} %` : 'Au-delà de 45 %, l’événement devient probable'} ; chaque point de plus augmente les chances${RISK[r.id].bg ? ', qui ne tombent jamais tout à fait à zéro' : ''}. Ce trimestre : ${r.p < 0.01 ? (r.p > 0 ? 'moins de 1 %' : 'aucune chance') : Math.round(r.p * 100) + ' %'}.` })) },
       { id: 'services', name: 'État des services publics', items: svcStats(s).map(x => ({ id: x.id, label: x.name, unit: ' %', dec: 0, good: 1, value: x.state * 100, base: 100, target: x.funding * 100, targetLabel: 'financé pour',
         parts: [{ label: 'Budget voté (le service s’en rapproche lentement)', value: (x.funding - 1) * 100 }].filter(p => Math.abs(p.value) > 0.5), levers: [x.id], desc: 'État réel du service (personnel, équipements), 100 au départ. Sous-financé, il tient quelques trimestres sur ses réserves, puis se dégrade de plus en plus vite. Le reconstruire prend des années et coûte des recrutements.' })) },
       { id: 'mouvements', name: 'Tensions sociales', items: movementStats(s).map(x => ({ id: x.id, label: x.name + (x.strike ? ' (en grève)' : ''), unit: ' %', dec: 0, good: -1, value: x.tension * 100, base: null, parts: [], levers: [], desc: `Au-delà de 50 %, une mobilisation devient probable : ${MOV[x.id].title.toLowerCase()}.` })) },
       { id: 'secteurs', name: 'Secteurs', items: [
-        { id: 'absorption', label: 'Chantiers et investissements publics', unit: ' %', dec: 0, good: -1, value: investExtra(s) / investCapacity(s) * 100, base: 0, parts: [{ label: 'Investissement supplémentaire', value: investExtra(s) / investCapacity(s) * 100 }].filter(p => p.value > 0.5), levers: INVEST.slice(0, 6), desc: `Part de la capacité des entreprises et des ouvriers utilisée par vos investissements supplémentaires (${Math.round(investCapacity(s))} Md€/an au maximum). Au-delà de 100 %, les coûts flambent, une partie de l’argent est gaspillée et l’inflation monte.` },
-        { id: 'touristes', label: 'Touristes étrangers', unit: ' millions/an', dec: 0, good: 1, ...stat(90, [['Tourisme', 150 * dI(s, 'tourisme')]]), levers: ['tourisme'], desc: `Recettes : ${Math.round(60 * sc * (1 + 1.6 * dI(s, 'tourisme')))} Md€ par an.` },
+        { id: 'absorption', label: 'Chantiers : capacité utilisée', unit: ' %', dec: 0, good: -1, value: investExtra(s) / investCapacity(s) * 100, base: 0, parts: investItems(s).map(x => ({ label: x.label, value: x.value / investCapacity(s) * 100 })), partsTitle: 'Ce qui occupe les chantiers', levers: ['apprentissage', 'urbanisme', 'infrastructures', 'immigration'], desc: `Vos investissements en plus de ceux du début du mandat (${Math.round(investExtra(s))} Md€/an) rapportés à ce que le bâtiment et les travaux publics peuvent absorber (${Math.round(investCapacity(s))} Md€/an). Au-delà de 100 %, les coûts flambent, une partie de l’argent est gaspillée et l’inflation monte. Pour augmenter la capacité : former aux métiers du bâtiment et ouvrir des titres de séjour (Apprentissage), industrialiser la construction (Urbanisme), alléger les procédures (Infrastructures), ou tenir dans la durée : le secteur finit par embaucher.` },
+        { id: 'capacite', label: 'Capacité des chantiers', unit: ' Md€/an', dec: 0, good: 1, value: investCapacity(s), base: 35, parts: capacityParts(s).slice(1), levers: ['apprentissage', 'urbanisme', 'infrastructures'], desc: 'Investissements supplémentaires que les entreprises et les ouvriers peuvent absorber sans flambée des prix. Elle baisse quand le chômage est bas (moins de bras disponibles) et monte quand on forme, qu’on fait venir des ouvriers, qu’on industrialise ou qu’on allège les procédures.' },
+        { id: 'touristes', label: 'Touristes étrangers', unit: ' millions/an', dec: 0, good: 1, ...stat(90, [['Tourisme', 150 * dI(s, 'tourisme')]]), levers: ['tourisme'], desc: `Recettes : ${Math.round(tradeSectors(s).find(r => r.id === 'tourisme').exp)} Md€ par an dépensés par les visiteurs étrangers.` },
         { id: 'fibre_x', label: 'Foyers raccordables à la fibre', unit: ' %', dec: 0, good: 1, value: s.levEff.fibre, base: 80, parts: [], levers: ['tech'], desc: 'Condition du télétravail et des services en ligne partout.' },
         { id: 'defense_pib', label: 'Budget de la défense', unit: ' % du PIB', dec: 1, good: 0, value: polVal('defense', s.eff.defense), base: 2, parts: [], levers: ['defense'], desc: 'L’Alliance atlantique attend au moins 2 % ; en dessous, vos alliés s’agacent.' }
       ] }
@@ -3259,7 +3314,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

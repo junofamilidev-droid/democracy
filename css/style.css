@@ -1077,3 +1077,25 @@ button.why-l .ico { width: 12px; height: 12px; transform: rotate(45deg); vertica
 .rank-row.cut { border-bottom: 2px dashed var(--line); }
 .ev-figs { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .74rem; font-weight: 650; }
 @media (max-width: 600px) { .rank-row { grid-template-columns: 24px 1fr auto; } .rank-row > span:last-child { grid-column: 2 / -1; } }
+
+/* budget : gains et pertes, commerce par filière */
+.cols.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .cols.even { grid-template-columns: minmax(0, 1fr); } }
+.trade-table { display: grid; }
+.tt-row { display: grid; grid-template-columns: minmax(0, 1fr) 52px 52px 60px 90px; gap: 10px; align-items: center; padding: 6px 4px; border: 0; border-bottom: 1px dashed var(--line); background: none; font: inherit; font-size: .84rem; color: inherit; text-align: left; border-radius: 6px; }
+button.tt-row { cursor: pointer; }
+button.tt-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
+.tt-row > .num { text-align: right; }
+.tt-row small { font-size: .72rem; font-weight: 650; }
+.tt-head { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); border-bottom: 1px solid var(--line); }
+.tt-head > span:nth-child(n+2):nth-child(-n+4) { text-align: right; }
+.tt-total { font-weight: 700; border-bottom: 0; border-top: 1px solid var(--line); }
+.dbar { position: relative; height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.dbar::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: .5; }
+.dbar i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.dbar i.pos { background: var(--good); }
+.dbar i.neg { background: var(--bad); }
+@media (max-width: 560px) {
+  .tt-row { grid-template-columns: minmax(0, 1fr) 60px 70px; }
+  .tt-row > :nth-child(2), .tt-row > :nth-child(3) { display: none; }
+}
