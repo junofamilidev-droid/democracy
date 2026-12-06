@@ -1155,6 +1155,31 @@
       <div class="actions"><button class="btn primary big" data-action="bud-vote" data-mode="vote">Soumettre au vote</button><button class="btn big danger" data-action="bud-vote" data-mode="force" ${S.capital < M.FORCE_COST ? 'disabled' : ''}>Passer en force <span class="cost">${I('capital')}${M.FORCE_COST}</span></button></div>
       <p class="small muted">Rejeté, le budget de l’an dernier est reconduit et votre autorité en prend un coup.</p>`;
   }
+  // ------------------------------------------------------------------ Sécurité sociale
+  const ONDAM = [{ v: 0.015, name: 'Serré', desc: '+1,5 % : économies, hôpital sous tension' }, { v: 0.025, name: 'Au fil de l’eau', desc: '+2,5 % : les besoins suivent le vieillissement' }, { v: 0.04, name: 'Généreux', desc: '+4 % : recrutements, mais déficit accru' }];
+  function ssCards(acc) {
+    return `<div class="ss-grid">${acc.map(c => { const prev = c.hist.length >= 4 ? c.hist[c.hist.length - 4] : null; return `<div class="ss-card ${c.bal < c.alert ? 'alert' : ''}"><small>${esc(c.name)}</small><b class="num ${toneOf(c.bal)}">${sign(c.bal, md)}</b>
+      <span class="small muted">${nf0.format(c.rev)} de recettes · ${nf0.format(c.spend)} de dépenses</span>${prev != null ? `<span class="small ${toneOf(c.bal - prev)}">${Math.abs(c.bal - prev) < 0.5 ? 'stable sur un an' : sign(c.bal - prev, md) + ' en un an'}</span>` : ''}</div>`; }).join('')}</div>`;
+  }
+  function ssPanel() {
+    const acc = M.ssAccounts(S);
+    return `<section class="panel"><div class="panel-head"><h3>Sécurité sociale</h3><p>Les caisses de retraite, de santé et de chômage ont leurs propres comptes, financés par les cotisations. Leurs déficits s’accumulent en dette sociale, que la loi oblige à rembourser.</p></div>
+      ${ssCards(acc)}
+      <div class="ss-foot small"><span>Dette sociale : <b>${nf0.format(S.ssDebt || 0)} Md€</b>${(S.ssDebt || 0) > 200 ? ` <span class="warn">— au-delà de 230 Md€, la CRDS augmente d’office</span>` : ''}</span><span>CRDS : <b>${nf1.format(0.5 + (S.crds || 0))} %</b> des revenus</span><span>Dépenses de santé : <b>${pct(S.ssF || 1)}</b> de la pente normale</span></div>
+      <p class="small muted">Une caisse durablement dans le rouge déclenche une alerte qu’il faudra trancher : cotisations, prestations ou dette.</p></section>`;
+  }
+  function ssLawModal() {
+    const L = S.ssLaw, o = ui.ondam ?? 0.025, sup = M.ssSupport(S, o);
+    return `<div class="paper-top"><span class="kicker">Loi de financement de la Sécurité sociale ${L.year}</span></div>
+      <h2>Les comptes sociaux de l’an prochain</h2>
+      <p class="small muted">Votée chaque année à côté du budget de l’État. Vous fixez la progression des dépenses de santé : l’hôpital vit de cette enveloppe.</p>
+      ${ssCards(M.ssAccounts(S))}
+      <div class="label">Objectif de dépenses de santé</div>
+      <div class="seg3">${ONDAM.map(x => `<button class="seg-opt ${Math.abs(x.v - o) < 1e-6 ? 'on' : ''}" data-action="ondam" data-id="${x.v}"><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></button>`).join('')}</div>
+      <div class="facts"><div><span class="label">Chances d’adoption</span><b class="${sup.prob > 0.6 ? 'good' : sup.prob > 0.35 ? 'warn' : 'bad'}">${pct(sup.prob)}</b><small>${nf0.format(sup.yes)} voix attendues</small></div></div>
+      <div class="actions"><button class="btn primary big" data-action="ss-vote" data-mode="vote">Soumettre au vote</button><button class="btn big danger" data-action="ss-vote" data-mode="force" ${S.capital < M.FORCE_COST ? 'disabled' : ''}>Passer en force <span class="cost">${I('capital')}${M.FORCE_COST}</span></button></div>
+      <p class="small muted">Rejetée, les dépenses de santé suivent leur pente habituelle.</p>`;
+  }
   function macroPanel() {
     const m = S.macro, h = S.history;
     const cyc = m.cycle > 0.15 ? 'Croissance mondiale soutenue' : m.cycle < -0.15 ? 'Ralentissement mondial' : 'Conjoncture mondiale moyenne';
@@ -1224,6 +1249,7 @@
         </section>
       </div>
       <div class="cols even">${gainsPanel(fin)}${tradePanel()}</div>
+      ${ssPanel()}
       <section class="panel"><div class="panel-head"><h3>Le budget ligne par ligne</h3><p>Montants annuels au rythme actuel, et ce qui a changé en un an. Ouvrez un domaine pour le détail.</p></div>
         <div class="cols2">${table(fin.lines.spending, -1, 'Dépenses')}${table(fin.lines.revenue, 1, 'Recettes')}</div>
       </section>
@@ -1710,6 +1736,7 @@
     if (!m && S) {
       if (S.coalitionOffers) return wrapModal(coalitionModal(), 'wide');
       if (S.budgetLaw) return wrapModal(budgetLawModal(), 'wide');
+      if (S.ssLaw) return wrapModal(ssLawModal());
       if (S.euCouncil) return wrapModal(euModal(), 'wide');
       if (S.debate) return wrapModal(debateModal(), 'debate');
       if (S.oppBill) return wrapModal(oppBillModal());
@@ -2076,6 +2103,8 @@
       case 'regplan': { const r = M.regionalPlan(S, id); if (r && r.error) toast(r.error); else toast('Plan régional lancé.'); save(); break; }
       case 'explain-reg': ui.sheet = { type: 'reg', id }; break;
       case 'open-power': ui.sheet = { type: 'power', id }; break;
+      case 'ondam': ui.ondam = +id; break;
+      case 'ss-vote': { const r = M.ssVote(S, ui.ondam ?? 0.025, el.dataset.mode); if (r.error) toast(r.error); else toast(r.passed ? 'Loi de financement de la Sécurité sociale adoptée.' : 'Loi de financement rejetée.'); ui.ondam = 0.025; save(); break; }
       case 'deal-start': { const r = M.negotiateDeal(S, id); toast(r.ok ? 'Négociations ouvertes : vote de ratification dans deux trimestres.' : r.error); save(); break; }
       case 'deal-stop': { M.denounceDeal(S, id); save(); break; }
       case 'camp': { const r = M.campaignSet(S, id, +el.dataset.d); if (r && r.error) toast(r.error); save(); break; }

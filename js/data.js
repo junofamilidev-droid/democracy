@@ -801,6 +801,24 @@
       options: [
         { label: 'Accueillir notre part', hint: 'Union +, 80 000 arrivées', fx: { rel: { union: 0.12 }, money: -3, mig: { origin: 'loin', channel: 'hum', n: 0.08 }, grp: { progressistes: 0.15, conservateurs: -0.2, ruraux: -0.05 } } },
         { label: 'Fermer les frontières', hint: 'Union −, conservateurs +', fx: { rel: { union: -0.15 }, ind: { libertes: -0.02 }, grp: { conservateurs: 0.15, progressistes: -0.2 } } }] },
+    { id: 'ss_retraites', forced: true, title: 'Les caisses de retraite dans le rouge', text: 'Le Conseil d’orientation des retraites tire la sonnette d’alarme : le déficit se creuse depuis un an, avec le vieillissement il ne se résorbera pas seul.',
+      options: [
+        { label: 'Relever les cotisations', hint: '+0,5 pt sur les salaires', fx: { lev: { cotisations: 0.5 }, grp: { entrepreneurs: -0.06, ouvriers: -0.03, classeMoyenne: -0.03 } } },
+        { label: 'Sous-indexer les pensions', hint: 'Pensions rognées par l’inflation', fx: { lev: { indexation: -20 }, grp: { retraites: -0.12 } } },
+        { label: 'Laisser filer la dette sociale', hint: 'Les marchés s’inquiètent', fx: { ind: { confiance: -0.015 }, rate: { value: 0.002, turns: 6 }, grp: { entrepreneurs: -0.03 } } }
+      ] },
+    { id: 'ss_maladie', forced: true, title: 'Comité d’alerte sur les dépenses de santé', text: 'Les dépenses d’assurance maladie dérapent nettement au-delà de l’objectif voté. Le comité d’alerte exige des mesures de redressement.',
+      options: [
+        { label: 'Augmenter les franchises médicales', hint: '+50 €/an par patient', fx: { lev: { franchises: 50 }, grp: { precaires: -0.06, retraites: -0.05 } } },
+        { label: 'Freiner les dépenses de l’hôpital', hint: '−2 % pour la santé', fx: { ss: { ondam: -0.02 }, grp: { fonctionnaires: -0.06, retraites: -0.04 } } },
+        { label: 'Laisser filer', hint: 'Dette sociale', fx: { ind: { confiance: -0.01 }, rate: { value: 0.0015, turns: 6 } } }
+      ] },
+    { id: 'ss_chomage', forced: true, title: 'L’assurance chômage en déficit', text: 'Les syndicats et le patronat, qui gèrent l’assurance chômage, menacent de durcir eux-mêmes les règles d’indemnisation si les comptes ne se redressent pas.',
+      options: [
+        { label: 'Laisser les partenaires sociaux durcir', hint: 'Indemnisation plus courte', fx: { lev: { duree_chomage: -3 }, grp: { precaires: -0.08, ouvriers: -0.03 } } },
+        { label: 'L’État renfloue la caisse', hint: '−6 Md€', fx: { money: -6, grp: { entrepreneurs: -0.02 } } },
+        { label: 'Reprendre la main par décret', hint: 'Les syndicats se braquent', fx: { lev: { duree_chomage: -6 }, capital: -4, grp: { precaires: -0.06, ouvriers: -0.06, entrepreneurs: 0.04 } } }
+      ] },
     { id: 'plan_urgence', forced: true, title: 'Les marchés ferment la porte', text: 'L’adjudication de dette d’hier a échoué : les investisseurs exigent des garanties immédiates. Sans plan d’urgence, l’État ne pourra plus payer ses fonctionnaires dans trois mois.',
       options: [
         { label: 'Plan de rigueur sur les dépenses', hint: 'Pensions, fonction publique, hôpital −', fx: { pol: { pensions: -0.1, fonction_publique: -0.1, hopital: -0.05 }, grp: { retraites: -0.15, fonctionnaires: -0.2 }, ind: { confiance: -0.02 }, rate: { value: -0.01, turns: 6 } } },

@@ -1139,3 +1139,17 @@ button.tt-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
 .deal-fx .good { color: var(--good); } .deal-fx .bad { color: var(--bad); }
 .deal-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 560px) { .deal-x { grid-template-columns: 1fr; } }
+
+/* Sécurité sociale */
+.ss-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 8px 0; }
+.ss-card { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; background: var(--surface-2); }
+.ss-card.alert { border-color: var(--bad); }
+.ss-card small { color: var(--muted); font-weight: 600; }
+.ss-card b { font-size: 1.25rem; }
+.ss-foot { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 4px; }
+.ss-foot .warn { color: var(--warn); }
+.seg3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.seg-opt { border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--surface-2); color: inherit; font: inherit; text-align: left; cursor: pointer; display: grid; gap: 2px; }
+.seg-opt small { color: var(--muted); font-size: .74rem; }
+.seg-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+@media (max-width: 560px) { .seg3 { grid-template-columns: 1fr; } }
