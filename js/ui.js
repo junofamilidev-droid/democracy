@@ -242,6 +242,7 @@
         ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${esc(M.fmtPol(S.referendum.pid, S.referendum.from))} → ${esc(M.fmtPol(S.referendum.pid, S.referendum.to))}</span></button>` : ''}
         ${S.bills.map(b => `<button class="bill-chip ${b.stage === 'cmp' ? 'cmp' : ''}" data-action="open-policy" data-id="${b.id}">${I('ballot')}<span>${b.stage === 'cmp' ? 'Navette · ' : ''}${esc(M.POL[b.id].name)}${Math.abs(b.to - b.from) > 1e-9 ? ` · ${esc(M.fmtPol(b.id, b.from))} → ${esc(M.fmtPol(b.id, b.to))}` : ''}${(b.amends || []).some(a => a.state === 'open') ? ' · amendements à trancher' : ''}${b.levers && Object.keys(b.levers).length ? ` · ${Object.keys(b.levers).length} réglage${Object.keys(b.levers).length > 1 ? 's' : ''}` : ''}</span></button>`).join('')}
       </div>` : ''}
+      ${desseinBar()}
       ${concernsRow()}
       <div class="zones">${D.CATEGORIES.map(c => {
         const m = S.cabinet[c.id];
@@ -887,7 +888,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1595,6 +1596,24 @@
       <div class="actions"><button class="btn primary" data-action="regplan" data-id="${rg.id}" ${S.capital < 4 ? 'disabled' : ''}>${I('coins')} Plan d’investissement régional <span class="cost">${I('capital')}4</span></button><span class="small muted">Coûte 6 Md€, améliore nettement votre image dans la région pendant quelques trimestres.</span></div>`;
   }
 
+  // ------------------------------------------------------------------ grand dessein
+  const dFmt = (d, v) => (v >= 0 ? '+' : '−') + nf1.format(Math.abs(v)) + d.unit.replace(/^ /, ' ');
+  function desseinBar() {
+    const d = M.desseinStatus(S); if (!d) return '';
+    const p = d.done ? 1 : Math.max(0, Math.min(1, d.value / d.goal));
+    return `<button class="dessein" data-action="open-dessein">${I(d.icon)}<span class="ds-name"><small>Grand dessein</small><b>${esc(d.name)}</b></span>
+      <span class="ds-bar"><i style="width:${p * 100}%" class="${p >= 1 ? 'ok' : ''}"></i></span>
+      <span class="ds-val small">${d.done ? 'Toutes les étapes jugées' : `<b class="${d.value >= d.goal ? 'good' : ''}">${esc(dFmt(d, d.value))}</b> / objectif ${esc((d.goal >= 0 ? '+' : '−') + nf1.format(Math.abs(d.goal)) + ' ' + d.unit.trim().split(' ')[0])} · ${esc(M.quarterLabel(d.deadline))}`}</span></button>`;
+  }
+  function desseinSheet() {
+    const d = M.desseinStatus(S); if (!d) return '';
+    return `<div class="sheet-head"><span class="sheet-icon">${I(d.icon)}</span><div><div class="label">Grand dessein</div><h2>${esc(d.name)}</h2><p class="small muted">${esc(d.desc)}</p></div></div>
+      <div class="facts"><div><span class="label">Aujourd’hui</span><b>${esc(dFmt(d, d.value))}</b><small>depuis le début du mandat</small></div>
+        ${d.done ? '' : `<div><span class="label">Prochaine étape</span><b>${esc(dFmt(d, d.goal))}</b><small>jugée à l’élection (${esc(M.quarterLabel(d.deadline))})</small></div>`}</div>
+      <div><div class="label">Les étapes</div><ul class="clean ds-steps">${d.goals.map((g, k) => { const r = d.results[k]; return `<li><span>Fin du mandat ${k + 1} : ${esc(dFmt(d, g))}</span>${r ? `<b class="${r.ok ? 'good' : 'bad'}">${r.ok ? 'franchie' : 'manquée'} (${esc(dFmt(d, r.value))})</b>` : '<span class="muted">à venir</span>'}</li>`; }).join('')}</ul>
+        <p class="small muted">Une étape franchie mobilise ${d.groups.map(g => esc(M.GRP[g].name.toLowerCase())).join(' et ')} le jour du vote et rapporte du capital politique ; manquée, elle entame la confiance. Les historiens jugeront d’abord votre mandat sur ce dessein.</p></div>
+      <div><div class="label">Ses mesures clés, 25 % moins chères en capital</div>${polButtons(d.cheap)}</div>`;
+  }
   // ------------------------------------------------------------------ acteurs de la société
   const moodWord = m => m > 0.25 ? ['satisfaits', 'good'] : m > 0.05 ? ['plutôt satisfaits', 'good'] : m > -0.05 ? ['réservés', ''] : m > -0.2 ? ['mécontents', 'warn'] : ['furieux', 'bad'];
   function actorsPanel() {
@@ -1880,6 +1899,7 @@
       <p class="small muted">Participation : ${pct(res.turnout)}.</p>
       ${res.byRegion ? `<div class="elec-map">${hexMap(res.byRegion, { small: true })}<div class="reg-list">${D.REGIONS.map((rg, k) => `<span><i style="background:${supportColor(res.byRegion[k])}"></i>${esc(rg.name)} <b class="num">${nf0.format(res.byRegion[k] * 100)} %</b></span>`).join('')}</div></div>` : ''}
       ${res.promises.length ? `<div><div class="label">Bilan des promesses</div><ul class="clean report-list">${res.promises.map(p => `<li><span class="pill ${p.kept ? 'good' : 'bad'}">${p.kept ? 'Tenue' : 'Rompue'}</span> ${esc(p.name)}</li>`).join('')}</ul></div>` : ''}
+      ${res.dessein ? `<p class="small"><span class="pill ${res.dessein.ok ? 'good' : 'bad'}">${res.dessein.ok ? 'Étape franchie' : 'Étape manquée'}</span> Grand dessein « ${esc(res.dessein.name)} » : ${esc(dFmt(res.dessein, res.dessein.value))} pour un objectif de ${esc(dFmt(res.dessein, res.dessein.goal))}.</p>` : ''}
       ${res.won && res.seats ? `<p class="small">Nouvelle Assemblée : ${M.factions(S).map(f => `${esc(f.short)} ${f.seats}`).join(' · ')}</p>` : ''}
       <div class="actions"><button class="btn primary big" data-action="close-modal">${res.won ? 'Préparer le mandat suivant' : 'Voir le bilan'}</button></div>`;
   }
@@ -1974,6 +1994,7 @@
       </div>
       <div><h3>Le pays que vous gouvernez</h3><div class="choice-grid countries">${D.COUNTRIES.map(c => `<button class="choice" aria-pressed="${st.country === c.id}" data-action="setup-country" data-id="${c.id}"><b>${esc(c.name)}</b><span class="c-tag">${esc(c.tag)}</span><span>${esc(c.desc)}</span><span class="c-facts">PIB ${nf0.format(c.gdp)} Md€ · dette ${Math.round(c.debt * 100)} % · ${Math.round((c.demo.ages[3] + c.demo.ages[4]) * 100)} % de plus de 60 ans</span></button>`).join('')}</div></div>
       <div><h3>Difficulté</h3><div class="choice-grid">${Object.entries(M.DIFFICULTY).map(([id, d]) => `<button class="choice" aria-pressed="${st.difficulty === id}" data-action="setup-diff" data-id="${id}"><b>${esc(d.label)}</b><span>Dette ${d.debt < 1.1 ? 'allégée' : d.debt > 1.1 ? 'alourdie' : 'normale'} · ${d.start} de capital${id === 'difficile' ? ' · électeurs exigeants' : id === 'facile' ? ' · électeurs indulgents' : ''}</span></button>`).join('')}</div></div>
+      <div><h3>Votre grand dessein</h3><p class="small muted">L’ambition qui marquera votre passage. Une étape à franchir à chaque élection ; ses mesures clés vous coûtent moins de capital politique.</p><div class="choice-grid">${[{ id: '', name: 'Aucun', desc: 'Gouverner au fil des événements.' }, ...D.DESSEINS].map(d => `<button class="choice" aria-pressed="${(st.dessein || '') === d.id}" data-action="setup-dessein" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></button>`).join('')}</div></div>
       <div><h3>Promesses de campagne · ${st.promises.length}/3</h3><div class="choice-grid">${D.PROMISES.map(p => `<button class="choice" aria-pressed="${st.promises.includes(p.id)}" data-action="setup-promise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.goal)}</span></button>`).join('')}</div></div>
       <div class="start-foot">
         <button class="btn-end" data-action="start">Prendre ses fonctions</button>
@@ -2071,7 +2092,7 @@
       const nGood = c.traits.filter(t => M.TRAITS[t].good).length, nBad = c.traits.length - nGood;
       if (nGood !== 2 || nBad !== 2) { toast('Choisissez exactement 2 atouts et 2 handicaps pour votre parti.'); return; }
     }
-    S = M.createGame({ country: ui.setup.country, partyId: ui.setup.partyId, custom: ui.setup.partyId === 'joueur' ? ui.setup.custom : null, difficulty: ui.setup.difficulty, promises: ui.setup.promises });
+    S = M.createGame({ country: ui.setup.country, partyId: ui.setup.partyId, custom: ui.setup.partyId === 'joueur' ? ui.setup.custom : null, difficulty: ui.setup.difficulty, promises: ui.setup.promises, dessein: ui.setup.dessein || null });
     ui.view = 'plateau'; ui.modals = []; ui.sheet = null; ui.draft = {};
     save(); render(); window.scrollTo(0, 0);
   }
@@ -2167,6 +2188,8 @@
       case 'bud': M.budgetSet(S, id, +el.dataset.d); break;
       case 'bud-vote': { const r = M.budgetVote(S, el.dataset.mode); if (!r.ok) toast(r.error); else toast(r.passed ? `Loi de finances ${r.year} adoptée.` : `Loi de finances rejetée : le budget est reconduit.`); save(); break; }
       case 'setup-country': ui.setup.country = id; break;
+      case 'setup-dessein': ui.setup.dessein = id; break;
+      case 'open-dessein': ui.sheet = { type: 'dessein', id: 'x' }; break;
       case 'referendum': { const r = M.callReferendum(S, id, ui.draft[id]); if (!r.ok) toast(r.error); else { delete ui.draft[id]; ui.sheet = null; toast('Référendum annoncé : le pays votera à la fin du trimestre.'); save(); } break; }
       case 'ref-cancel': M.cancelReferendum(S); toast('Référendum annulé.'); save(); break;
       case 'fut': ui.sheet = { type: 'future', id }; break;

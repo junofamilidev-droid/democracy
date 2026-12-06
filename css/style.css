@@ -1205,3 +1205,12 @@ button.pw-trade { border: 0; background: none; padding: 0; cursor: pointer; font
 .ac-head .ico { width: 18px; height: 18px; }
 .ac-bars { display: grid; grid-template-columns: 56px 1fr; gap: 4px 8px; align-items: center; }
 .actor .link { font-size: inherit; }
+
+/* grand dessein */
+.dessein { display: grid; grid-template-columns: 22px auto minmax(80px, 1fr) auto; gap: 12px; align-items: center; width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 8px 14px; background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; margin-bottom: 10px; }
+.dessein .ico { width: 20px; height: 20px; color: var(--accent); }
+.ds-name { display: grid; line-height: 1.15; } .ds-name small { font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.ds-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.ds-bar i { display: block; height: 100%; background: var(--accent); } .ds-bar i.ok { background: var(--good); }
+.ds-steps li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }
+@media (max-width: 560px) { .dessein { grid-template-columns: 22px 1fr; } .ds-bar, .ds-val { grid-column: 1 / -1; } }
