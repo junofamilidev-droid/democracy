@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.MANDAT_DATA;
-  const { SECTORS, REGION_ECO, RETALIATION, TRADE_DEALS, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, REG_KEYS, REAL_NB, REAL_WORLD } = D;
+  const { SECTORS, REGION_ECO, RETALIATION, TRADE_DEALS, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, REG_KEYS, REAL_NB, REAL_WORLD, MAP_ROWS } = D;
   const ACT = Object.fromEntries(ACTORS.map(a => [a.id, a]));
   const DESS = Object.fromEntries(DESSEINS.map(d => [d.id, d]));
   const CH_TRADE = { energie: 'energie', automobile: 'automobile', aeronautique: 'aeronautique', finance: 'finance', numerique: 'numerique', industrie: 'industrie', agriculture: 'agri', pharma: 'pharma', tourisme: 'tourisme' };
@@ -2641,6 +2641,7 @@
     FIRMS.forEach(f => { const o = C.firms && C.firms[f.id]; f.name = o ? o[0] : BASE.firms[f.id][0]; f.desc = o ? o[1] : BASE.firms[f.id][1]; });
     const others = ['france', 'allemagne', 'italie', 'espagne'].filter(x => x !== C.id);
     [...others, 'royaumeuni'].forEach((rid, k) => { const n = NEIGHBORS.find(x => x.id === NB_SLOTS[k]), R = REAL_NB[rid]; Object.assign(n, { realId: rid, name: R.name, union: R.union, trade: R.trade, eco: R.eco, elec: R.elec, migr: R.migr, tax: R.tax, euw: R.euw, ideo: { ...R.ideo }, desc: R.desc, gdp: R.gdp }); });
+    if (C.map) { MAP_ROWS.length = 0; C.map.forEach(r => MAP_ROWS.push(r)); }
     WORLD.length = 0; REAL_WORLD.forEach(w => WORLD.push({ ...w })); NEIGHBORS.forEach(n => WORLD.push({ id: n.id, name: n.name, gdp: n.gdp, nb: true }));
     EU_OTHERS.euw = clamp(1 - C.eu - NEIGHBORS.filter(n => n.union).reduce((a, n) => a + n.euw, 0), 0.2, 0.6);
     return C;
