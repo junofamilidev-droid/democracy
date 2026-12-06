@@ -6,14 +6,14 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v31';
+  const SAVE_KEY = 'mandat-save-v32';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
   let S = null;
   const ui = {
     view: 'plateau', levDraft: {}, node: 'ind:economie', statInd: ['economie', 'emploi', 'confiance'], statGrp: null, statTab: 'ind', draft: {}, sheet: null, modals: [],
-    setup: { partyId: 'centre', country: 'standard', difficulty: 'normal', promises: ['chomage'], custom: { name: 'Mon parti', short: '', color: '#E07A1F', ideo: { econ: 0.6, social: 0.8, eco: -0.2 }, traits: ['order', 'business', 'courts', 'rural'] } }, congress: null, toast: null, sideOpen: false
+    setup: { partyId: 'centre', country: 'france', difficulty: 'normal', promises: ['chomage'], custom: { name: 'Mon parti', short: '', color: '#E07A1F', ideo: { econ: 0.6, social: 0.8, eco: -0.2 }, traits: ['order', 'business', 'courts', 'rural'] } }, congress: null, toast: null, sideOpen: false
   };
 
   // ------------------------------------------------------------------ utilitaires
@@ -133,7 +133,7 @@
     const rem = remaining();
     return `
     <header class="band"><div class="band-inner gutter">
-      <div class="brand"><b>Mandat</b><span>${esc(M.quarterLabel(S.turn))} · mandat ${S.term}${S.leader && S.leader !== 'Vous' ? ' · ' + esc(S.leader) : ''}</span></div>
+      <div class="brand"><b>Mandat</b><span>${esc(M.countryName())} · ${esc(M.quarterLabel(S.turn))} · mandat ${S.term}${S.leader && S.leader !== 'Vous' ? ' · ' + esc(S.leader) : ''}</span></div>
       <button class="party-chip" data-action="view" data-id="ligne" style="--pc:${M.party(S, S.partyId).color}" title="Cohérence avec la ligne du parti"><i></i><span><b>${esc(M.party(S, S.partyId).short)}</b><small>${esc(M.party(S, S.partyId).spectrum)}</small></span><span class="coh-mini ${M.coherence(S) >= 0.6 ? 'good' : M.coherence(S) >= 0.4 ? 'warn' : 'bad'}">${Math.round(M.coherence(S) * 100)}</span></button>
       <div class="ticker">
         <div class="tick"><span class="k">Note</span><span class="v ${S.macro.rating >= 4 ? 'down' : S.macro.rating <= 1 ? 'up' : ''}">${D.RATINGS[S.macro.rating]}</span></div>
@@ -392,7 +392,7 @@
   // ------------------------------------------------------------------ vue : entreprises
   const healthWord = h => h > 0.65 ? ['Florissante', 'good'] : h > 0.48 ? ['Solide', ''] : h > 0.33 ? ['Fragile', 'warn'] : ['En difficulté', 'bad'];
   const EV_NAME = { plan_social: 'Plan social annoncé', delocalisation: 'Menace de délocaliser' };
-  const ORIGIN = { atlantique: 'Fédération atlantique', orient: 'Empire d’Orient', union: 'Union continentale', sud: 'Alliance du Sud' };
+  const ORIGIN = { atlantique: 'États-Unis', orient: 'Chine', union: 'Union européenne', sud: 'Pays émergents' };
   const secShort = id => { const x = D.SECTORS.find(y => y.id === id); return x ? (x.short || x.name) : id; };
   const kJobs = k => k >= 10 ? nf0.format(Math.round(k)) + ' 000' : nf0.format(Math.round(k * 100) * 10);
   function firmCard(f) {
@@ -869,7 +869,7 @@
       return `<div class="flows-cmp">${D.CHANNELS.map(c => `<span><small>${esc(c.name)}</small><b>${k(f0[c.id])}</b>${Math.abs(to - cur) > 1e-9 ? ` → <b class="${f1[c.id] > f0[c.id] ? 'up' : f1[c.id] < f0[c.id] ? 'down' : ''}">${k(f1[c.id])}</b>` : ''}</span>`).join('')}</div>`; };
     if (id === 'immigration' || id === 'immig_selection' || id === 'asile') notes.push(`<div class="nuance">${I('person')}<span><b>Arrivées par an selon le profil</b>${flowNote()}</span></div>`);
     if (id === 'immig_selection') notes.push(`<div class="nuance">${I('info')}<span><b>Choisir plutôt que compter</b> : des profils qualifiés s’intègrent plus vite, nourrissent l’innovation et rapportent des recettes, mais l’immigration choisie attire moins de monde et vide les pays d’origine de leurs talents (relations avec le Sud).</span></div>`);
-    if (id === 'asile') notes.push(`<div class="nuance">${I('info')}<span><b>Un devoir qui a un coût</b> : les réfugiés viennent souvent de loin, coûtent cher à accueillir les premières années et s’intègrent lentement. Une Union continentale exigeante y est attentive.</span></div>`);
+    if (id === 'asile') notes.push(`<div class="nuance">${I('info')}<span><b>Un devoir qui a un coût</b> : les réfugiés viennent souvent de loin, coûtent cher à accueillir les premières années et s’intègrent lentement. Une Union européenne exigeante y est attentive.</span></div>`);
     if (id === 'integration') notes.push(`<div class="nuance">${I('info')}<span><b>Intégration</b> : ${pct(M.integrationRate(S))} des nouveaux arrivants s’intègrent chaque année (langue, emploi, logement). Plus ce rythme est élevé, plus vous pouvez accueillir sans tensions.</span></div>`);
     let body = controlsBox(id, to, levDraft);
     if (notes.length) body += `<div class="nuances">${notes.join('')}</div>`;
@@ -1586,7 +1586,7 @@
     if (!opt.small) D.REGIONS.forEach((rg, k) => {
       const cs = cells.filter(c => c.ch === rg.letter);
       const cx = cs.reduce((a, c) => a + c.cx, 0) / cs.length, cy = cs.reduce((a, c) => a + c.cy, 0) / cs.length;
-      g += `<g class="hex-lab" pointer-events="none"><text x="${cx}" y="${cy - 2}" text-anchor="middle">${esc(rg.name)}</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" class="v">${opt.fmt ? esc(opt.fmt(values[k])) : pct(values[k])}</text></g>`;
+      g += `<g class="hex-lab" pointer-events="none"><text x="${cx}" y="${cy - 2}" text-anchor="middle">${esc(rg.short || rg.name)}</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" class="v">${opt.fmt ? esc(opt.fmt(values[k])) : pct(values[k])}</text></g>`;
     });
     return `<svg class="hexmap ${opt.small ? 'small' : ''}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Carte des régions : soutien au gouvernement">${g}</svg>`;
   }
@@ -1648,7 +1648,7 @@
   }
   function demographyPanel() {
     const d = S.demo, hist = d.history;
-    const c0 = M.COUNTRY[S.country] || M.COUNTRY.standard;
+    const c0 = M.COUNTRY[S.country] || M.COUNTRY.france;
     const tfr = M.fertility(S), mig = M.netMigration(S), old = M.oldShare(S), dep = M.dependency(S);
     return `<div class="cols">
       <section class="panel"><div class="panel-head"><h3>Démographie</h3><p>Barres : aujourd’hui. Traits : au début de votre mandat. La population évolue chaque année.</p></div>
@@ -2093,7 +2093,7 @@
     const deco = D.POLICIES.slice(0, 28).map((p, i) => `<span class="deco-tk" style="--i:${i}">${I(p.id)}</span>`).join('');
     return `<div class="start"><div class="start-deco" aria-hidden="true">${deco}</div><div class="wrap gutter">
       <div><div class="label">Simulation politique</div><h1>Mandat</h1></div>
-      <p class="lede">Vous dirigez le gouvernement d’une république de 60 millions d’habitants. <b>Chaque loi doit passer le Parlement, chaque euro se finance, et chaque électeur appartient à plusieurs groupes à la fois.</b> Tenez vos promesses, gardez votre majorité, et soyez réélu.</p>
+      <p class="lede">Prenez la tête du gouvernement de la France, de l’Allemagne, de l’Italie ou de l’Espagne. <b>Chaque loi doit passer le Parlement, chaque euro se finance, et chaque électeur appartient à plusieurs groupes à la fois.</b> Tenez vos promesses, gardez votre majorité, et soyez réélu.</p>
       <div><h3>Votre ligne politique</h3>
         <div class="spectrum">${[...D.PARTIES].sort((a, b) => a.pos - b.pos).map(p => `<button class="spec-seg ${st.partyId === p.id ? 'on' : ''}" data-action="setup-party" data-id="${p.id}" style="--pc:${p.color}"><span>${esc(p.spectrum)}</span></button>`).join('')}<button class="spec-seg custom ${st.partyId === 'joueur' ? 'on' : ''}" data-action="setup-party" data-id="joueur" style="--pc:${st.custom.color}"><span>${I('plus')} Sur mesure</span></button></div>
         ${st.partyId === 'joueur' ? customEditor() : (() => { const p = M.PARTY[st.partyId]; return `<div class="party-card" style="--pc:${p.color}"><div><b>${esc(p.name)}</b><p>${esc(p.pitch)}</p>
@@ -2101,7 +2101,7 @@
           <ul class="clean pc-traits">${p.traits.map(t => `<li class="${t.good ? 'good' : 'bad'}">${I(t.good ? 'check' : 'alert')}<span><b>${esc(t.label)}</b> ${esc(t.text)}</span></li>`).join('')}</ul></div>`; })()}
         <p class="small start-hint">Aucun parti ne vous ressemble ? Créez le vôtre avec « Sur mesure ». Vous pourrez aussi faire évoluer votre ligne en cours de partie, lors d’un congrès.</p>
       </div>
-      <div><h3>Le pays que vous gouvernez</h3><div class="choice-grid countries">${D.COUNTRIES.map(c => `<button class="choice" aria-pressed="${st.country === c.id}" data-action="setup-country" data-id="${c.id}"><b>${esc(c.name)}</b><span class="c-tag">${esc(c.tag)}</span><span>${esc(c.desc)}</span><span class="c-facts">PIB ${nf0.format(c.gdp)} Md€ · dette ${Math.round(c.debt * 100)} % · ${Math.round((c.demo.ages[3] + c.demo.ages[4]) * 100)} % de plus de 60 ans</span></button>`).join('')}</div></div>
+      <div><h3>Le pays que vous gouvernez</h3><div class="choice-grid countries">${D.COUNTRIES.map(c => `<button class="choice" aria-pressed="${st.country === c.id}" data-action="setup-country" data-id="${c.id}"><b>${esc(c.name)}</b><span class="c-tag">${esc(c.tag)}</span><span>${esc(c.desc)}</span><span class="c-facts">${nf0.format(c.demo.pop)} M d’habitants · PIB ${nf0.format(c.gdp)} Md€ · dette ${Math.round(c.debt * 100)} % · déficit ${nf1.format(c.deficit * 100)} % · ${Math.round((c.demo.ages[3] + c.demo.ages[4]) * 100)} % de plus de 60 ans</span></button>`).join('')}</div></div>
       <div><h3>Difficulté</h3><div class="choice-grid">${Object.entries(M.DIFFICULTY).map(([id, d]) => `<button class="choice" aria-pressed="${st.difficulty === id}" data-action="setup-diff" data-id="${id}"><b>${esc(d.label)}</b><span>Dette ${d.debt < 1.1 ? 'allégée' : d.debt > 1.1 ? 'alourdie' : 'normale'} · ${d.start} de capital${id === 'difficile' ? ' · électeurs exigeants' : id === 'facile' ? ' · électeurs indulgents' : ''}</span></button>`).join('')}</div></div>
       <div><h3>Votre grand dessein</h3><p class="small start-hint">L’ambition qui marquera votre passage. Une étape à franchir à chaque élection ; ses mesures clés vous coûtent moins de capital politique.</p><div class="choice-grid">${[{ id: '', name: 'Aucun', desc: 'Gouverner au fil des événements.' }, ...D.DESSEINS].map(d => `<button class="choice" aria-pressed="${(st.dessein || '') === d.id}" data-action="setup-dessein" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></button>`).join('')}</div></div>
       <div><h3>Promesses de campagne · ${st.promises.length}/3</h3><div class="choice-grid">${D.PROMISES.map(p => `<button class="choice" aria-pressed="${st.promises.includes(p.id)}" data-action="setup-promise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.goal)}</span></button>`).join('')}</div></div>
@@ -2129,7 +2129,7 @@
     chartSeq = 0; Object.keys(CHARTS).forEach(k => delete CHARTS[k]);
     if (!S) { document.body.classList.add('at-start'); app.innerHTML = startScreen(); renderToast(); return; }
     document.body.classList.remove('at-start');
-    app.innerHTML = header() + `<div class="shell">${sidebar()}<main class="main">${VIEWS[ui.view]()}</main></div>` + sheet() + modal();
+    app.innerHTML = M.localize(header() + `<div class="shell">${sidebar()}<main class="main">${VIEWS[ui.view]()}</main></div>` + sheet() + modal());
     const m2 = app.querySelector('.main'); if (m2) m2.scrollTop = keep.main;
     const s2 = app.querySelector('.sidebar'); if (s2) s2.scrollTop = keep.side;
     const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = keep.sheet;

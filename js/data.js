@@ -745,10 +745,10 @@
   // Scène internationale
   // ---------------------------------------------------------------------------
   const POWERS = [
-    { id: 'union', name: 'Union continentale', desc: 'Votre premier partenaire commercial et politique. Exigeante sur la dette et le climat.', ideo: { econ: 0.1, social: -0.3, eco: 0.5 }, trade: 0.5 },
-    { id: 'atlantique', name: 'Fédération atlantique', desc: 'Grande puissance libérale, alliée militaire historique.', ideo: { econ: 0.7, social: 0.1, eco: -0.2 }, trade: 0.25 },
-    { id: 'orient', name: 'Empire d’Orient', desc: 'Régime autoritaire, grand fournisseur de gaz.', ideo: { econ: 0.2, social: 0.9, eco: -0.5 }, trade: 0.15 },
-    { id: 'sud', name: 'Alliance du Sud', desc: 'Pays émergents, marchés en forte croissance.', ideo: { econ: -0.3, social: 0.1, eco: 0.1 }, trade: 0.10 }
+    { id: 'union', name: 'Union européenne', desc: 'Votre premier partenaire commercial et politique : marché unique, euro, règles budgétaires et climatiques communes.', ideo: { econ: 0.1, social: -0.3, eco: 0.5 }, trade: 0.5 },
+    { id: 'atlantique', name: 'États-Unis', desc: 'Première puissance mondiale, alliée militaire au sein de l’OTAN, tentée par le protectionnisme.', ideo: { econ: 0.7, social: 0.1, eco: -0.2 }, trade: 0.25 },
+    { id: 'orient', name: 'Chine', desc: 'Atelier du monde et régime autoritaire : voitures électriques, batteries, terres rares.', ideo: { econ: 0.2, social: 0.9, eco: -0.5 }, trade: 0.15 },
+    { id: 'sud', name: 'Pays émergents', desc: 'Inde, Brésil, monarchies du Golfe, Afrique : marchés en forte croissance et fournisseurs de gaz et de pétrole.', ideo: { econ: -0.3, social: 0.1, eco: 0.1 }, trade: 0.10 }
   ];
 
   // ---------------------------------------------------------------------------
@@ -785,15 +785,15 @@
   // Arbitrages internationaux (s'ajoutent aux dilemmes). Effet « rel » : relations diplomatiques.
   // ---------------------------------------------------------------------------
   const INTL_DILEMMAS = [
-    { id: 'pacte_budgetaire', intl: true, title: 'Pacte budgétaire continental', text: 'L’Union continentale demande à chaque membre de s’engager à réduire son déficit sous 3 % du PIB.',
+    { id: 'pacte_budgetaire', intl: true, title: 'Pacte budgétaire continental', text: 'L’Union européenne demande à chaque membre de s’engager à réduire son déficit sous 3 % du PIB.',
       options: [
         { label: 'Signer le pacte', hint: 'Union +, rigueur', fx: { rel: { union: 0.15 }, money: 10, grp: { fonctionnaires: -0.12, entrepreneurs: 0.08 } } },
         { label: 'Refuser de signer', hint: 'Union −', fx: { rel: { union: -0.15 }, grp: { conservateurs: 0.05, progressistes: 0.03 } } }] },
-    { id: 'sanctions', intl: true, title: 'Sanctions contre l’Empire d’Orient', text: 'L’Empire d’Orient a envahi un pays voisin. Vos alliés réclament des sanctions économiques.',
+    { id: 'sanctions', intl: true, title: 'Sanctions contre la Chine', text: 'Les États-Unis demandent à leurs alliés de sanctionner la Chine, accusée de soutenir militairement la Russie. Pékin menace de couper ses exportations de terres rares.',
       options: [
         { label: 'Appliquer les sanctions', hint: 'Alliés +, énergie plus chère', fx: { rel: { orient: -0.3, union: 0.1, atlantique: 0.1 }, ind: { economie: -0.02 }, grp: { ruraux: -0.05, progressistes: 0.08 } } },
         { label: 'Rester neutre', hint: 'Alliés −', fx: { rel: { orient: 0.1, union: -0.15, atlantique: -0.15 }, grp: { progressistes: -0.1 } } }] },
-    { id: 'libre_echange', intl: true, title: 'Accord de libre-échange', text: 'La Fédération atlantique propose un vaste accord commercial. Vos agriculteurs s’y opposent.',
+    { id: 'libre_echange', intl: true, title: 'Accord de libre-échange', text: 'Les États-Unis proposent un vaste accord commercial. Vos agriculteurs s’y opposent.',
       options: [
         { label: 'Signer l’accord', hint: 'Croissance +, ruraux −', fx: { rel: { atlantique: 0.15 }, ind: { economie: 0.02 }, grp: { ruraux: -0.2, entrepreneurs: 0.12, ecologistes: -0.08 } } },
         { label: 'Refuser', hint: 'Ruraux +', fx: { rel: { atlantique: -0.12 }, grp: { ruraux: 0.12, entrepreneurs: -0.08 } } }] },
@@ -819,13 +819,13 @@
         { label: 'L’État renfloue la caisse', hint: '−6 Md€', fx: { money: -6, grp: { entrepreneurs: -0.02 } } },
         { label: 'Reprendre la main par décret', hint: 'Les syndicats se braquent', fx: { lev: { duree_chomage: -6 }, capital: -4, grp: { precaires: -0.06, ouvriers: -0.06, entrepreneurs: 0.04 } } }
       ] },
-    { id: 'rachat_numeris', forced: true, title: 'Numéris convoitée', text: 'Un géant du numérique de la Fédération atlantique propose de racheter Numéris, la pépite nationale de l’intelligence artificielle. Ses dirigeants sont tentés, les ingénieurs inquiets.',
+    { id: 'rachat_numeris', forced: true, title: 'Numéris convoitée', text: 'Un géant du numérique des États-Unis propose de racheter Numéris, la pépite nationale de l’intelligence artificielle. Ses dirigeants sont tentés, les ingénieurs inquiets.',
       options: [
         { label: 'Bloquer au nom de la souveraineté', hint: 'Relations atlantiques −', fx: { rel: { atlantique: -0.06 }, champ: { id: 'numeris', h: -0.05 }, grp: { conservateurs: 0.05, entrepreneurs: -0.04 } } },
         { label: 'Laisser faire', hint: 'Capitaux frais, savoir-faire qui part', fx: { champ: { id: 'numeris', h: 0.15, owner: 'atlantique' }, ind: { tech: -0.02, innovation: -0.01 }, grp: { entrepreneurs: 0.04, conservateurs: -0.05 } } },
         { label: 'Entrer au capital avec un fonds public', hint: '−3 Md€', fx: { money: -3, champ: { id: 'numeris', h: 0.15, owner: 'etat' }, grp: { entrepreneurs: -0.02, ouvriers: 0.02 } } }
       ] },
-    { id: 'rachat_aerostral', forced: true, title: 'OPA sur Aérostral', text: 'Affaibli, Aérostral fait l’objet d’une offre d’un consortium de l’Empire d’Orient. Les syndicats du Midi redoutent des transferts de production.',
+    { id: 'rachat_aerostral', forced: true, title: 'OPA sur Aérostral', text: 'Affaibli, Aérostral fait l’objet d’une offre d’un consortium de la Chine. Les syndicats redoutent des transferts de production.',
       options: [
         { label: 'Bloquer l’offre', hint: 'Relations avec l’Orient −', fx: { rel: { orient: -0.08 }, grp: { conservateurs: 0.05, ouvriers: 0.03 } } },
         { label: 'Laisser faire', hint: 'L’entreprise est sauvée, sa technologie part', fx: { champ: { id: 'aerostral', h: 0.2, owner: 'orient' }, rel: { orient: 0.05, atlantique: -0.05 }, ind: { aeronautique: -0.02 }, grp: { conservateurs: -0.06, ouvriers: -0.03 } } },
@@ -835,7 +835,7 @@
       options: [
         { label: 'Plan de rigueur sur les dépenses', hint: 'Pensions, fonction publique, hôpital −', fx: { pol: { pensions: -0.1, fonction_publique: -0.1, hopital: -0.05 }, grp: { retraites: -0.15, fonctionnaires: -0.2 }, ind: { confiance: -0.02 }, rate: { value: -0.01, turns: 6 } } },
         { label: 'Hausse d’impôts massive', hint: 'TVA et impôt sur le revenu +', fx: { pol: { tva: 0.1, impot_revenu: 0.1 }, grp: { classeMoyenne: -0.15, precaires: -0.1, entrepreneurs: -0.08 }, rate: { value: -0.008, turns: 6 } } },
-        { label: 'Appeler l’Union continentale à l’aide', hint: 'Prêt d’urgence, réformes imposées', fx: { rel: { union: 0.1 }, pol: { pensions: -0.1, droit_travail: -0.1 }, ind: { confiance: -0.05 }, rate: { value: -0.02, turns: 10 }, grp: { ouvriers: -0.15, conservateurs: -0.08 } } }] },
+        { label: 'Appeler l’Union européenne à l’aide', hint: 'Prêt d’urgence, réformes imposées', fx: { rel: { union: 0.1 }, pol: { pensions: -0.1, droit_travail: -0.1 }, ind: { confiance: -0.05 }, rate: { value: -0.02, turns: 10 }, grp: { ouvriers: -0.15, conservateurs: -0.08 } } }] },
     { id: 'choc_petrolier', intl: true, title: 'Choc pétrolier', text: 'Le prix du baril a doublé en un mois. L’inflation menace, les transporteurs bloquent les dépôts.',
       options: [
         { label: 'Baisser les taxes sur le carburant', hint: '−8 Md€, inflation contenue', fx: { money: -8, macro: { infl: -0.01 }, grp: { ruraux: 0.12, ecologistes: -0.1 } } },
@@ -867,7 +867,7 @@
       options: [
         { label: 'Porter un engagement ambitieux', hint: 'Union +, écologistes +', fx: { rel: { union: 0.1, sud: 0.05 }, grp: { ecologistes: 0.2, jeunes: 0.08, entrepreneurs: -0.08 } } },
         { label: 'Engagement minimal', hint: 'Écologistes −', fx: { rel: { union: -0.05 }, grp: { ecologistes: -0.15 } } }] },
-    { id: 'contrat_sud', intl: true, title: 'Grand contrat avec l’Alliance du Sud', text: 'L’Alliance du Sud veut acheter vos trains à grande vitesse, contre des transferts de technologie.',
+    { id: 'contrat_sud', intl: true, title: 'Grand contrat avec les pays émergents', text: 'Les pays émergents veulent acheter vos trains à grande vitesse, contre des transferts de technologie.',
       options: [
         { label: 'Accepter les transferts', hint: 'Emplois +, innovation −', fx: { rel: { sud: 0.15 }, ind: { emploi: 0.01, innovation: -0.01 }, grp: { ouvriers: 0.08 } } },
         { label: 'Refuser', hint: 'Sud −', fx: { rel: { sud: -0.1 } } }] }
@@ -907,17 +907,56 @@
   //  ind : valeurs de départ des indicateurs (les autres gardent leur défaut)
   //  demo : parts de la population par tranche d'âge (0-19, 20-39, 40-59, 60-79, 80+), population en millions
   // ---------------------------------------------------------------------------
+  // Pays jouables : données réelles arrondies (PIB en Md€, dette et déficit en part du PIB), régions, filières, institutions
+  // Les régions occupent les huit cases de la carte ; leurs rôles (capitale, bassin industriel, terres agricoles…) restent les mêmes d'un pays à l'autre
+  const REG_KEYS = ['capitale', 'nord', 'est', 'ouest', 'vallee', 'littoral', 'sud', 'montagnes'];
   const COUNTRIES = [
-    { id: 'standard', name: 'Une démocratie européenne', tag: 'Équilibré', desc: 'Économie moyenne, dette élevée, population vieillissante. Le point de départ classique.',
-      gdp: 2600, debt: 1.10, deficit: 0.035, ind: {}, mood: {}, demo: { pop: 60, ages: [0.22, 0.24, 0.26, 0.21, 0.07] } },
-    { id: 'riche', name: 'Un pays riche et vieillissant', tag: 'Prospère mais âgé', desc: 'Peu de dette, industrie de pointe, mais les berceaux sont vides et les retraites pèsent lourd.',
-      gdp: 3300, debt: 0.70, deficit: 0.015, ind: { economie: 0.55, emploi: 0.60, innovation: 0.60, confiance: 0.52, natalite: 0.28, egalite: 0.50, logement: 0.42 }, mood: { retraites: 0.08, jeunes: -0.08 }, demo: { pop: 62, ages: [0.17, 0.21, 0.27, 0.25, 0.10] } },
-    { id: 'emergent', name: 'Un pays émergent', tag: 'Jeune et pauvre', desc: 'Croissance forte et population jeune, mais services publics fragiles et fortes inégalités.',
-      gdp: 1500, debt: 0.55, deficit: 0.03, ind: { economie: 0.62, emploi: 0.42, sante: 0.38, education: 0.40, securite: 0.40, environnement: 0.35, egalite: 0.30, innovation: 0.36, confiance: 0.35, natalite: 0.68, logement: 0.32 }, mood: { jeunes: 0.05, precaires: -0.1 }, demo: { pop: 58, ages: [0.33, 0.31, 0.21, 0.12, 0.03] } },
-    { id: 'crise', name: 'Un pays en crise', tag: 'Difficile', desc: 'Sortie de récession, chômage massif, dette record et colère dans la rue.',
-      gdp: 2200, debt: 1.4, deficit: 0.055, eq: { economie: 0.37, emploi: 0.41, confiance: 0.31 }, ind: { economie: 0.30, emploi: 0.35, confiance: 0.27, securite: 0.40, logement: 0.30, natalite: 0.35 }, mood: { ouvriers: -0.1, precaires: -0.1, classeMoyenne: -0.05 }, demo: { pop: 59, ages: [0.20, 0.24, 0.27, 0.22, 0.07] } },
-    { id: 'fracture', name: 'Un pays fracturé', tag: 'Polarisé', desc: 'Métropoles prospères, campagnes délaissées, inégalités et défiance au plus haut.',
-      gdp: 2700, debt: 1.0, deficit: 0.04, ind: { egalite: 0.30, confiance: 0.30, securite: 0.42, libertes: 0.55, innovation: 0.52 }, mood: { ruraux: -0.12, precaires: -0.1, progressistes: 0.05, entrepreneurs: 0.05 }, demo: { pop: 61, ages: [0.21, 0.24, 0.26, 0.22, 0.07] } }
+    { id: 'france', name: 'France', the: 'la France', of: 'de la France', tag: 'Déficits et nucléaire', flag: 'FR', desc: 'Deuxième économie de l’Union : nucléaire, luxe, aéronautique et tourisme. Une dette élevée, des déficits chroniques, une société fracturée.',
+      gdp: 2900, debt: 1.13, deficit: 0.055, ind: { confiance: 0.34, logement: 0.36 }, mood: { ruraux: -0.04 }, demo: { pop: 68, ages: [0.23, 0.23, 0.25, 0.21, 0.08] },
+      inst: { low: 'Assemblée nationale', high: 'Sénat', cc: 'Conseil constitutionnel', cdc: 'Cour des comptes', chef: 'Premier ministre', capital: 'Paris' },
+      pol: {}, lev: { age: 64 }, exp: 0.32, imp: 0.35, eu: 0.15, g7: true,
+      regions: [['Île-de-France', 'IDF', 'Paris et sa région : sièges des grandes entreprises, jeunesse diplômée, loyers hors de prix.', 0.18, 6.8, 1.5, 0.05], ['Hauts-de-France', 'Hauts-de-France', 'Vieux bassin ouvrier frappé par les fermetures d’usines.', 0.09, 9.6, 0.6, 0.3], ['Grand Est', 'Grand Est', 'Industrie, frontière allemande, inquiétudes sur la sécurité.', 0.08, 7.6, 0.8, 0.35], ['Bretagne et Pays de la Loire', 'Ouest', 'Classes moyennes, villes moyennes, tradition de modération.', 0.13, 6.0, 1, 0.4], ['Centre et Bourgogne', 'Centre', 'Cœur agricole du pays, villages et bourgs.', 0.09, 7.0, 0.6, 0.7], ['Nouvelle-Aquitaine', 'Aquitaine', 'Côte atlantique, vignobles et retraités, très sensibles à l’environnement.', 0.09, 7.3, 1.2, 0.4], ['Occitanie et Provence', 'Sud', 'Soleil, aéronautique à Toulouse, chômage élevé dans les quartiers.', 0.2, 9.5, 1.2, 0.3], ['Auvergne et Alpes', 'Alpes', 'Massifs, stations de ski, territoires isolés où les services publics ferment.', 0.14, 6.5, 0.8, 0.7]],
+      firms: {} },
+    { id: 'allemagne', name: 'Allemagne', the: 'l’Allemagne', of: 'de l’Allemagne', tag: 'Industrie et rigueur', flag: 'DE', desc: 'Première économie de l’Union : automobile, machines, chimie. Peu de dette mais une énergie chère depuis la sortie du nucléaire, une industrie bousculée et une population vieillissante.',
+      gdp: 4300, debt: 0.63, deficit: 0.025, ind: { industrie: 0.55, automobile: 0.6, exportations: 0.6, competitivite: 0.55, energie: 0.38, natalite: 0.32, innovation: 0.55, infrastructures: 0.42, tech: 0.4, emploi: 0.55, economie: 0.44, confiance: 0.4 }, mood: { retraites: 0.03 }, demo: { pop: 84, ages: [0.19, 0.23, 0.27, 0.24, 0.07] },
+      inst: { low: 'Bundestag', high: 'Bundesrat', cc: 'Cour constitutionnelle fédérale', cdc: 'Cour fédérale des comptes', chef: 'Chancelier', capital: 'Berlin' },
+      pol: { nucleaire: 0, renouvelables: 55, tva: 19, impot_societes: 30, taxe_carbone: 55, salaire_minimum: 1600, pensions: 1450, impot_fortune: 0 }, lev: { age: 67, etat_energie: 10 }, exp: 0.45, imp: 0.4, eu: 0.19, g7: true,
+      regions: [['Berlin et Brandebourg', 'Berlin', 'La capitale jeune et créative : jeunes pousses, administrations, loyers qui flambent.', 0.09, 8.5, 1.5, 0.2], ['Rhénanie-du-Nord–Westphalie', 'Ruhr', 'L’ancien cœur du charbon et de l’acier, en reconversion difficile.', 0.22, 7.5, 0.8, 0.2], ['Saxe et Thuringe', 'Saxe', 'L’ex-RDA : industrie relancée, défiance envers Berlin, vote protestataire.', 0.1, 6.5, 0.6, 0.45], ['Basse-Saxe et Brême', 'Basse-Saxe', 'Terre de l’automobile autour de Wolfsbourg, agriculture intensive.', 0.11, 5.8, 0.8, 0.45], ['Hesse et Rhénanie-Palatinat', 'Hesse', 'Francfort et sa place financière, vignobles de la Moselle.', 0.12, 5.3, 1.2, 0.35], ['Hambourg et Schleswig-Holstein', 'Hambourg', 'Le grand port, l’aéronautique, l’éolien en mer.', 0.06, 6.8, 1.3, 0.3], ['Bade-Wurtemberg', 'Bade-Wurt.', 'Les géants de l’automobile et de la machine-outil, presque au plein emploi.', 0.14, 4.0, 1.3, 0.3], ['Bavière', 'Bavière', 'Prospère et conservatrice : Munich, les Alpes, l’industrie de pointe.', 0.16, 3.7, 1.4, 0.45]],
+      jobs: { agriculture: 0.55, industrie: 5.0, automobile: 0.8, aeronautique: 0.12, pharma: 0.15, energie: 0.3, btp: 2.5, tourisme: 2.4, numerique: 1.4, finance: 1.0, public: 5.2, services: 25.6 },
+      secReg: { automobile: [0.02, 0.1, 0.1, 0.25, 0.06, 0.02, 0.27, 0.18], aeronautique: [0.05, 0.03, 0.04, 0.05, 0.04, 0.5, 0.09, 0.2], industrie: [0.04, 0.25, 0.12, 0.09, 0.1, 0.05, 0.18, 0.17], finance: [0.1, 0.18, 0.05, 0.07, 0.38, 0.08, 0.07, 0.07], numerique: [0.25, 0.15, 0.05, 0.05, 0.1, 0.1, 0.1, 0.2], tourisme: [0.12, 0.15, 0.08, 0.08, 0.08, 0.14, 0.13, 0.22], agriculture: [0.04, 0.1, 0.15, 0.25, 0.12, 0.1, 0.1, 0.14], energie: [0.08, 0.3, 0.15, 0.1, 0.07, 0.12, 0.08, 0.1], pharma: [0.15, 0.15, 0.05, 0.05, 0.25, 0.05, 0.15, 0.15] },
+      trade: { automobile: 4, industrie: 1.3, aeronautique: 0.5, tourisme: 0.5, agri: 0.6 },
+      firms: { voltia: ['Rheinstrom', 'Producteur d’électricité au charbon, au gaz et à l’éolien, en pleine transition.'], mecanor: ['Autowerk', 'Constructeur automobile géant, usines en Basse-Saxe et en Bade-Wurtemberg.'], hexabank: ['Hansebank', 'Grande banque de Francfort, exposée à l’industrie.'], luxea: ['Sportwerk', 'Articles de sport et mode, présents dans le monde entier.'], agrimonde: ['Agrarwerk', 'Géant de l’agroalimentaire et de la chimie agricole.'], numeris: ['Datenwerk', 'Éditeur de logiciels d’entreprise et d’intelligence artificielle.'], forges: ['Ruhrstahl', 'Aciers de la Ruhr, gros consommateur d’énergie.'], pharmavie: ['Pharmawerk', 'Laboratoire de médicaments et de vaccins.'], batir: ['Baukonzern', 'Groupe de construction et de travaux publics.'], rhein: ['Euro Chimie', 'Sites chimiques d’un groupe d’un autre pays de l’Union.'] } },
+    { id: 'italie', name: 'Italie', the: 'l’Italie', of: 'de l’Italie', tag: 'Dette et stagnation', flag: 'IT', desc: 'Troisième économie de l’Union : PME exportatrices du Nord, luxe, tourisme et agroalimentaire. Une dette écrasante, une croissance faible, un Sud qui décroche et la natalité la plus basse d’Europe.',
+      gdp: 2100, debt: 1.37, deficit: 0.034, ind: { economie: 0.42, emploi: 0.46, tourisme: 0.65, industrie: 0.5, agriculture: 0.55, natalite: 0.22, confiance: 0.3, egalite: 0.4, innovation: 0.42, education: 0.45 }, mood: { jeunes: -0.04 }, demo: { pop: 59, ages: [0.17, 0.21, 0.28, 0.25, 0.09] },
+      inst: { low: 'Chambre des députés', high: 'Sénat', cc: 'Cour constitutionnelle', cdc: 'Cour des comptes', chef: 'Président du Conseil', capital: 'Rome' },
+      pol: { nucleaire: 0, renouvelables: 45, tva: 22, impot_societes: 24, impot_revenu: 43, taxe_carbone: 30, salaire_minimum: 1150, pensions: 1600, impot_fortune: 0.2, defense: 1.5 }, lev: { age: 67, etat_energie: 30 }, exp: 0.33, imp: 0.31, eu: 0.13, g7: true,
+      regions: [['Latium', 'Rome', 'Rome : ministères, tourisme, une administration tentaculaire.', 0.1, 8.0, 1.4, 0.15], ['Piémont et Ligurie', 'Piémont', 'Turin et Gênes : l’automobile et les chantiers navals d’hier.', 0.1, 6.5, 0.8, 0.3], ['Vénétie et Frioul', 'Vénétie', 'Des milliers de PME exportatrices, une méfiance envers Rome.', 0.1, 4.2, 0.9, 0.4], ['Lombardie', 'Lombardie', 'Milan, la finance et la mode : le moteur économique du pays.', 0.17, 4.5, 1.4, 0.2], ['Émilie-Romagne et Toscane', 'Émilie', 'Agroalimentaire, moteurs de luxe, villes d’art.', 0.14, 5.0, 1.1, 0.45], ['Sicile et Sardaigne', 'Îles', 'Îles touristiques, chômage massif, exode des jeunes.', 0.14, 14.0, 0.8, 0.5], ['Campanie et Pouilles', 'Naples', 'Le Mezzogiorno : Naples, l’aéronautique, un chômage des jeunes record.', 0.17, 15.0, 0.9, 0.35], ['Abruzzes, Calabre et Basilicate', 'Calabre', 'Villages qui se vident, séismes, services publics qui ferment.', 0.08, 12.0, 0.7, 0.8]],
+      jobs: { agriculture: 0.9, industrie: 3.2, automobile: 0.27, aeronautique: 0.1, pharma: 0.07, energie: 0.15, btp: 1.5, tourisme: 2.8, numerique: 0.6, finance: 0.55, public: 3.2, services: 10.2 },
+      secReg: { automobile: [0.03, 0.4, 0.08, 0.1, 0.15, 0.02, 0.1, 0.12], aeronautique: [0.15, 0.3, 0.05, 0.25, 0.05, 0.02, 0.18, 0], finance: [0.2, 0.08, 0.08, 0.5, 0.08, 0.02, 0.03, 0.01], industrie: [0.05, 0.15, 0.25, 0.25, 0.15, 0.03, 0.08, 0.04], tourisme: [0.18, 0.08, 0.15, 0.1, 0.18, 0.15, 0.12, 0.04], agriculture: [0.05, 0.08, 0.12, 0.12, 0.2, 0.18, 0.15, 0.1], numerique: [0.2, 0.08, 0.1, 0.45, 0.08, 0.03, 0.05, 0.01], pharma: [0.3, 0.05, 0.1, 0.35, 0.15, 0.02, 0.02, 0.01] },
+      trade: { industrie: 1.4, tourisme: 1.4, aeronautique: 0.4, automobile: 0.5, agri: 1.2 },
+      firms: { voltia: ['Energia Italiana', 'Grand groupe d’électricité et de gaz, l’État au capital.'], mecanor: ['Torino Motori', 'Constructeur automobile historique de Turin.'], aerostral: ['Aerospazio', 'Hélicoptères, défense et espace, entre Turin, Varèse et Naples.'], hexabank: ['Banca Italica', 'Grande banque milanaise, gavée de dette publique.'], luxea: ['Moda Milano', 'Maison de luxe et de prêt-à-porter milanaise.'], agrimonde: ['Gusto Italia', 'Pâtes, café, chocolat : l’agroalimentaire qui exporte.'], numeris: ['Algoritmo', 'Jeune champion milanais de l’intelligence artificielle.'], forges: ['Acciaierie del Nord', 'Aciéries du Nord, grosses consommatrices d’énergie.'], pharmavie: ['Farmavita', 'Laboratoire de médicaments génériques et de vaccins.'], batir: ['Costruzioni Unite', 'Groupe de construction et de grands chantiers.'] } },
+    { id: 'espagne', name: 'Espagne', the: 'l’Espagne', of: 'de l’Espagne', tag: 'Croissance et chômage', flag: 'ES', desc: 'Quatrième économie de l’Union : tourisme, agriculture, automobile et solaire. Une croissance vive mais un chômage encore massif, une crise du logement et des régions qui veulent plus d’autonomie.',
+      gdp: 1500, debt: 1.02, deficit: 0.032, ind: { economie: 0.56, emploi: 0.34, tourisme: 0.7, agriculture: 0.55, logement: 0.3, natalite: 0.24, renouvelables: 0.5, cohesion: 0.42, competitivite: 0.48 }, mood: { jeunes: -0.05, precaires: -0.03 }, demo: { pop: 48.6, ages: [0.19, 0.24, 0.31, 0.2, 0.06] },
+      inst: { low: 'Congrès des députés', high: 'Sénat', cc: 'Tribunal constitutionnel', cdc: 'Cour des comptes', chef: 'Président du gouvernement', capital: 'Madrid' },
+      pol: { nucleaire: 20, renouvelables: 55, tva: 21, impot_revenu: 47, taxe_carbone: 30, salaire_minimum: 1150, pensions: 1300, impot_fortune: 1.0, defense: 1.3 }, lev: { age: 66, etat_energie: 5 }, exp: 0.36, imp: 0.34, eu: 0.11, g7: false,
+      regions: [['Madrid', 'Madrid', 'La capitale : sièges sociaux, finance, une croissance sans fin.', 0.15, 9.5, 1.5, 0.1], ['Asturies et Pays basque', 'Pays basque', 'Mines et sidérurgie d’hier, industrie basque de pointe aujourd’hui.', 0.08, 8.0, 0.9, 0.3], ['Catalogne', 'Catalogne', 'Barcelone, l’industrie, le tourisme et la tentation de l’indépendance.', 0.17, 9.0, 1.3, 0.25], ['Galice et Castille-et-León', 'Galice', 'Terres vieillissantes, pêche, usines automobiles de Vigo et Valladolid.', 0.1, 9.5, 0.7, 0.55], ['Castille-La Manche et Estrémadure', 'Meseta', 'La Meseta agricole, villages dépeuplés : l’Espagne vide.', 0.08, 15.0, 0.6, 0.8], ['Valence et Baléares', 'Valence', 'Plages, tourisme de masse, agrumes et logements hors de prix.', 0.14, 12.0, 1.3, 0.3], ['Andalousie', 'Andalousie', 'Soleil, tourisme et agriculture sous serre, le chômage le plus élevé du pays.', 0.18, 17.0, 1.0, 0.4], ['Aragon, Navarre et La Rioja', 'Aragon', 'Industrie et vignobles, villages des Pyrénées qui se vident.', 0.1, 7.5, 0.8, 0.6]],
+      jobs: { agriculture: 0.8, industrie: 1.9, automobile: 0.3, aeronautique: 0.05, pharma: 0.06, energie: 0.1, btp: 1.4, tourisme: 3.0, numerique: 0.6, finance: 0.4, public: 3.3, services: 9.6 },
+      secReg: { automobile: [0.08, 0.1, 0.3, 0.2, 0.04, 0.08, 0.05, 0.15], aeronautique: [0.4, 0.05, 0.1, 0.02, 0.02, 0.01, 0.4, 0], tourisme: [0.08, 0.05, 0.22, 0.05, 0.03, 0.3, 0.25, 0.02], agriculture: [0.02, 0.06, 0.1, 0.15, 0.22, 0.15, 0.25, 0.05], finance: [0.45, 0.15, 0.2, 0.04, 0.02, 0.07, 0.05, 0.02], industrie: [0.12, 0.2, 0.28, 0.1, 0.05, 0.12, 0.08, 0.05], numerique: [0.45, 0.08, 0.3, 0.03, 0.01, 0.08, 0.04, 0.01], energie: [0.15, 0.15, 0.15, 0.15, 0.15, 0.08, 0.12, 0.05] },
+      trade: { tourisme: 2, agri: 1.4, automobile: 1.3, aeronautique: 0.3, industrie: 0.8 },
+      firms: { voltia: ['Ibérica Energía', 'Géant de l’électricité, champion mondial de l’éolien et du solaire.'], mecanor: ['Motores Ibéricos', 'Constructeur automobile, usines en Catalogne et en Navarre.'], aerostral: ['Aeroespacial Hispania', 'Avions militaires et satellites, entre Madrid et Séville.'], hexabank: ['Banco Hispano', 'Première banque du pays, présente en Amérique latine.'], luxea: ['Moda Ibérica', 'Géant mondial du prêt-à-porter.'], agrimonde: ['Huerta Global', 'Fruits, légumes et huile d’olive pour toute l’Europe.'], numeris: ['Algoritmia', 'Jeune pépite barcelonaise de l’intelligence artificielle.'], forges: ['Aceros del Norte', 'Aciéries du Pays basque.'], pharmavie: ['Farmacia Vida', 'Laboratoire de médicaments et de plasma sanguin.'], batir: ['Construcciones Unidas', 'Bâtisseur d’autoroutes et d’aéroports dans le monde entier.'] } }
+  ];
+  // Les voisins, vus depuis le pays que vous gouvernez
+  const REAL_NB = {
+    france: { name: 'France', union: true, trade: 0.17, eco: 0.5, elec: 0.12, migr: 0.5, tax: 0.3, euw: 0.15, gdp: 2900, ideo: { econ: 0, social: 0, eco: 0.2 }, desc: 'Deuxième économie de l’Union : nucléaire exportateur d’électricité, luxe, aéronautique. Une dette élevée et des déficits chroniques.' },
+    allemagne: { name: 'Allemagne', union: true, trade: 0.2, eco: 0.52, elec: -0.1, migr: 0.5, tax: 0.3, euw: 0.19, gdp: 4300, ideo: { econ: 0.3, social: 0, eco: 0.3 }, desc: 'Première économie de l’Union, puissance industrielle exportatrice attachée à la rigueur. Sans nucléaire, elle importe de l’électricité.' },
+    italie: { name: 'Italie', union: true, trade: 0.1, eco: 0.44, elec: -0.06, migr: 0.6, tax: 0.27, euw: 0.13, gdp: 2100, ideo: { econ: 0.1, social: 0.4, eco: 0 }, desc: 'Très endettée, aux gouvernements changeants, porte d’entrée des migrations par la Méditerranée.' },
+    espagne: { name: 'Espagne', union: true, trade: 0.08, eco: 0.5, elec: 0.03, migr: 0.4, tax: 0.25, euw: 0.11, gdp: 1500, ideo: { econ: -0.2, social: -0.2, eco: 0.4 }, desc: 'Croissance vive : tourisme, agriculture et solaire en plein essor, chômage encore élevé.' },
+    royaumeuni: { name: 'Royaume-Uni', union: false, trade: 0.07, eco: 0.5, elec: -0.03, migr: 0.7, tax: 0.25, euw: 0, gdp: 3200, ideo: { econ: 0.6, social: 0.2, eco: 0 }, desc: 'Sorti de l’Union : la place financière de Londres, des migrants qui tentent la traversée de la Manche, des accords commerciaux à renégocier.' }
+  };
+  const REAL_WORLD = [
+    { id: 'usa', name: 'États-Unis', gdp: 26000, g: 0.02 }, { id: 'chine', name: 'Chine', gdp: 17000, g: 0.042 }, { id: 'japon', name: 'Japon', gdp: 3900, g: 0.008 }, { id: 'inde', name: 'Inde', gdp: 3600, g: 0.062 },
+    { id: 'bresil', name: 'Brésil', gdp: 2000, g: 0.022 }, { id: 'canada', name: 'Canada', gdp: 1950, g: 0.017 }, { id: 'russie', name: 'Russie', gdp: 1900, g: 0.012 }, { id: 'mexique', name: 'Mexique', gdp: 1700, g: 0.02 },
+    { id: 'coree', name: 'Corée du Sud', gdp: 1600, g: 0.022 }, { id: 'australie', name: 'Australie', gdp: 1600, g: 0.022 }, { id: 'paysbas', name: 'Pays-Bas', gdp: 1050, g: 0.015 }
   ];
 
 
@@ -926,7 +965,7 @@
   //  dist : écart de langue et de repères avec le pays — plus il est grand, plus l'intégration demande de temps
   // ---------------------------------------------------------------------------
   const ORIGINS = [
-    { id: 'proche', name: 'Union continentale', dist: 0.2, desc: 'Pays voisins, langues proches, diplômes reconnus, libre circulation.' },
+    { id: 'proche', name: 'Union européenne', dist: 0.2, desc: 'Pays voisins, langues proches, diplômes reconnus, libre circulation.' },
     { id: 'sud', name: 'Pays du Sud', dist: 0.6, desc: 'Liens historiques et linguistiques, migration surtout économique et familiale.' },
     { id: 'loin', name: 'Pays lointains et zones de conflit', dist: 1.0, desc: 'Réfugiés et migrants venus de loin : langue et repères à acquérir, intégration plus longue.' }
   ];
@@ -1294,7 +1333,7 @@
       desc: 'Jusqu’au dernier hameau : télétravail, entreprises et services publics en ligne partout.',
       money: -0.15, fx: { tech: 0.002, cohesion: 0.0004 }, grp: { ruraux: 0.0015 } },
     { id: 'taxe_gafa', host: 'tech', name: 'Taxe sur les géants du numérique', min: 0, max: 10, step: 0.5, start: 3, unit: ' %', span: 4, pc: 6, lag: 0.6, axis: { econ: -0.5 },
-      desc: 'Taxer le chiffre d’affaires des plateformes étrangères. La Fédération atlantique menace de représailles commerciales.',
+      desc: 'Taxer le chiffre d’affaires des plateformes étrangères. Les États-Unis menacent de représailles commerciales.',
       money: 0.25, rel: { atlantique: -0.012 }, fx: { tech: -0.001 }, grp: { progressistes: 0.004, ouvriers: 0.002 } },
     { id: 'cloud', host: 'tech', name: 'Cloud souverain obligatoire pour l’État', toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 5, lag: 0.3, axis: { social: 0.2 },
       desc: 'Les données publiques hébergées par des entreprises nationales : plus sûr, plus cher, une filière qui se développe.',
@@ -1587,7 +1626,7 @@
   const FIRMS = [
     { id: 'voltia', name: 'Voltia', sector: 'energie', stage: 'champion', jobs: 160, state: 'etat_energie', desc: 'Électricien historique, parc nucléaire et barrages.', reg: { est: 0.25, vallee: 0.25, nord: 0.15, capitale: 0.15, montagnes: 0.2 }, policies: { nucleaire: 0.6, renouvelables: 0.2 } },
     { id: 'mecanor', name: 'Mécanor', sector: 'automobile', stage: 'champion', jobs: 120, desc: 'Constructeur automobile, usines dans le Nord et l’Est.', reg: { nord: 0.45, est: 0.4, ouest: 0.15 }, policies: { automobile: 0.6 }, energy: 0.6, levers: { gigafactories: 0.03, bonus_ve: 0.0002 } },
-    { id: 'aerostral', name: 'Aérostral', sector: 'aeronautique', stage: 'champion', jobs: 100, desc: 'Avionneur et motoriste, cœur de l’industrie du Midi.', reg: { sud: 0.6, capitale: 0.2, ouest: 0.2 }, policies: { recherche: 0.4, defense: 0.3 }, rachat: 'rachat_aerostral' },
+    { id: 'aerostral', name: 'Aérostral', sector: 'aeronautique', stage: 'champion', jobs: 100, desc: 'Avionneur et motoriste, cœur de l’industrie aéronautique.', reg: { sud: 0.6, capitale: 0.2, ouest: 0.2 }, policies: { recherche: 0.4, defense: 0.3 }, rachat: 'rachat_aerostral' },
     { id: 'hexabank', name: 'Banque Hexagone', sector: 'finance', stage: 'champion', jobs: 80, state: 'etat_banque', desc: 'Première banque du pays, très exposée à la dette publique.', reg: { capitale: 0.6, ouest: 0.2, sud: 0.2 }, debt: 1 },
     { id: 'luxea', name: 'Luxéa', sector: 'industrie', stage: 'multi', jobs: 60, desc: 'Maison de luxe et de cosmétiques, présente dans le monde entier.', reg: { capitale: 0.5, ouest: 0.2, littoral: 0.3 }, world: 1 },
     { id: 'agrimonde', name: 'Agrimonde', sector: 'agriculture', stage: 'multi', jobs: 70, desc: 'Géant de l’agroalimentaire : laiterie, céréales, vins.', reg: { vallee: 0.4, ouest: 0.35, nord: 0.25 }, policies: { agriculture: 0.4 }, world: 1 },
@@ -1599,8 +1638,8 @@
     { id: 'quantix', name: 'Quantix', sector: 'numerique', stage: 'startup', jobs: 0.4, desc: 'Calcul quantique et intelligence artificielle.', reg: { capitale: 0.8, sud: 0.2 }, policies: { recherche: 0.6, tech: 0.3 } },
     { id: 'bionova', name: 'BioNova', sector: 'pharma', stage: 'startup', jobs: 0.3, desc: 'Biotechnologies contre les cancers.', reg: { capitale: 0.5, sud: 0.5 }, policies: { recherche: 0.5, pharma: 0.4 }, levers: { biotech: 0.08 } },
     { id: 'atlcloud', name: 'Atlantica Cloud', sector: 'numerique', stage: 'foreign', origin: 'atlantique', jobs: 8, desc: 'Centres de données d’un géant américain du numérique.', reg: { capitale: 0.6, nord: 0.4 } },
-    { id: 'dragon', name: 'Dragon Motors', sector: 'automobile', stage: 'foreign', origin: 'orient', jobs: 6, desc: 'Usine de voitures électriques d’un constructeur de l’Empire d’Orient.', reg: { nord: 0.6, est: 0.4 } },
-    { id: 'rhein', name: 'Rheinchemie', sector: 'industrie', stage: 'foreign', origin: 'union', jobs: 10, desc: 'Sites chimiques d’un groupe de l’Union continentale.', reg: { est: 0.6, vallee: 0.4 }, energy: 0.8 }
+    { id: 'dragon', name: 'Dragon Motors', sector: 'automobile', stage: 'foreign', origin: 'orient', jobs: 6, desc: 'Usine de voitures électriques d’un constructeur chinois.', reg: { nord: 0.6, est: 0.4 } },
+    { id: 'rhein', name: 'Rheinchemie', sector: 'industrie', stage: 'foreign', origin: 'union', jobs: 10, desc: 'Sites chimiques d’un groupe de l’Union européenne.', reg: { est: 0.6, vallee: 0.4 }, energy: 0.8 }
   ];
   // pour baptiser les entreprises qui naissent en cours de partie
   const FIRM_NAMES = {
@@ -1648,9 +1687,9 @@
       ind: { agriculture: -0.04, aeronautique: 0.03, industrie: 0.01, environnement: -0.008 }, grp: { ruraux: -0.12, ecologistes: -0.06, entrepreneurs: 0.06 }, rel: { atlantique: 0.1 } },
     { id: 'atl_num', host: 'tech', short: 'données contre automobile', power: 'atlantique', name: 'Accord sur le numérique', give: { sector: 'numerique', label: 'Libre circulation des données et des plateformes américaines', imp: 7 }, get: { sector: 'automobile', label: 'Fin de leurs droits de douane sur vos voitures', exp: 6 },
       ind: { tech: -0.03, automobile: 0.03, libertes: -0.01 }, grp: { progressistes: -0.06, ouvriers: 0.04, entrepreneurs: 0.02 }, rel: { atlantique: 0.08 } },
-    { id: 'ori_auto', host: 'automobile', short: 'voitures électriques contre gaz', power: 'orient', name: 'Partenariat avec l’Empire d’Orient', give: { sector: 'automobile', label: 'Ouvrir votre marché à ses voitures électriques', imp: 8 }, get: { sector: 'energie', label: 'Gaz à prix garanti et débouchés pour le luxe', exp: 7 },
+    { id: 'ori_auto', host: 'automobile', short: 'voitures électriques contre gaz', power: 'orient', name: 'Partenariat avec la Chine', give: { sector: 'automobile', label: 'Ouvrir votre marché à ses voitures électriques', imp: 8 }, get: { sector: 'energie', label: 'Gaz à prix garanti et débouchés pour le luxe', exp: 7 },
       ind: { automobile: -0.05, energie: 0.03, industrie: 0.01, pouvoir_achat: 0.01 }, grp: { ouvriers: -0.07, conservateurs: -0.04, entrepreneurs: 0.03 }, rel: { orient: 0.12, atlantique: -0.05, union: -0.03 } },
-    { id: 'sud_agri', host: 'agriculture', short: 'agriculture contre équipements', power: 'sud', name: 'Accord avec l’Alliance du Sud', give: { sector: 'agri', label: 'Ouvrir votre marché agricole (sucre, volaille, viande)', imp: 6 }, get: { sector: 'industrie', label: 'Contrats d’équipements, de trains et de centrales', exp: 9 },
+    { id: 'sud_agri', host: 'agriculture', short: 'agriculture contre équipements', power: 'sud', name: 'Accord avec les pays émergents', give: { sector: 'agri', label: 'Ouvrir votre marché agricole (sucre, volaille, viande)', imp: 6 }, get: { sector: 'industrie', label: 'Contrats d’équipements, de trains et de centrales', exp: 9 },
       ind: { agriculture: -0.04, industrie: 0.03, environnement: -0.01 }, grp: { ruraux: -0.1, ecologistes: -0.05, ouvriers: 0.03, entrepreneurs: 0.04 }, rel: { sud: 0.12 } },
     { id: 'sud_pharma', host: 'pharma', short: 'licences contre débouchés agricoles', power: 'sud', name: 'Accord sur la santé', give: { sector: 'pharma', label: 'Licences sur vos médicaments pour qu’ils y produisent des génériques', imp: 3 }, get: { sector: 'agri', label: 'Débouchés pour vos céréales, vins et produits laitiers', exp: 6 },
       ind: { medicaments: -0.03, agriculture: 0.03 }, grp: { ruraux: 0.07, entrepreneurs: -0.03, progressistes: 0.03 }, rel: { sud: 0.1 } },
@@ -1766,7 +1805,7 @@
       damage: { economie: -0.05, industrie: -0.03, exportations: -0.02, energie: -0.02 }, annoy: { entrepreneurs: -0.06, classeMoyenne: -0.03 }, concede: { money: -5, pol: { salaire_minimum: 0.1 } } }
   ];
   // chaque accord est un réglage de la filière qu'il ouvre : il passe au Parlement comme une loi, et ses effets montent en un an
-  const POWER_NAMES = { union: 'l’Union', atlantique: 'la Fédération atlantique', orient: 'l’Empire d’Orient', sud: 'l’Alliance du Sud' };
+  const POWER_NAMES = { union: 'l’Union', atlantique: 'les États-Unis', orient: 'la Chine', sud: 'les pays émergents' };
   TRADE_DEALS.forEach(d => LEVERS.push({ id: 'deal_' + d.id, host: d.host, deal: d.id, name: `Accord avec ${POWER_NAMES[d.power]} : ${d.short}`, toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 8, lag: 0.25, axis: { econ: 0.4 },
     desc: `Vous cédez : ${d.give.label.charAt(0).toLowerCase() + d.give.label.slice(1)}. Vous obtenez : ${d.get.label.charAt(0).toLowerCase() + d.get.label.slice(1)}. Un accord en vigueur apaise aussi les tensions commerciales avec ce partenaire.`,
     fx: d.ind, grp: d.grp, rel: d.rel }));
@@ -1793,13 +1832,8 @@
       desc: 'Île voisine sortie de l’Union : grande place financière, migrants bloqués à la frontière, accords commerciaux à renégocier.' }
   ];
   // Puissances économiques mondiales (PIB en Md€ au début du mandat, croissance tendancielle)
-  const WORLD = [
-    { id: 'atlantique', name: 'Fédération atlantique', gdp: 24000, g: 0.020 }, { id: 'orient', name: 'Empire d’Orient', gdp: 17000, g: 0.042 },
-    { id: 'gange', name: 'République du Gange', gdp: 3600, g: 0.062 }, { id: 'rhenanie', name: 'Rhénanie', gdp: 4300, nb: true },
-    { id: 'albion', name: 'Albion', gdp: 3100, nb: true }, { id: 'tropique', name: 'Confédération tropicale', gdp: 2100, g: 0.028 },
-    { id: 'transalpie', name: 'Transalpie', gdp: 2100, nb: true }, { id: 'ibérie', name: 'Ibérie', gdp: 1500, nb: true, nbId: 'iberie' },
-    { id: 'sud', name: 'Alliance du Sud (autres)', gdp: 1900, g: 0.045 }
-  ];
+  // Puissances économiques mondiales : rempli au lancement avec les données réelles (REAL_WORLD) et les voisins du pays gouverné
+  const WORLD = [];
   const EU_OTHERS = { name: 'Autres membres', euw: 0.20, ideo: { econ: 0.1, social: 0.1, eco: 0.3 } };
   // ---------------------------------------------------------------------------
   // Conseil de l'Union : chaque année, une proposition est mise aux voix ; adoptée, elle s'impose à tous
@@ -1831,7 +1865,7 @@
       desc: 'Un plancher salarial dans toute l’Union : fin d’une partie du dumping social, des coûts en hausse chez les voisins à bas salaires.',
       fx: { competitivite: 0.02, industrie: 0.01 }, grp: { ouvriers: 0.04, entrepreneurs: -0.02 } },
     { id: 'taxe_numerique', name: 'Taxe européenne sur les géants du numérique', axis: { econ: -0.5 },
-      desc: 'Une taxe commune plutôt que des taxes nationales : plus de poids face aux plateformes, une Fédération atlantique furieuse.',
+      desc: 'Une taxe commune plutôt que des taxes nationales : plus de poids face aux plateformes, une États-Unis furieuse.',
       fx: {}, money: 3, rel: { atlantique: -0.06 }, grp: { progressistes: 0.03 } }
   ];
   // ---------------------------------------------------------------------------
@@ -1868,7 +1902,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { REG_KEYS, REAL_NB, REAL_WORLD, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

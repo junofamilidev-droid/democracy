@@ -204,6 +204,11 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Le temps qui use** : les électeurs s’habituent aux progrès et ne pardonnent pas les reculs ; une grande
   crise (krach, guerre et choc énergétique, crise de la dette, exode, rupture de l’IA) frappe tous les trois à
   quatre ans, là où le pays est fragile, et l’opposition se renouvelle après chaque élection.
+- **De vrais pays** : gouvernez la France, l’Allemagne, l’Italie ou l’Espagne, chacun avec ses chiffres (PIB, dette,
+  déficit, démographie, chômage, mix électrique, fiscalité, âge de départ), ses régions, ses filières, ses
+  entreprises et ses institutions (Assemblée nationale, Bundestag, Chambre des députés, Congrès des députés…).
+  Les voisins, l’Union européenne, les États-Unis, la Chine et les pays émergents sont ceux du monde réel ;
+  les partis et les personnalités restent fictifs.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure
