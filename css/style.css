@@ -1122,3 +1122,20 @@ button.tt-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
 .sec-row .pill { justify-self: end; }
 .pill.sm { font-size: .68rem; padding: 2px 8px; }
 @media (max-width: 560px) { .sec-row { grid-template-columns: minmax(0, 1fr) 64px 72px; } .sec-row .pill { grid-column: 1 / -1; justify-self: start; } }
+
+/* commerce avec les puissances */
+.pw-trades { display: flex; flex-wrap: wrap; gap: 6px; }
+.pw-trade { display: inline-flex; align-items: center; gap: 4px; font-size: .74rem; font-weight: 600; color: var(--muted); }
+.pw-trade.bad { color: var(--bad); } .pw-trade.good { color: var(--good); }
+.pw-trade .ico { width: 12px; height: 12px; }
+.pw-btns { display: flex; gap: 6px; }
+.deals { display: grid; gap: 10px; margin-top: 8px; }
+.deal { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; }
+.deal.on { border-color: var(--accent); }
+.deal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.deal-x { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.deal-x p { margin: 2px 0 0; font-size: .84rem; }
+.deal-fx { display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.deal-fx .good { color: var(--good); } .deal-fx .bad { color: var(--bad); }
+.deal-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 560px) { .deal-x { grid-template-columns: 1fr; } }

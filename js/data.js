@@ -1510,6 +1510,26 @@
       fx: { egalite: 0.04, confiance: 0.02, economie: -0.01 }, grp: { entrepreneurs: -0.10, progressistes: 0.06, ouvriers: 0.04, precaires: 0.03 } }
   ];
   // Sensibilité des régions à l'état du pays : une région industrielle suit l'industrie, une région agricole l'agriculture
+  // Commerce : qui riposte sur quelles filières, et les accords qu'on peut négocier filière contre filière
+  const RETALIATION = {
+    atlantique: { sectors: ['aeronautique', 'industrie', 'agri'], why: 'droits de douane, taxe sur les géants du numérique' },
+    orient: { sectors: ['industrie', 'automobile', 'aeronautique'], why: 'droits de douane, surtaxe sur ses voitures électriques' },
+    sud: { sectors: ['agri', 'industrie'], why: 'droits de douane, accords suspendus' }
+  };
+  const TRADE_DEALS = [
+    { id: 'atl_agri', power: 'atlantique', name: 'Accord transatlantique', give: { sector: 'agri', label: 'Ouvrir votre marché agricole (bœuf, céréales, soja)', imp: 9 }, get: { sector: 'aeronautique', label: 'Commandes d’avions et fin de leurs taxes sur le luxe', exp: 11 },
+      ind: { agriculture: -0.04, aeronautique: 0.03, industrie: 0.01, environnement: -0.008 }, grp: { ruraux: -0.12, ecologistes: -0.06, entrepreneurs: 0.06 }, rel: { atlantique: 0.1 } },
+    { id: 'atl_num', power: 'atlantique', name: 'Accord sur le numérique', give: { sector: 'numerique', label: 'Libre circulation des données et des plateformes américaines', imp: 7 }, get: { sector: 'automobile', label: 'Fin de leurs droits de douane sur vos voitures', exp: 6 },
+      ind: { tech: -0.03, automobile: 0.03, libertes: -0.01 }, grp: { progressistes: -0.06, ouvriers: 0.04, entrepreneurs: 0.02 }, rel: { atlantique: 0.08 } },
+    { id: 'ori_auto', power: 'orient', name: 'Partenariat avec l’Empire d’Orient', give: { sector: 'automobile', label: 'Ouvrir votre marché à ses voitures électriques', imp: 8 }, get: { sector: 'energie', label: 'Gaz à prix garanti et débouchés pour le luxe', exp: 7 },
+      ind: { automobile: -0.05, energie: 0.03, industrie: 0.01, pouvoir_achat: 0.01 }, grp: { ouvriers: -0.07, conservateurs: -0.04, entrepreneurs: 0.03 }, rel: { orient: 0.12, atlantique: -0.05, union: -0.03 } },
+    { id: 'sud_agri', power: 'sud', name: 'Accord avec l’Alliance du Sud', give: { sector: 'agri', label: 'Ouvrir votre marché agricole (sucre, volaille, viande)', imp: 6 }, get: { sector: 'industrie', label: 'Contrats d’équipements, de trains et de centrales', exp: 9 },
+      ind: { agriculture: -0.04, industrie: 0.03, environnement: -0.01 }, grp: { ruraux: -0.1, ecologistes: -0.05, ouvriers: 0.03, entrepreneurs: 0.04 }, rel: { sud: 0.12 } },
+    { id: 'sud_pharma', power: 'sud', name: 'Accord sur la santé', give: { sector: 'pharma', label: 'Licences sur vos médicaments pour qu’ils y produisent des génériques', imp: 3 }, get: { sector: 'agri', label: 'Débouchés pour vos céréales, vins et produits laitiers', exp: 6 },
+      ind: { medicaments: -0.03, agriculture: 0.03 }, grp: { ruraux: 0.07, entrepreneurs: -0.03, progressistes: 0.03 }, rel: { sud: 0.1 } },
+    { id: 'uni_marches', power: 'union', name: 'Union des marchés de capitaux', give: { sector: 'industrie', label: 'Ouvrir vos marchés publics aux entreprises de l’Union', imp: 5 }, get: { sector: 'finance', label: 'Vos banques et assureurs partout dans l’Union', exp: 6 },
+      ind: { finance: 0.03, industrie: -0.01 }, grp: { ouvriers: -0.04, entrepreneurs: 0.04 }, rel: { union: 0.08 } }
+  ];
   // Filières : emplois (millions), salaire net moyen (€/mois), indicateur qui les porte, et répartition des emplois entre régions
   // ordre des régions : capitale, nord, est, ouest, vallee, littoral, sud, montagnes
   const SECTORS = [
@@ -1716,7 +1736,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

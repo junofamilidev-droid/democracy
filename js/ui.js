@@ -228,9 +228,10 @@
     const use = M.investExtra(S) / M.investCapacity(S);
     return `<div class="board">
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
+        ${(S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).map(x => `<button class="sit-chip bad" data-action="open-power" data-id="${x.power}">${I('exportations')}<span>Guerre commerciale : ${esc(D.POWERS.find(p => p.id === x.power).name)}</span></button>`).join('')}
         ${use >= 0.9 ? `<button class="sit-chip ${use > 1 ? 'bad' : 'warn'}" data-action="open-stat" data-id="secteurs.absorption" title="Part de la capacité du bâtiment et des travaux publics prise par vos investissements">${I('infrastructures')}<span>${use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins'} : ${pct(use)}</span></button>` : ''}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
         ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
@@ -854,7 +855,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'power' ? powerSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1255,7 +1256,7 @@
     return `<section class="panel"><div class="panel-head"><h3>Échanges avec l’étranger</h3><p>Ce que chaque filière vend et achète au reste du monde, par an. Cliquez une filière pour voir ce qui la fait progresser.</p></div>
       <div class="trade-table"><div class="tt-row tt-head"><span>Filière</span><span>Ventes</span><span>Achats</span><span>Solde</span><span></span></div>
         ${rows.sort((a, b) => b.bal - a.bal).map(r => { const d = r.bal0 == null ? null : r.bal * gr - r.bal0; return `<button class="tt-row" data-action="open-eco" data-id="ind:${r.ind}" title="${esc(r.note || '')}${r.elec > 0.5 ? ` Dont ${nf0.format(r.elec)} Md€ d’électricité vendue aux voisins.` : ''}">
-          <span>${esc(r.name)}${d != null && Math.abs(d) >= 1 ? ` <small class="${toneOf(d)}">${d > 0 ? '▲' : '▼'} ${nf0.format(Math.abs(d))}</small>` : ''}</span><span class="num">${nf0.format(r.exp)}</span><span class="num">${nf0.format(r.imp)}</span><b class="num ${toneOf(r.bal)}">${sign(r.bal, v => nf0.format(v))}</b>${bar(r.bal)}</button>`; }).join('')}
+          <span>${esc(r.name)}${r.taxed.length ? ` <small class="bad" title="Représailles commerciales">${I('alert')}</small>` : ''}${r.deals.length ? ` <small class="good" title="Accord commercial en vigueur">${I('link')}</small>` : ''}${d != null && Math.abs(d) >= 1 ? ` <small class="${toneOf(d)}">${d > 0 ? '▲' : '▼'} ${nf0.format(Math.abs(d))}</small>` : ''}</span><span class="num">${nf0.format(r.exp)}</span><span class="num">${nf0.format(r.imp)}</span><b class="num ${toneOf(r.bal)}">${sign(r.bal, v => nf0.format(v))}</b>${bar(r.bal)}</button>`; }).join('')}
         <div class="tt-row tt-total"><span>Total</span><span class="num">${nf0.format(t.exports)}</span><span class="num">${nf0.format(t.imports)}</span><b class="num ${toneOf(t.balance)}">${sign(t.balance, v => nf0.format(v))}</b><span></span></div>
       </div>
       <p class="small muted">En milliards d’euros par an. ▲▼ : évolution du solde depuis le début du mandat, à taille d’économie égale. Un déficit commercial, c’est une partie de la demande qui fait tourner des usines à l’étranger.</p></section>`;
@@ -1520,6 +1521,32 @@
       <div class="actions"><button class="btn primary" data-action="regplan" data-id="${rg.id}" ${S.capital < 4 ? 'disabled' : ''}>${I('coins')} Plan d’investissement régional <span class="cost">${I('capital')}4</span></button><span class="small muted">Coûte 6 Md€, améliore nettement votre image dans la région pendant quelques trimestres.</span></div>`;
   }
 
+  // ------------------------------------------------------------------ commerce avec chaque puissance
+  function powerTradeLine(pid) {
+    const rt = (S.retal || []).filter(x => x.power === pid), ds = (S.deals || []).filter(d => M.DEAL[d.id].power === pid);
+    const bits = [...rt.map(x => `<span class="pw-trade bad">${I('alert')} Taxe votre ${esc(M.TS_NAME[x.sector])}</span>`),
+      ...ds.map(d => `<span class="pw-trade ${d.state === 'actif' ? 'good' : ''}">${I(d.state === 'actif' ? 'link' : 'hourglass')} ${esc(M.DEAL[d.id].name)}${d.state === 'actif' ? '' : ' : en négociation'}</span>`)];
+    return bits.length ? `<div class="pw-trades">${bits.join('')}</div>` : '';
+  }
+  function powerSheet(pid) {
+    const P = D.POWERS.find(x => x.id === pid), R = D.RETALIATION[pid];
+    const prov = R ? M.provocation(S, pid) : 0, rt = (S.retal || []).filter(x => x.power === pid);
+    const offers = D.TRADE_DEALS.filter(d => d.power === pid);
+    const fxBits = d => Object.entries(d.ind).map(([k, v]) => `<span class="${v > 0 ? 'good' : 'bad'}">${esc(M.IND[k].name)} ${v > 0 ? '↑' : '↓'}</span>`).join('') + Object.entries(d.grp).sort((a, b) => a[1] - b[1]).map(([g, v]) => `<span class="${v > 0 ? 'good' : 'bad'}">${esc(M.GRP[g].name)} ${v > 0 ? '+' : '−'}</span>`).join('');
+    const offer = d => { const st = (S.deals || []).find(x => x.id === d.id), sup = M.dealSupport(S, d.id);
+      return `<article class="deal ${st ? 'on' : ''}"><div class="deal-head"><b>${esc(d.name)}</b>${st ? `<span class="pill sm ${st.state === 'actif' ? 'good' : 'accent'}">${st.state === 'actif' ? 'En vigueur' : 'En négociation'}</span>` : ''}</div>
+        <div class="deal-x"><div><span class="label">Vous cédez</span><p class="bad-soft">${esc(d.give.label)}</p></div><div><span class="label">Vous obtenez</span><p class="good-soft">${esc(d.get.label)}</p></div></div>
+        <div class="deal-fx small">${fxBits(d)}</div>
+        <div class="deal-foot"><span class="small muted">${st ? (st.state === 'actif' ? 'Effets montés en charge sur un an.' : 'Vote de ratification au Parlement à l’issue des négociations (deux trimestres).') : `Ratification estimée : <b class="${sup.prob > 0.6 ? 'good' : sup.prob > 0.35 ? 'warn' : 'bad'}">${pct(sup.prob)}</b>`}</span>
+          ${st ? `<button class="btn sm" data-action="deal-stop" data-id="${d.id}">${st.state === 'actif' ? 'Dénoncer l’accord' : 'Quitter la table'}</button>` : `<button class="btn sm primary" data-action="deal-start" data-id="${d.id}" ${S.capital < 6 || rt.length || S.rel[pid] < 0.35 ? 'disabled' : ''}>Négocier <span class="cost">${I('capital')}6</span></button>`}</div></article>`; };
+    return `<div class="sheet-head"><span class="sheet-icon">${I('globe')}</span><div><div class="label">Commerce</div><h2>${esc(P.name)}</h2><p class="small muted">${esc(P.desc)}</p></div></div>
+      ${R ? `<div class="facts"><div><span class="label">Irritation commerciale</span><b class="${prov > 0.12 ? 'bad' : prov > 0.06 ? 'warn' : 'good'}">${prov > 0.12 ? 'Forte' : prov > 0.06 ? 'Montante' : 'Faible'}</b><small>${esc(R.why)}</small></div>
+        <div><span class="label">Relations</span><b>${Math.round(S.rel[pid] * 100)}</b><small>sous 35, plus de négociation possible</small></div>
+        <div><span class="label">Ses cibles en cas de riposte</span><b>${R.sectors.length} filières</b><small>${R.sectors.map(x => esc(M.TS_NAME[x])).join(', ')}</small></div></div>` : ''}
+      ${rt.length ? `<div class="nuance on">${I('alert')}<span><b>Représailles en cours</b> : 25 % de droits de douane sur votre ${rt.map(x => esc(M.TS_NAME[x.sector])).join(' et ')}. Elles tombent quand vos droits de douane et vos taxes qui la visent redescendent.</span></div>` : ''}
+      <div><div class="label">Accords possibles</div><p class="small muted">Un accord ouvre une de vos filières en échange de débouchés pour une autre. Les gagnants et les perdants ne sont pas les mêmes, ni dans les mêmes régions.</p><div class="deals">${offers.map(offer).join('')}</div></div>`;
+  }
+
   // ------------------------------------------------------------------ vue : monde
   function viewMonde() {
     const trade = M.tradeRel(S);
@@ -1528,7 +1555,8 @@
         <div class="powers">${D.POWERS.map(p => { const v = S.rel[p.id]; return `<article class="power">
           <div class="pw-head"><span class="pw-ic">${I('globe')}</span><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></div></div>
           <div class="pw-gauge"><span class="meter ${lvlClass(v)}"><i style="width:${v * 100}%"></i></span><b class="num">${Math.round(v * 100)}</b></div>
-          <div class="pw-foot"><span class="small muted">Poids commercial ${pct(p.trade)}</span><button class="btn sm" data-action="visit" data-id="${p.id}" ${S.capital < 3 || S.visited === S.turn ? 'disabled' : ''}>${I('plane')} Visite d’État · 3</button></div>
+          ${powerTradeLine(p.id)}
+          <div class="pw-foot"><span class="small muted">Poids commercial ${pct(p.trade)}</span><span class="pw-btns"><button class="btn sm" data-action="open-power" data-id="${p.id}">${I('exportations')} Commerce</button><button class="btn sm" data-action="visit" data-id="${p.id}" ${S.capital < 3 || S.visited === S.turn ? 'disabled' : ''}>${I('plane')} Visite · 3</button></span></div>
         </article>`; }).join('')}</div>
         <p class="small muted">Indice commercial pondéré : <b>${nf0.format(trade * 100)}</b>. Les crises internationales arrivent comme des arbitrages au fil des trimestres.</p>
       </section>
@@ -2047,6 +2075,9 @@
       case 'visit': { const r = M.stateVisit(S, id); if (r && r.error) toast(r.error); else toast('Visite d’État effectuée.'); save(); break; }
       case 'regplan': { const r = M.regionalPlan(S, id); if (r && r.error) toast(r.error); else toast('Plan régional lancé.'); save(); break; }
       case 'explain-reg': ui.sheet = { type: 'reg', id }; break;
+      case 'open-power': ui.sheet = { type: 'power', id }; break;
+      case 'deal-start': { const r = M.negotiateDeal(S, id); toast(r.ok ? 'Négociations ouvertes : vote de ratification dans deux trimestres.' : r.error); save(); break; }
+      case 'deal-stop': { M.denounceDeal(S, id); save(); break; }
       case 'camp': { const r = M.campaignSet(S, id, +el.dataset.d); if (r && r.error) toast(r.error); save(); break; }
       case 'camp-theme': M.campaignTheme(S, id); save(); break;
       case 'camp-fund': { const r = M.campaignFund(S); if (r && r.error) toast(r.error); save(); break; }
