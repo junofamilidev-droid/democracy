@@ -251,6 +251,7 @@
           <div class="zone-head"><h3>${esc(c.name)}</h3>${m ? `<button class="zone-min" data-action="view" data-id="gouvernement" title="${esc(m.name)}, compétence ${Math.round(m.comp * 100)} %">${avatar(m, 'xs')}<span>${esc(m.name.split(' ')[1] || m.name)}</span></button>` : ''}</div>
           <div class="figs">${figs.filter(f => f.theme === c.id && f.primary).sort((a, b) => a.primary - b.primary).map(figChip).join('')}</div>
           <button class="zone-more" data-action="open-theme" data-id="${c.id}">${I('gauge')} Tous les chiffres du domaine (${figs.filter(f => f.theme === c.id).length})</button>
+          ${c.id === 'economie' ? champRow() : ''}
           <div class="tokens">${D.POLICIES.filter(p => p.cat === c.id).sort((a, b) => M.LEVERS_OF(b.id).length - M.LEVERS_OF(a.id).length).map(token).join('')}</div>
         </section>`;
       }).join('')}</div>
@@ -371,8 +372,9 @@
     const card = f => { const old = figYearAgo(f.id), d = old == null ? null : f.value - old, tone = figTone(f, d);
       return `<button class="kpi" data-action="open-fig" data-id="${f.id}"><small>${esc(f.label)}</small><b class="num">${figFmt(f, f.value)}</b>${figSpark(f.id, tone)}<span class="small ${tone || 'muted'}">${d != null && tone ? figDeltaFmt(f, d) + ' en un an' : f.target != null && Math.abs(f.target - f.value) >= Math.pow(10, -(f.dec || 0)) ? 'tend vers ' + figFmt(f, f.target) : 'stable'}</span></button>`; };
     return `<div class="sheet-head z-${cat}"><span class="sheet-icon">${I('gauge')}</span><div><div class="label">Tous les chiffres</div><h2>${esc(M.THEME_NAMES[cat])}</h2><p class="small muted">Cliquez sur un chiffre pour voir ce qui le fait bouger, chiffré, et les mesures qui agissent dessus.</p></div></div>
+      ${cat === 'economie' ? champBlock() : ''}
       <div class="kpi-grid">${figs.sort((a, b) => (b.primary ? 10 - b.primary : 0) - (a.primary ? 10 - a.primary : 0)).map(card).join('')}</div>
-      ${cat === 'economie' ? champBlock() + sectorBlock() : ''}
+      ${cat === 'economie' ? sectorBlock() : ''}
       ${risks.length ? `<div><div class="label">Risques à surveiller</div><div class="kpi-grid">${risks.map(r => `<button class="kpi" data-action="open-stat" data-id="risques.${r.id}"><small>${esc(r.name)}</small><b class="num ${r.level === 'alerte' ? 'bad' : r.level === 'signal' ? 'warn' : ''}">${pct(r.risk)}</b><span class="small ${r.level === 'alerte' ? 'bad' : 'muted'}">${r.level === 'alerte' ? 'Alerte : ' + esc(r.warn.toLowerCase()) : r.level === 'signal' ? 'Signal : ' + esc(r.warn.toLowerCase()) : 'Calme'}</span></button>`).join('')}</div></div>` : ''}
       ${movs.length ? `<div><div class="label">Tensions sociales</div><div class="kpi-grid">${movs.map(m => `<button class="kpi" data-action="open-stat" data-id="mouvements.${m.id}"><small>${esc(m.name)}</small><b class="num ${m.strike ? 'bad' : m.tension > 0.5 ? 'warn' : ''}">${pct(Math.min(1, m.tension))}</b><span class="small muted">${m.strike ? 'en grève' : m.tension > 0.5 ? 'mobilisation possible' : 'calme'}</span></button>`).join('')}</div></div>` : ''}
       ${soc.length ? `<div><div class="label">Choix de société</div><div class="kpi-grid">${soc.map(l => `<button class="kpi" data-action="open-policy" data-id="${l.host}"><small>${esc(l.name)}</small><b class="soc">${esc(M.fmtLev(l.id, S.lev[l.id]))}</b></button>`).join('')}</div></div>` : ''}`;
@@ -400,6 +402,10 @@
       <div class="ch-row small"><span>${nf0.format(c.jobsNow)} 000 salariés</span><span class="meter ${c.h > 0.48 ? 'lv-good' : c.h > 0.33 ? 'lv-mid' : 'lv-bad'}"><i style="width:${c.h * 100}%"></i></span></div>
       ${c.ev ? `<p class="small bad">${I('alert')} ${EV_NAME[c.ev.kind]} : décision dans ${c.ev.until - S.turn} trimestre${c.ev.until - S.turn > 1 ? 's' : ''}. Redressez sa santé pour l’en dissuader.</p>` : ''}
       ${full && c.parts.length ? `<p class="small muted">Ce qui fait sa santé, en points :</p><div class="why">${c.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))}</b></div>`).join('')}</div><p class="small muted">Sites : ${c.regs.map(esc).join(', ')}.</p>` : ''}</div>`;
+  }
+  function champRow() {
+    const cs = M.champStats(S); if (!cs.length) return '';
+    return `<div class="champ-row"><span class="label">Grandes entreprises</span><div class="cr-list">${cs.map(c => { const w = healthWord(c.h); return `<button class="cr-chip ${c.ev ? 'alert' : ''}" data-action="open-sector" data-id="${c.sector}" title="${esc(c.desc)} ${w[0]}, ${nf0.format(c.jobsNow)} 000 salariés.${c.ev ? ' ' + EV_NAME[c.ev.kind] + '.' : ''}"><i class="dot ${w[1] || 'mid'}"></i>${esc(c.name)}${c.ev ? I('alert') : ''}</button>`; }).join('')}</div></div>`;
   }
   function champBlock() {
     const cs = M.champStats(S); if (!cs.length) return '';
