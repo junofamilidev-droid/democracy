@@ -1528,6 +1528,28 @@
       fx: { egalite: 0.04, confiance: 0.02, economie: -0.01 }, grp: { entrepreneurs: -0.10, progressistes: 0.06, ouvriers: 0.04, precaires: 0.03 } }
   ];
   // Sensibilité des régions à l'état du pays : une région industrielle suit l'industrie, une région agricole l'agriculture
+  // Préoccupations des électeurs : les sujets sur lesquels on vous juge, et ce qui les fait monter
+  const ISSUES = [
+    { id: 'pouvoir_achat', name: 'Pouvoir d’achat', inds: ['pouvoir_achat'], base: 0.2, icon: 'pouvoir_achat' },
+    { id: 'emploi', name: 'Emploi', inds: ['emploi', 'economie'], base: 0.13, icon: 'emploi' },
+    { id: 'securite', name: 'Sécurité', inds: ['securite'], base: 0.1, icon: 'securite' },
+    { id: 'sante', name: 'Santé', inds: ['sante'], base: 0.1, icon: 'sante' },
+    { id: 'environnement', name: 'Climat et environnement', inds: ['environnement', 'climat'], base: 0.09, icon: 'environnement' },
+    { id: 'immigration', name: 'Immigration', inds: ['cohesion'], base: 0.08, icon: 'cohesion' },
+    { id: 'dette', name: 'Dette et impôts', inds: [], base: 0.08, icon: 'budget' },
+    { id: 'logement', name: 'Logement', inds: ['logement'], base: 0.07, icon: 'logement' },
+    { id: 'education', name: 'École', inds: ['education'], base: 0.06, icon: 'education' },
+    { id: 'inegalites', name: 'Inégalités', inds: ['egalite'], base: 0.06, icon: 'egalite' }
+  ];
+  // ce qu'un événement fait monter dans l'opinion ; les médias amplifient leurs sujets de prédilection
+  const ISSUE_EVENTS = {
+    attentat: { securite: 0.35 }, emeutes: { securite: 0.25, immigration: 0.1 }, flambee_alim: { pouvoir_achat: 0.2 }, faillites: { emploi: 0.2 }, fermetures: { emploi: 0.25 },
+    exode_soignants: { sante: 0.2 }, blackout: { pouvoir_achat: 0.1, environnement: 0.05 }, banque: { dette: 0.15, emploi: 0.1 }, fuite_capitaux: { dette: 0.2 }, fuite_cerveaux: { education: 0.1 },
+    canicule: { environnement: 0.15, sante: 0.05 }, secheresse: { environnement: 0.15 }, inondation: { environnement: 0.15 }, incendies: { environnement: 0.15 }, pandemie: { sante: 0.4 },
+    crds: { dette: 0.1 }, trade_war: { emploi: 0.1 }, mvt_soignants: { sante: 0.15 }, mvt_enseignants: { education: 0.15 }, mvt_carburant: { pouvoir_achat: 0.15 }, mvt_agents: { dette: 0.05 },
+    sit_inflation: { pouvoir_achat: 0.15 }, sit_crise_logement: { logement: 0.2 }, sit_insecurite: { securite: 0.15 }, sit_chomage_masse: { emploi: 0.2 }, sit_crise_dette: { dette: 0.25 }, sit_tensions: { immigration: 0.15 }, sit_pollution: { environnement: 0.15 }
+  };
+  const ISSUE_MEDIA = { tele: ['securite', 'immigration'], reseaux: ['environnement', 'inegalites'], echo: ['dette', 'emploi'], quotidien: ['sante', 'inegalites'] };
   // Commerce : qui riposte sur quelles filières, et les accords qu'on peut négocier filière contre filière
   const RETALIATION = {
     atlantique: { sectors: ['aeronautique', 'industrie', 'agri'], why: 'droits de douane, taxe sur les géants du numérique' },
@@ -1754,7 +1776,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

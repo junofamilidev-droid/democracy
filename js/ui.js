@@ -240,6 +240,7 @@
         ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${esc(M.fmtPol(S.referendum.pid, S.referendum.from))} → ${esc(M.fmtPol(S.referendum.pid, S.referendum.to))}</span></button>` : ''}
         ${S.bills.map(b => `<button class="bill-chip ${b.stage === 'cmp' ? 'cmp' : ''}" data-action="open-policy" data-id="${b.id}">${I('ballot')}<span>${b.stage === 'cmp' ? 'Navette · ' : ''}${esc(M.POL[b.id].name)}${Math.abs(b.to - b.from) > 1e-9 ? ` · ${esc(M.fmtPol(b.id, b.from))} → ${esc(M.fmtPol(b.id, b.to))}` : ''}${(b.amends || []).some(a => a.state === 'open') ? ' · amendements à trancher' : ''}${b.levers && Object.keys(b.levers).length ? ` · ${Object.keys(b.levers).length} réglage${Object.keys(b.levers).length > 1 ? 's' : ''}` : ''}</span></button>`).join('')}
       </div>` : ''}
+      ${concernsRow()}
       <div class="zones">${D.CATEGORIES.map(c => {
         const m = S.cabinet[c.id];
         return `<section class="zone z-${c.id}">
@@ -855,7 +856,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'power' ? powerSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'power' ? powerSheet(id) : type === 'concerns' ? concernsSheet() : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1547,6 +1548,18 @@
       <div class="actions"><button class="btn primary" data-action="regplan" data-id="${rg.id}" ${S.capital < 4 ? 'disabled' : ''}>${I('coins')} Plan d’investissement régional <span class="cost">${I('capital')}4</span></button><span class="small muted">Coûte 6 Md€, améliore nettement votre image dans la région pendant quelques trimestres.</span></div>`;
   }
 
+  // ------------------------------------------------------------------ préoccupations des électeurs
+  const trendArrow = (now, old) => old == null || Math.abs(now - old) < 0.01 ? '' : now > old ? '↗' : '↘';
+  function concernsRow() {
+    const cs = M.concerns(S); if (!cs.length) return '';
+    return `<div class="concerns"><span class="label">Ce qui préoccupe les électeurs</span>${cs.slice(0, 3).map(c => `<button class="cc-pill" data-action="open-concerns" title="${esc(c.why.join(' · ') || 'Sujet de fond')}">${I(c.icon)}<span>${esc(c.name)}</span><b class="num">${pct(c.share)}</b><small class="${c.yearAgo != null && c.share > c.yearAgo + 0.01 ? 'warn' : 'muted'}">${trendArrow(c.share, c.yearAgo)}</small></button>`).join('')}<button class="link small" data-action="open-concerns">Tout voir</button></div>`;
+  }
+  function concernsSheet() {
+    const cs = M.concerns(S), mx = Math.max(...cs.map(c => c.share));
+    return `<div class="sheet-head"><span class="sheet-icon">${I('participation')}</span><div><div class="label">Opinion</div><h2>Ce qui préoccupe les électeurs</h2><p class="small muted">On n’est pas jugé sur tout à la fois. Un sujet qui monte pèse plus lourd dans l’humeur de chaque groupe : les mêmes chiffres vous coûtent ou vous rapportent davantage. L’actualité, relayée par les médias, et la situation du pays font monter ou retomber chaque sujet.</p></div></div>
+      <div class="cc-list">${cs.map(c => `<div class="cc-row"><div class="cc-top">${I(c.icon)}<b>${esc(c.name)}</b><span class="cc-bar"><i style="width:${c.share / mx * 100}%"></i></span><b class="num">${pct(c.share)}</b><small class="num ${c.yearAgo != null && c.share > c.yearAgo + 0.01 ? 'warn' : 'muted'}">${c.yearAgo != null && Math.abs(c.share - c.yearAgo) >= 0.005 ? sign((c.share - c.yearAgo) * 100, v => nf0.format(v)) + ' pt en un an' : ''}</small></div>
+        <div class="cc-sub small">${c.factor > 1.05 ? `<span class="warn">pèse ×${nf1.format(c.factor)} dans le jugement</span>` : c.factor < 0.95 ? `<span class="muted">pèse moins qu’au début du mandat</span>` : ''}${c.why.map(w => `<span>${esc(w)}</span>`).join('')}${c.media.length ? `<span class="muted">relayé par ${c.media.map(m => esc(M.MED[m].name)).join(', ')}</span>` : ''}<span class="muted">surtout pour ${c.groups.map(g => esc(M.GRP[g].name.toLowerCase())).join(', ')}</span></div></div>`).join('')}</div>`;
+  }
   // ------------------------------------------------------------------ commerce avec chaque puissance
   function powerTradeLine(pid) {
     const rt = (S.retal || []).filter(x => x.power === pid), ds = (S.deals || []).filter(d => M.DEAL[d.id].power === pid);
@@ -2103,6 +2116,7 @@
       case 'regplan': { const r = M.regionalPlan(S, id); if (r && r.error) toast(r.error); else toast('Plan régional lancé.'); save(); break; }
       case 'explain-reg': ui.sheet = { type: 'reg', id }; break;
       case 'open-power': ui.sheet = { type: 'power', id }; break;
+      case 'open-concerns': ui.sheet = { type: 'concerns', id: 'x' }; break;
       case 'ondam': ui.ondam = +id; break;
       case 'ss-vote': { const r = M.ssVote(S, ui.ondam ?? 0.025, el.dataset.mode); if (r.error) toast(r.error); else toast(r.passed ? 'Loi de financement de la Sécurité sociale adoptée.' : 'Loi de financement rejetée.'); ui.ondam = 0.025; save(); break; }
       case 'deal-start': { const r = M.negotiateDeal(S, id); toast(r.ok ? 'Négociations ouvertes : vote de ratification dans deux trimestres.' : r.error); save(); break; }

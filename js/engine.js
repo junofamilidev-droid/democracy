@@ -2,7 +2,8 @@
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.MANDAT_DATA;
-  const { SECTORS, REGION_ECO, RETALIATION, TRADE_DEALS } = D;
+  const { SECTORS, REGION_ECO, RETALIATION, TRADE_DEALS, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA } = D;
+  const ISSUE_OF = {}; ISSUES.forEach(i => i.inds.forEach(k => { ISSUE_OF[k] = i.id; }));
   const DEAL = Object.fromEntries(TRADE_DEALS.map(d => [d.id, d]));
   const { INDICATORS, LINKS, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS, MINISTRIES, FIRST_NAMES, LAST_NAMES, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, COUNTRIES, ORIGINS, CHANNELS, LEVERS, SYNERGIES, BUDGET_GROUPS, RATINGS, CRISIS_MEASURES, REG_IND, SVC, INVEST, MOVEMENTS, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS } = D;
   const NB = Object.fromEntries(NEIGHBORS.map(n => [n.id, n])); const EUP = Object.fromEntries(EU_PROPOSALS.map(p => [p.id, p])); const GP = Object.fromEntries(GRAND_PROJECTS.map(p => [p.id, p]));
@@ -418,8 +419,8 @@
     const parts = Object.fromEntries(GROUPS.map(g => [g.id, []]));
     GROUPS.forEach(g => {
       parts[g.id].push({ kind: 'base', label: 'Humeur de fond', value: s.groupBase[g.id] });
-      Object.entries(g.w).forEach(([k, w]) => parts[g.id].push({ kind: 'ind', id: k, label: IND[k].name, value: w * (s.ind[k] - 0.5) * IND_SENS }));
-      if (DEBT_SENS[g.id]) parts[g.id].push({ kind: 'debt', label: 'Niveau de la dette', value: -DEBT_SENS[g.id] * (hasTrait(s, 'spender') && (g.id === 'entrepreneurs' || g.id === 'retraites') ? 1.3 : 1) * (s.debt / s.gdp - 1) });
+      Object.entries(g.w).forEach(([k, w]) => { const f = issueFactor(s, ISSUE_OF[k]); parts[g.id].push({ kind: 'ind', id: k, label: IND[k].name + (f > 1.25 ? ' (sujet brûlant)' : ''), value: w * (s.ind[k] - 0.5) * IND_SENS * f }); });
+      if (DEBT_SENS[g.id]) parts[g.id].push({ kind: 'debt', label: 'Niveau de la dette', value: -DEBT_SENS[g.id] * issueFactor(s, 'dette') * (hasTrait(s, 'spender') && (g.id === 'entrepreneurs' || g.id === 'retraites') ? 1.3 : 1) * (s.debt / s.gdp - 1) });
     });
     if (s.ssF && Math.abs(s.ssF - 1) > 1e-4) [['retraites', 0.6], ['fonctionnaires', 0.5], ['familles', 0.3]].forEach(([g, w]) => parts[g].push({ kind: 'budget', label: 'Dépenses de santé (loi de financement)', value: w * (s.ssF - 1) * (s.ssF < 1 ? 1.6 : 1) }));
     if (s.calibrated) activeDeals(s).forEach(d => { const D_ = DEAL[d.id], r = 0.5 + 0.5 * dealRamp(d); Object.entries(D_.grp).forEach(([g, w]) => parts[g] && parts[g].push({ kind: 'deal', label: D_.name, value: w * r })); });
@@ -1191,6 +1192,7 @@
     s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value]));
     s.trade0 = Object.fromEntries(tradeSectors(s).map(r => [r.id, r.bal]));
     s.u0 = clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3);
+    s.sal0 = issueBase(); s.sal = { ...s.sal0 }; s.buzz = {}; s.debtRatio0 = s.debt / s.gdp;
     { s.ssF = 1; s.ssDebt = 150; const acc = ssAccounts(s); s.ss0 = Object.fromEntries(acc.map((c, k) => [c.id, c.spend + SS[k].start])); }
     s.macro.migr0 = s.demo ? netMigration(s) / s.demo.pop : 0;
     s.macro.mort0 = s.macro.cb + 0.012;
@@ -1716,6 +1718,7 @@
     ssTurn(s, report);
     worldTurn(s, report);
     projectsTurn(s, report);
+    concernsTurn(s, report);
     // capital et fidélité
     const coh = coherence(s), hw = honeymoon(s);
     let gain = 4 + 10 * (s.poll - 0.4) + 6 * (s.ind.confiance - 0.5) + DIFFICULTY[s.difficulty].capital + 3 * (coh - 0.5) * hw + 7 * (s.crisis ? s.crisis.rally : 0);
@@ -2572,6 +2575,57 @@
     });
   }
 
+
+  // --------------------------------------------------------------------------- préoccupations des électeurs
+  // plus un sujet préoccupe, plus il pèse dans le jugement des électeurs
+  function issueFactor(s, id) { if (!id || !s.sal || !s.sal0) return 1; return clamp(1 + 3.5 * (s.sal[id] - s.sal0[id]), 0.6, 2.2); }
+  function issuePulls(s) {
+    const st = s.indStart || {}, M_ = s.macro || {}, d = k => Math.max(0, (st[k] ?? 0.5) - s.ind[k]);
+    const u = clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3);
+    return {
+      pouvoir_achat: [['Inflation', 4 * Math.max(0, (M_.infl || 0.02) - 0.025)], ['Pouvoir d’achat en recul', 1.5 * d('pouvoir_achat')]],
+      emploi: [['Chômage en hausse', 3 * Math.max(0, u - (s.u0 ?? 0.075))], ['Économie en recul', 1.0 * d('economie')]],
+      securite: [['Insécurité en hausse', 1.5 * d('securite')]],
+      sante: [['Hôpital dégradé', s.svc ? 1.2 * Math.max(0, 1 - s.svc.hopital) : 0], ['Santé publique en recul', 1.0 * d('sante')]],
+      environnement: [['Environnement dégradé', 1.0 * d('environnement')]],
+      immigration: [['Cohésion fragilisée', 1.2 * d('cohesion')]],
+      dette: [['Dette en hausse', 0.5 * Math.max(0, s.debt / s.gdp - (s.debtRatio0 ?? s.debt / s.gdp))], ['Note dégradée', 0.04 * Math.max(0, (M_.rating || 0) - (M_.rating0 ?? M_.rating ?? 0))]],
+      logement: [['Logements trop chers', M_.hp ? 0.004 * Math.max(0, housingReal(s) - 100) : 0]],
+      education: [['École en recul', 1.0 * d('education')]],
+      inegalites: [['Inégalités en hausse', 1.2 * d('egalite')]]
+    };
+  }
+  function issueBase() { const t = ISSUES.reduce((a, i) => a + i.base, 0); return Object.fromEntries(ISSUES.map(i => [i.id, i.base / t])); }
+  function concernsTurn(s, report) {
+    if (!s.sal) { s.sal0 = issueBase(); s.sal = { ...s.sal0 }; s.buzz = {}; }
+    const buzz = s.buzz;
+    Object.keys(buzz).forEach(k => { buzz[k].v *= 0.6; if (buzz[k].v < 0.01) delete buzz[k]; });
+    const kinds = [...(report.events || []).map(e => [e.kind, e.title]), ...(report.newSituations || []).map(id => ['sit_' + id, SIT[id] ? SIT[id].name : id])];
+    kinds.forEach(([kd, title]) => Object.entries(ISSUE_EVENTS[kd] || {}).forEach(([iss, v]) => {
+      const amp = 1 + 0.3 * MEDIA.filter(m => (ISSUE_MEDIA[m.id] || []).includes(iss)).length;
+      buzz[iss] = { v: (buzz[iss] ? buzz[iss].v : 0) + v * amp, why: title || kd, media: MEDIA.filter(m => (ISSUE_MEDIA[m.id] || []).includes(iss)).map(m => m.id) };
+    }));
+    const pulls = issuePulls(s), base = s.sal0;
+    const tgt = Object.fromEntries(ISSUES.map(i => [i.id, base[i.id] + pulls[i.id].reduce((a, p) => a + p[1], 0) + (buzz[i.id] ? buzz[i.id].v : 0)]));
+    const T = Object.values(tgt).reduce((a, b) => a + b, 0);
+    const prevTop = topIssue(s);
+    ISSUES.forEach(i => { s.sal[i.id] += (tgt[i.id] / T - s.sal[i.id]) * 0.35; });
+    const S_ = Object.values(s.sal).reduce((a, b) => a + b, 0); ISSUES.forEach(i => { s.sal[i.id] /= S_; });
+    s.salHist = [...(s.salHist || []), { ...s.sal }].slice(-8);
+    const top = topIssue(s);
+    if (top !== prevTop) { log(s, 'info', `Ce qui préoccupe le plus les électeurs désormais : ${ISSUE[top].name.toLowerCase()}.`); report.topIssue = top; }
+  }
+  const ISSUE = Object.fromEntries(ISSUES.map(i => [i.id, i]));
+  function topIssue(s) { return s.sal ? Object.entries(s.sal).sort((a, b) => b[1] - a[1])[0][0] : null; }
+  function concerns(s) {
+    if (!s.sal) return [];
+    const pulls = issuePulls(s), old = s.salHist && s.salHist.length >= 5 ? s.salHist[s.salHist.length - 5] : null;
+    return ISSUES.map(i => ({ ...i, share: s.sal[i.id], share0: s.sal0[i.id], yearAgo: old ? old[i.id] : null, factor: issueFactor(s, i.id),
+      why: [...pulls[i.id].filter(p => p[1] > 0.004).map(p => p[0]), ...(s.buzz && s.buzz[i.id] ? [s.buzz[i.id].why] : [])],
+      media: s.buzz && s.buzz[i.id] ? s.buzz[i.id].media : [],
+      groups: GROUPS.map(g => ({ id: g.id, w: i.id === 'dette' ? (DEBT_SENS[g.id] || 0) : i.inds.reduce((a, k) => a + (g.w[k] || 0), 0) })).filter(x => x.w > 0.05).sort((a, b) => b.w - a.w).slice(0, 4).map(x => x.id) }))
+      .sort((a, b) => b.share - a.share);
+  }
   // --------------------------------------------------------------------------- guerres commerciales et accords par filière
   const TS_IND = { agri: 'agriculture', pharma: 'medicaments', numerique: 'tech', aeronautique: 'aeronautique', automobile: 'automobile', industrie: 'industrie', energie: 'energie', finance: 'finance', tourisme: 'tourisme' };
   const TS_NAME = { agri: 'agriculture', pharma: 'médicaments', numerique: 'numérique', aeronautique: 'aéronautique', automobile: 'automobile', industrie: 'luxe et industrie', energie: 'énergie', finance: 'banque et assurance', tourisme: 'tourisme' };
@@ -3682,7 +3736,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, ssAccounts, ssSupport, ssVote, polF, negotiateDeal, denounceDeal, dealSupport, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, negotiateDeal, denounceDeal, dealSupport, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

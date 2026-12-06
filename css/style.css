@@ -1153,3 +1153,20 @@ button.tt-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
 .seg-opt small { color: var(--muted); font-size: .74rem; }
 .seg-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 @media (max-width: 560px) { .seg3 { grid-template-columns: 1fr; } }
+
+/* préoccupations des électeurs */
+.concerns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 12px; }
+.concerns > .label { margin: 0 4px 0 0; }
+.cc-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit; font-size: .8rem; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+.cc-pill .ico { width: 14px; height: 14px; }
+.cc-pill b { font-size: .78rem; }
+.cc-list { display: grid; gap: 4px; }
+.cc-row { padding: 8px 0; border-bottom: 1px dashed var(--line); display: grid; gap: 4px; }
+.cc-top { display: grid; grid-template-columns: 18px minmax(120px, 190px) 1fr 44px 110px; gap: 10px; align-items: center; font-size: .88rem; }
+.cc-top .ico { width: 16px; height: 16px; }
+.cc-top small { text-align: right; }
+.cc-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.cc-bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.cc-sub { display: flex; flex-wrap: wrap; gap: 2px 12px; padding-left: 28px; }
+.cc-sub .warn { color: var(--warn); font-weight: 600; }
+@media (max-width: 560px) { .cc-top { grid-template-columns: 18px 1fr 44px; } .cc-top .cc-bar, .cc-top small { display: none; } .cc-sub { padding-left: 0; } }
