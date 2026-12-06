@@ -1528,6 +1528,43 @@
       fx: { egalite: 0.04, confiance: 0.02, economie: -0.01 }, grp: { entrepreneurs: -0.10, progressistes: 0.06, ouvriers: 0.04, precaires: 0.03 } }
   ];
   // Sensibilité des régions à l'état du pays : une région industrielle suit l'industrie, une région agricole l'agriculture
+  // Acteurs de la société : ce qu'ils veulent (pol : sens souhaité de chaque mesure), qui les écoute au Parlement, ce qu'ils font
+  const ACTORS = [
+    { id: 'syndicats', name: 'Les syndicats de salariés', short: 'Syndicats', icon: 'emploi', ally: { econ: -0.8 }, str: 0.6,
+      pol: { pensions: 1, salaire_minimum: 1, droit_travail: 1, chomage: 0.8, temps_travail: 0.6, fonction_publique: 0.5, impot_societes: 0.3, impot_fortune: 0.3 }, lev: { duree_chomage: 0.03, indexation: 0.01 }, ind: { emploi: 1, pouvoir_achat: 0.8 },
+      low: { id: 'greve_generale', name: 'Grève interprofessionnelle', text: 'Les syndicats appellent à une journée de grève dans tout le pays, et menacent de recommencer.', fx: { economie: -0.015 }, mvt: 0.3, turns: 3 },
+      high: { id: 'accord_social', name: 'Climat social apaisé', text: 'Les syndicats saluent vos choix : les conflits sociaux s’apaisent.', mvt: -0.3, turns: 6 } },
+    { id: 'patronat', name: 'Le patronat', short: 'Patronat', icon: 'entreprises', ally: { econ: 0.8 }, str: 0.6,
+      pol: { impot_societes: -1, droit_travail: -0.8, temps_travail: -1, salaire_minimum: -0.5, normes_env: -0.5, aides_entreprises: 0.6, nationalisations: -0.6, impot_fortune: -0.4 }, lev: { cotisations: -0.08 }, ind: { economie: 1, competitivite: 0.8 },
+      low: { id: 'greve_investissement', name: 'Grève de l’investissement', text: 'Les grands patrons gèlent leurs projets d’investissement « tant que la visibilité ne sera pas rétablie ».', fx: { entreprises: -0.03, economie: -0.015, emploi: -0.01 }, turns: 6 },
+      high: { id: 'pacte_investissement', name: 'Pacte d’investissement', text: 'Le patronat annonce un plan d’investissement et d’embauches, confiant dans votre politique.', fx: { economie: 0.012, emploi: 0.01, entreprises: 0.02 }, turns: 6 } },
+    { id: 'agricole', name: 'Le syndicat agricole', short: 'Syndicat agricole', icon: 'agriculture', ally: { social: 0.5, econ: 0.3 }, str: 0.5,
+      pol: { agriculture: 1, normes_env: -1, taxe_carbone: -0.6, protectionnisme: 0.5 }, lev: { pesticides: -0.01, deal_atl_agri: -0.5, deal_sud_agri: -0.5 }, ind: { agriculture: 1.2 },
+      low: { id: 'blocages', name: 'Blocages agricoles', text: 'Tracteurs sur les autoroutes, préfectures assiégées : le syndicat agricole fait plier les élus locaux.', fx: { economie: -0.005, securite: -0.01 }, mvt: 0.3, turns: 3 } },
+    { id: 'ong', name: 'Les ONG environnementales', short: 'ONG', icon: 'environnement', ally: { eco: 0.9 }, str: 0.5,
+      pol: { normes_env: 1, taxe_carbone: 0.8, renouvelables: 0.8, transports: 0.5 }, ind: { environnement: 1, climat: 0.6 }, emissions: 2,
+      low: { id: 'proces', name: 'L’État attaqué en justice', text: 'Des ONG assignent l’État pour inaction climatique : le tribunal examinera si la trajectoire d’émissions est respectée.', turns: 0 } },
+    { id: 'elus', name: 'Les maires et élus locaux', short: 'Élus locaux', icon: 'participation', ally: { social: 0.3 }, senate: true, str: 0.5,
+      pol: { fonction_publique: 0.6, transports: 0.4, hopital: 0.6, ecoles: 0.5 }, lev: { decentralisation: 0.004 }, rural: 2.5,
+      low: { id: 'fronde', name: 'Fronde des maires', text: 'Des milliers de maires dénoncent l’abandon des territoires. Les sénateurs, qu’ils élisent, font bloc.', senate: -0.9, region: -0.02, turns: 6 },
+      high: { id: 'elus_allies', name: 'Les élus locaux vous soutiennent', text: 'L’association des maires salue l’attention portée aux territoires. Le Sénat se montre conciliant.', senate: 0.4, turns: 6 } }
+  ];
+  // Grand dessein : l'ambition du mandat, avec des étapes à chaque élection
+  const DESSEINS = [
+    { id: 'industrie', name: 'Réindustrialiser le pays', icon: 'industrie', desc: 'Faire revenir les usines : emplois industriels, exportations, régions ouvrières.', metric: 'industryJobs', unit: ' % d’emplois industriels', goals: [8, 18], good: 1, cheap: ['aides_entreprises', 'protectionnisme', 'automobile', 'apprentissage'], groups: ['ouvriers', 'ruraux'] },
+    { id: 'climat', name: 'Atteindre la neutralité carbone', icon: 'environnement', desc: 'Faire chuter les émissions : énergie, transports, logement, industrie.', metric: 'emissionsCut', unit: ' % d’émissions en moins', goals: [15, 35], good: 1, cheap: ['renouvelables', 'transports', 'taxe_carbone', 'normes_env'], groups: ['ecologistes', 'jeunes'] },
+    { id: 'emploi', name: 'Le plein emploi', icon: 'emploi', desc: 'Ramener le chômage au plus bas : formation, création d’entreprises, croissance.', metric: 'unemploymentCut', unit: ' pt de chômage en moins', goals: [1.5, 3], good: 1, cheap: ['apprentissage', 'startups', 'droit_travail'], groups: ['jeunes', 'precaires'] },
+    { id: 'dette', name: 'Désendetter le pays', icon: 'budget', desc: 'Réduire la dette rapportée à la richesse : budget tenu, croissance, réformes.', metric: 'debtCut', unit: ' pt de dette en moins', goals: [4, 12], good: 1, cheap: ['fonction_publique', 'fraude', 'numerique'], groups: ['entrepreneurs', 'retraites'] },
+    { id: 'pauvrete', name: 'Faire reculer la pauvreté', icon: 'egalite', desc: 'Moins de pauvres, moins d’écarts : minima sociaux, logement, école, emploi.', metric: 'povertyCut', unit: ' pt de pauvreté en moins', goals: [1, 2.5], good: 1, cheap: ['logement_social', 'chomage', 'creches', 'salaire_minimum'], groups: ['precaires', 'progressistes'] }
+  ];
+  // Grands groupes nationaux : ce qui fait leur santé, où sont leurs sites, ce qui peut leur arriver
+  const CHAMPIONS = [
+    { id: 'voltia', name: 'Voltia', sector: 'energie', ind: 'energie', desc: 'Électricien historique, parc nucléaire et barrages.', jobs: 160, state: 'etat_energie', reg: { est: 0.25, vallee: 0.25, nord: 0.15, capitale: 0.15, montagnes: 0.2 }, policies: { nucleaire: 0.6, renouvelables: 0.2 } },
+    { id: 'mecanor', name: 'Mécanor', sector: 'automobile', ind: 'automobile', desc: 'Constructeur automobile, usines dans le Nord et l’Est.', jobs: 120, reg: { nord: 0.45, est: 0.4, ouest: 0.15 }, policies: { automobile: 0.6 }, energy: 0.6, levers: { gigafactories: 0.03, bonus_ve: 0.0002 } },
+    { id: 'aerostral', name: 'Aérostral', sector: 'aeronautique', ind: 'aeronautique', desc: 'Avionneur et motoriste, cœur de l’industrie du Midi.', jobs: 100, reg: { sud: 0.6, capitale: 0.2, ouest: 0.2 }, policies: { recherche: 0.4, defense: 0.3 } },
+    { id: 'hexabank', name: 'Banque Hexagone', sector: 'finance', ind: 'finance', desc: 'Première banque du pays, très exposée à la dette publique.', jobs: 80, state: 'etat_banque', reg: { capitale: 0.6, ouest: 0.2, sud: 0.2 }, policies: {}, debt: 1 },
+    { id: 'numeris', name: 'Numéris', sector: 'numerique', ind: 'tech', desc: 'Pépite du logiciel et de l’IA, convoitée par les géants étrangers.', jobs: 30, reg: { capitale: 0.7, sud: 0.3 }, policies: { tech: 0.6, startups: 0.4 }, target: true }
+  ];
   // Préoccupations des électeurs : les sujets sur lesquels on vous juge, et ce qui les fait monter
   const ISSUES = [
     { id: 'pouvoir_achat', name: 'Pouvoir d’achat', inds: ['pouvoir_achat'], base: 0.2, icon: 'pouvoir_achat' },
@@ -1781,7 +1818,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { ACTORS, DESSEINS, CHAMPIONS, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

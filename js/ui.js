@@ -228,10 +228,12 @@
     const use = M.investExtra(S) / M.investCapacity(S);
     return `<div class="board">
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length || S.court || M.actorStats(S).some(a => a.act && a.act.kind === 'low') ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
         ${(S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="protectionnisme">${I('exportations')}<span>Guerre commerciale : ${esc(D.POWERS.find(p => p.id === x.power).name)}</span></button>`).join('')}
+        ${M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').map(a => `<button class="sit-chip bad" data-action="view" data-id="opinion">${I(a.icon)}<span>${esc(a.act.name)}</span></button>`).join('')}
+        ${S.court ? `<button class="sit-chip ${S.court.stage === 'condamne' ? 'bad' : 'warn'}" data-action="view" data-id="opinion">${I('justice')}<span>${S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours'}</span></button>` : ''}
         ${use >= 0.9 ? `<button class="sit-chip ${use > 1 ? 'bad' : 'warn'}" data-action="open-stat" data-id="secteurs.absorption" title="Part de la capacité du bâtiment et des travaux publics prise par vos investissements">${I('infrastructures')}<span>${use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins'} : ${pct(use)}</span></button>` : ''}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
         ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
@@ -737,6 +739,7 @@
     if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${esc(M.fmtPol(id, p.perverse.from))}</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
     if (M.SVC[id]) { const st = S.svc[id], f = M.svcFunding(S, id), f2 = to / p.start * M.catF(S, p.cat);
       notes.push(`<div class="nuance ${st < 0.9 || f < st - 0.03 ? 'on' : ''}">${I('hourglass')}<span><b>État réel du service : ${pct(st)}</b> (financé pour ${pct(f)}${Math.abs(to - cur) > 1e-9 ? `, ${pct(f2)} avec ce budget` : ''}). ${f < st - 0.02 ? 'Sous-financé, il tient encore sur ses réserves, mais il se dégrade, de plus en plus vite sous 85 %, jusqu’à l’effondrement possible.' : f > st + 0.02 ? 'Il se reconstruit lentement : recruter et former prend des années, et coûte cher.' : 'Le budget couvre ses besoins.'}</span></div>`); }
+    { const an = actorNote(id, to, levDraft); if (an) notes.push(an); }
     if (['protectionnisme', 'tech', 'automobile'].includes(id)) {
       const rows = Object.keys(D.RETALIATION).map(pid => ({ pid, v: M.provocation(S, pid), rt: (S.retal || []).filter(x => x.power === pid) })).filter(x => x.v > 0.04 || x.rt.length);
       if (rows.length || id === 'protectionnisme') notes.push(`<div class="nuance ${rows.some(x => x.rt.length || x.v > 0.12) ? 'on' : ''}">${I('globe')}<span><b>Réactions de vos partenaires</b> : ${rows.length ? rows.map(x => `${esc(D.POWERS.find(p => p.id === x.pid).name)} ${x.rt.length ? `<b class="bad">taxe votre ${x.rt.map(r => esc(M.TS_NAME[r.sector])).join(' et ')}</b>` : x.v > 0.12 ? '<b class="bad">prête à riposter</b>' : '<b class="warn">s’agace</b>'}`).join(' · ') : 'aucune tension pour l’instant'}. Droits de douane, taxe sur le numérique ou surtaxe sur les voitures importées les poussent à taxer vos filières exportatrices ; un accord commercial en vigueur avec eux apaise les tensions.</span></div>`);
@@ -1161,7 +1164,8 @@
       </div>
       <section class="panel"><div class="panel-head"><h3>Groupes d’électeurs</h3><p>Chaque citoyen appartient à plusieurs groupes.</p></div>
         <div class="gcards">${rows.map(r => `<button class="gcard" data-action="explain-grp" data-id="${r.g.id}"><span class="gicon big">${I(r.g.id)}</span><span><b>${esc(r.g.name)}</b><small>${pct(r.s)} de la population</small></span><span class="num gpct ${r.a >= 0.5 ? 'good' : 'bad'}">${pct(r.a)}</span></button>`).join('')}</div>
-      </section></div>`;
+      </section>
+      ${actorsPanel()}</div>`;
   }
 
   // ------------------------------------------------------------------ vue : grandes réformes
@@ -1591,6 +1595,30 @@
       <div class="actions"><button class="btn primary" data-action="regplan" data-id="${rg.id}" ${S.capital < 4 ? 'disabled' : ''}>${I('coins')} Plan d’investissement régional <span class="cost">${I('capital')}4</span></button><span class="small muted">Coûte 6 Md€, améliore nettement votre image dans la région pendant quelques trimestres.</span></div>`;
   }
 
+  // ------------------------------------------------------------------ acteurs de la société
+  const moodWord = m => m > 0.25 ? ['satisfaits', 'good'] : m > 0.05 ? ['plutôt satisfaits', 'good'] : m > -0.05 ? ['réservés', ''] : m > -0.2 ? ['mécontents', 'warn'] : ['furieux', 'bad'];
+  function actorsPanel() {
+    const as = M.actorStats(S); if (!as.length) return '';
+    return `<section class="panel"><div class="panel-head"><h3>Société civile</h3><p>Ils jugent vos réglages, pèsent sur les votes des députés qui les écoutent et passent à l’action quand ils sont à bout, ou quand ils sont satisfaits. Ils sortent renforcés quand ils obtiennent gain de cause.</p></div>
+      <div class="actors">${as.map(a => { const w = moodWord(a.m); return `<article class="actor"><div class="ac-head">${I(a.icon)}<b>${esc(a.short)}</b><span class="pill sm ${w[1]}">${w[0]}</span></div>
+        <div class="ac-bars"><span class="small muted">Humeur</span><span class="dbar"><i class="${a.m >= 0 ? 'pos' : 'neg'}" style="${a.m >= 0 ? 'left:50%' : 'right:50%'};width:${Math.min(1, Math.abs(a.m)) * 50}%"></i></span><span class="small muted">Force</span><span class="meter"><i style="width:${a.str * 100}%"></i></span></div>
+        ${a.act ? `<p class="small ${a.act.kind === 'low' ? 'bad' : 'good'}">${I(a.act.kind === 'low' ? 'alert' : 'star')} ${esc(a.act.name)}</p>` : ''}
+        ${a.grief.length ? `<p class="small"><span class="muted">Leur reprochent :</span> ${a.grief.map(g => g.id && M.POL[g.id] ? `<button class="link" data-action="open-policy" data-id="${g.id}">${esc(g.label.toLowerCase())}</button>` : esc(g.label.toLowerCase())).join(', ')}</p>` : ''}
+        ${a.likes.length ? `<p class="small"><span class="muted">Apprécient :</span> ${a.likes.map(g => esc(g.label.toLowerCase())).join(', ')}</p>` : ''}</article>`; }).join('')}</div>
+      ${S.court ? `<p class="small bad">${I('justice')} Procès climatique : ${S.court.stage === 'instruction' ? 'l’affaire est en cours d’instruction, jugement dans quelques trimestres' : `l’État est condamné, astreinte de ${nf0.format(S.court.fine * 4)} Md€ par an tant que les émissions dépassent la trajectoire`}.</p>` : ''}</section>`;
+  }
+  function actorNote(id, to, levDraft) {
+    const changed = Math.abs(to - S.pol[id]) > 1e-9 || Object.keys(levDraft || {}).length;
+    const ch = Object.entries(levDraft || {}).map(([k, v]) => ({ id: k, from: S.levEff[k], to: v }));
+    const rows = D.ACTORS.map(A => {
+      const cares = (A.pol && A.pol[id]) || Object.keys(A.lev || {}).some(k => M.LEV[k] && M.LEV[k].host === id);
+      if (!cares) return null;
+      const st = changed ? M.actorStance(A, id, to - S.pol[id], ch) : 0, x = S.actors[A.id], w = moodWord(x.m);
+      const dir = A.pol && A.pol[id] ? (A.pol[id] > 0 ? 'veulent la voir monter' : 'veulent la voir baisser') : 'surveillent ces réglages';
+      return `<span><b>${esc(A.short)}</b> (${w[0]}, force ${pct(x.str)}) : ${changed && Math.abs(st) > 0.02 ? `<b class="${st > 0 ? 'good' : 'bad'}">${st > 0 ? 'soutiennent ce texte' : 'combattent ce texte'}</b>` : dir}</span>`;
+    }).filter(Boolean);
+    return rows.length ? `<div class="nuance ${changed && rows.some(r => r.includes('combattent')) ? 'on' : ''}">${I('participation')}<span><b>Ce qu’en pensent les acteurs</b> : ${rows.join(' · ')}. Leur pression pèse sur le vote des députés qui les écoutent.</span></div>` : '';
+  }
   // ------------------------------------------------------------------ préoccupations des électeurs
   const trendArrow = (now, old) => old == null || Math.abs(now - old) < 0.01 ? '' : now > old ? '↗' : '↘';
   function concernsRow() {
