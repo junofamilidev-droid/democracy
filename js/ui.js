@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v28';
+  const SAVE_KEY = 'mandat-save-v29';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -227,13 +227,14 @@
     const use = M.investExtra(S) / M.investCapacity(S);
     return `<div class="board">
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length || S.court || M.actorStats(S).some(a => a.act && a.act.kind === 'low') || M.firmStats(S).some(c => c.ev && !c.dead) ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length || S.court || M.actorStats(S).some(a => a.act && a.act.kind === 'low') || M.firmStats(S).some(c => c.ev && !c.dead) || M.sectorStats(S).rows.some(r => r.level === 'penurie') ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
         ${(S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="protectionnisme">${I('exportations')}<span>Guerre commerciale : ${esc(D.POWERS.find(p => p.id === x.power).name)}</span></button>`).join('')}
         ${M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').map(a => `<button class="sit-chip bad" data-action="view" data-id="opinion">${I(a.icon)}<span>${esc(a.act.name)}</span></button>`).join('')}
         ${M.firmStats(S).filter(c => c.ev && !c.dead).map(c => `<button class="sit-chip bad" data-action="open-firm" data-id="${c.id}">${I('industrie')}<span>${esc(c.name)} : ${EV_NAME[c.ev.kind].toLowerCase()}</span></button>`).join('')}
         ${S.court ? `<button class="sit-chip ${S.court.stage === 'condamne' ? 'bad' : 'warn'}" data-action="view" data-id="opinion">${I('justice')}<span>${S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours'}</span></button>` : ''}
+        ${M.sectorStats(S).rows.filter(r => r.level === 'penurie').map(r => `<button class="sit-chip warn" data-action="open-sector" data-id="${r.id}">${I('emploi')}<span>Pénurie de bras : ${esc(r.short.toLowerCase())}</span></button>`).join('')}
         ${use >= 0.9 ? `<button class="sit-chip ${use > 1 ? 'bad' : 'warn'}" data-action="open-stat" data-id="secteurs.absorption" title="Part de la capacité du bâtiment et des travaux publics prise par vos investissements">${I('infrastructures')}<span>${use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins'} : ${pct(use)}</span></button>` : ''}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
         ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
@@ -371,7 +372,7 @@
       return `<button class="kpi" data-action="open-fig" data-id="${f.id}"><small>${esc(f.label)}</small><b class="num">${figFmt(f, f.value)}</b>${figSpark(f.id, tone)}<span class="small ${tone || 'muted'}">${d != null && tone ? figDeltaFmt(f, d) + ' en un an' : f.target != null && Math.abs(f.target - f.value) >= Math.pow(10, -(f.dec || 0)) ? 'tend vers ' + figFmt(f, f.target) : 'stable'}</span></button>`; };
     return `<div class="sheet-head z-${cat}"><span class="sheet-icon">${I('gauge')}</span><div><div class="label">Tous les chiffres</div><h2>${esc(M.THEME_NAMES[cat])}</h2><p class="small muted">Cliquez sur un chiffre pour voir ce qui le fait bouger, chiffré, et les mesures qui agissent dessus.</p></div></div>
       <div class="kpi-grid">${figs.sort((a, b) => (b.primary ? 10 - b.primary : 0) - (a.primary ? 10 - a.primary : 0)).map(card).join('')}</div>
-      ${cat === 'economie' ? sectorBlock() : ''}
+      ${cat === 'economie' ? '<p class="small"><button class="link" data-action="view" data-id="entreprises">Entreprises, filières et recrutement : onglet Entreprises</button></p>' : ''}
       ${risks.length ? `<div><div class="label">Risques à surveiller</div><div class="kpi-grid">${risks.map(r => `<button class="kpi" data-action="open-stat" data-id="risques.${r.id}"><small>${esc(r.name)}</small><b class="num ${r.level === 'alerte' ? 'bad' : r.level === 'signal' ? 'warn' : ''}">${pct(r.risk)}</b><span class="small ${r.level === 'alerte' ? 'bad' : 'muted'}">${r.level === 'alerte' ? 'Alerte : ' + esc(r.warn.toLowerCase()) : r.level === 'signal' ? 'Signal : ' + esc(r.warn.toLowerCase()) : 'Calme'}</span></button>`).join('')}</div></div>` : ''}
       ${movs.length ? `<div><div class="label">Tensions sociales</div><div class="kpi-grid">${movs.map(m => `<button class="kpi" data-action="open-stat" data-id="mouvements.${m.id}"><small>${esc(m.name)}</small><b class="num ${m.strike ? 'bad' : m.tension > 0.5 ? 'warn' : ''}">${pct(Math.min(1, m.tension))}</b><span class="small muted">${m.strike ? 'en grève' : m.tension > 0.5 ? 'mobilisation possible' : 'calme'}</span></button>`).join('')}</div></div>` : ''}
       ${soc.length ? `<div><div class="label">Choix de société</div><div class="kpi-grid">${soc.map(l => `<button class="kpi" data-action="open-policy" data-id="${l.host}"><small>${esc(l.name)}</small><b class="soc">${esc(M.fmtLev(l.id, S.lev[l.id]))}</b></button>`).join('')}</div></div>` : ''}`;
@@ -399,39 +400,79 @@
     return `<button class="firm ${f.dead ? 'dead' : ''} ${f.ev ? 'alert' : ''}" data-action="open-firm" data-id="${f.id}"><span class="fm-top"><b>${esc(f.name)}</b><i class="dot ${f.dead ? '' : w[1] || 'mid'}"></i></span>
       <small>${esc(secShort(f.sector))}${f.stage === 'foreign' ? ' · ' + esc(ORIGIN[f.origin] || '') : f.owner === 'etat' ? ' · État' : ''}</small>
       <span class="fm-bot small"><span>${f.dead ? 'disparue' : kJobs(f.jobs) + ' emplois'}</span><span class="${w[1]}">${f.dead ? '' : w[0] + ' ' + tr}</span></span>
+      ${f.dead ? '' : `<span class="fm-fin small"><span>CA ${(f.acc.ca >= 10 ? nf0 : nf1).format(f.acc.ca)} Md€</span><span class="${Math.abs(f.acc.res) < 0.05 ? 'muted' : toneOf(f.acc.res)}">${Math.abs(f.acc.res) < 0.05 ? 'à l’équilibre' : (f.acc.res >= 0 ? '+' : '−') + nf1.format(Math.abs(f.acc.res)) + ' Md€'}</span>${f.acc.licorne ? '<span class="pill sm accent">licorne</span>' : ''}</span>`}
       ${f.ev ? `<span class="fm-ev small">${I('alert')} ${EV_NAME[f.ev.kind]}</span>` : ''}</button>`;
   }
+  const mdf = v => (Math.abs(v) >= 10 ? nf0.format(v) : nf1.format(v)) + ' Md€';
   function viewEntreprises() {
-    const E = M.firmEconomy(S), fs = M.firmStats(S), c = E.counts, c0 = E.counts0 || c, h = E.hist;
+    const E = M.firmEconomy(S), fs = M.firmStats(S), c = E.counts, c0 = E.counts0 || c, h = E.hist, T = E.tot, T0 = E.tot0 || T;
+    const tab = ui.entTab || 'tissu';
+    const kpi = (lab, v, d, tip) => `<div class="kpi" title="${esc(tip || '')}"><div class="label">${lab}</div><div class="v">${v}</div>${d != null ? `<div class="small ${toneOf(d)}">${Math.abs(d) < 1e-9 ? 'comme au départ' : d} </div>` : ''}</div>`;
+    const dd = (a, b, f) => Math.abs(a - b) < 1e-6 ? 0 : sign(a - b, f) + ' depuis le début';
+    const bs = M.econStats(S).business;
+    const tabs = [['tissu', 'Entreprises'], ['filieres', 'Filières'], ['climat', 'Climat des affaires']];
+    return `<div class="page">
+      <div class="kpis kpis-8">
+        ${kpi('Attractivité', nf0.format(E.attr * 100) + '<small>/100</small>', null, 'Au-dessus de 52, des groupes étrangers s’implantent ; sous 38, ceux qui sont là partent.')}
+        ${kpi('Financement des jeunes pousses', nf0.format(E.fin * 100) + '<small>/100</small>', null, 'Sous 42, les jeunes pousses prometteuses se font racheter par des groupes étrangers.')}
+        ${kpi('Investissement des entreprises', mdf(T.inv) + '<small>/an</small>', dd(T.inv, T0.inv, mdf), 'Usines, machines, recherche : il soutient la croissance et l’innovation.')}
+        ${kpi('Bénéfices', mdf(T.res) + '<small>/an</small>', dd(T.res, T0.res, mdf), 'Ils font l’impôt sur les sociétés et les dividendes de l’État.')}
+        ${kpi('Licornes', T.licornes, dd(T.licornes, T0.licornes, x => nf0.format(x)), 'Jeunes entreprises valant plus d’un milliard d’euros.')}
+        ${kpi('Champions et multinationales', c.champion + c.multi, dd(c.champion + c.multi, c0.champion + c0.multi, x => nf0.format(x)))}
+        ${kpi('Emplois des groupes étrangers', kJobs(c.foreignJobs), dd(c.foreignJobs, c0.foreignJobs, x => kJobs(x)))}
+        ${kpi('Créations / faillites', nf0.format(bs.creations / 1000) + ' k / ' + nf0.format(bs.failures / 1000) + ' k', null, 'Entreprises créées et en faillite chaque année, dans tout le pays.')}
+      </div>
+      <div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="ent-tab" data-id="${k}">${l}</button>`).join('')}</div>
+      ${tab === 'tissu' ? entTissu(fs, E) : tab === 'filieres' ? entFilieres() : entClimat(E, h)}
+    </div>`;
+  }
+  function entTissu(fs, E) {
     const col = (st, title, hint) => { const list = fs.filter(f => f.stage === st && (!f.dead || S.turn - f.dead < 4)).sort((a, b) => (a.dead ? 1 : 0) - (b.dead ? 1 : 0) || b.jobs - a.jobs);
       return `<div class="pipe-col"><div class="pipe-head"><b>${title}</b><span class="num">${list.filter(f => !f.dead).length}</span></div><p class="small muted">${hint}</p>${list.map(firmCard).join('') || '<p class="small muted">Aucune pour l’instant.</p>'}</div>`; };
-    const kpi = (lab, v, d, tip) => `<div class="kpi" title="${esc(tip || '')}"><div class="label">${lab}</div><div class="v">${v}</div>${d != null ? `<div class="small ${toneOf(d)}">${d === 0 ? 'comme au départ' : sign(d, x => nf0.format(x)) + ' depuis le début'}</div>` : ''}</div>`;
+    return `<section class="panel"><div class="panel-head"><h3>Le tissu économique</h3><p>De la jeune pousse à la multinationale : chaque entreprise vit au rythme de sa filière et de vos choix. Celles qui réussissent montent d’un cran, celles qui échouent ferment ou se font racheter. Cliquez sur une entreprise.</p></div>
+        <div class="pipeline">${col('startup', 'Jeunes pousses', 'Naissent quand le financement suit ; meurent ou se font racheter sinon.')}${col('eti', 'En croissance', 'Deviennent des champions au-delà de 20 000 emplois, si leur santé tient.')}${col('champion', 'Champions nationaux', 'Leaders de leur filière : exportent, entraînent leurs sous-traitants.')}${col('multi', 'Multinationales', 'Conquièrent le monde ; relocalisent ou délocalisent selon le pays.')}</div>
+        <div class="foreign-row">${col('foreign', 'Groupes étrangers implantés', 'Viennent quand le pays est attractif, repartent quand il ne l’est plus.')}</div></section>
+      <section class="panel"><div class="panel-head"><h3>L’actualité des entreprises</h3></div>
+        ${E.news.length ? `<ul class="clean firm-news">${E.news.map(n => `<li><small class="muted">${esc(M.quarterLabel(n.turn))}</small><button class="link" data-action="open-firm" data-id="${n.id}">${esc(n.name)}</button><span class="${n.tone === 'bad' ? 'bad' : n.tone === 'good' ? 'good' : ''}">${esc(n.text)}</span></li>`).join('')}</ul>` : '<p class="small muted">Rien de notable pour l’instant.</p>'}</section>`;
+  }
+  function entFilieres() {
+    const ss = M.sectorStats(S), tr = Object.fromEntries(M.tradeSectors(S).map(x => [x.id, x])), fs = M.firmStats(S).filter(f => !f.dead);
+    const TRADE = { agriculture: 'agri', industrie: 'industrie', automobile: 'automobile', aeronautique: 'aeronautique', pharma: 'pharma', energie: 'energie', numerique: 'numerique', tourisme: 'tourisme', finance: 'finance' };
+    const pen = ss.rows.filter(r => r.level !== 'facile');
+    return `<section class="panel"><div class="panel-head"><h3>Les filières</h3><p>Emplois, salaires, recrutement et commerce de chaque filière, depuis le début du mandat. Cliquez sur une filière pour le détail et les leviers.</p></div>
+        <div class="fil-table"><div class="fil-row fil-head"><span>Filière</span><span>Emplois</span><span>Évolution</span><span>Salaire net</span><span>Recrutement</span><span>Solde extérieur</span><span>Entreprises</span></div>
+        ${ss.rows.slice().sort((a, b) => b.jobs - a.jobs).map(r => { const t = TRADE[r.id] ? tr[TRADE[r.id]] : null, n = fs.filter(f => f.sector === r.id); return `<button class="fil-row" data-action="open-sector" data-id="${r.id}">
+          <span><b>${esc(r.short)}</b></span><span class="num">${jobsFmt(r.jobs)}</span><span class="num ${toneOf(r.jobs - r.jobs0)}">${deltaJobs(r.jobs - r.jobs0)}</span><span class="num">${nf0.format(r.wage)} €</span>
+          <span>${r.level === 'facile' ? '<span class="small muted">sans peine</span>' : `<span class="pill sm ${LEVEL[r.level][1]}">${LEVEL[r.level][0]}</span>`}</span>
+          <span class="num ${t ? toneOf(t.bal) : 'muted'}">${t ? sign(t.bal, v => nf0.format(v)) + ' Md€' : '—'}</span><span class="small">${n.length ? n.map(f => esc(f.name)).slice(0, 2).join(', ') + (n.length > 2 ? ' +' + (n.length - 2) : '') : '<span class="muted">—</span>'}</span></button>`; }).join('')}</div></section>
+      <section class="panel"><div class="panel-head"><h3>Recrutement : les bras qui manquent</h3><p>Quand le chômage baisse, les filières qui grandissent ne trouvent plus assez de personnel : leur croissance ralentit et les salaires montent. Chaque type de métier a ses leviers.</p></div>
+        ${pen.length ? `<div class="nuance on">${I('alert')}<span><b>Difficultés en cours</b> : ${pen.map(r => `<button class="link" data-action="open-sector" data-id="${r.id}">${esc(r.short)}</button> (${LEVEL[r.level][0].toLowerCase()})`).join(', ')}.</span></div>` : `<p class="small muted">Aucune filière ne manque de bras pour l’instant (chômage ${nf1.format(ss.u * 100)} %). Les tensions apparaissent sous 7,2 % de chômage.</p>`}
+        <div class="skills">${Object.entries(M.SKILL_NAME).map(([k, name]) => { const parts = M.skillReliefParts(S, k).filter(p => Math.abs(p.value) > 0.004), tot = parts.reduce((a, p) => a + p.value, 0);
+          return `<div class="skill"><div class="sk-head"><b>${esc(name.charAt(0).toUpperCase() + name.slice(1))}</b><span class="num ${toneOf(tot)}">${tot >= 0 ? '+' : '−'}${nf0.format(Math.abs(tot) * 100)} %</span></div>
+            <p class="small muted">${ss.rows.filter(r => r.skill === k).map(r => esc(r.short)).join(', ')}</p>
+            ${parts.length ? `<div class="why">${parts.map(p => `<div class="why-row"><button class="why-l" data-action="open-policy" data-id="${p.pid}">${esc(p.label)}</button><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))} %</b></div>`).join('')}</div>` : ''}
+            <div class="chips">${M.skillLevers(k).map(id => `<button class="mini-chip" data-action="open-policy" data-id="${id}">${I(id)}${esc(M.POL[id].name)}</button>`).join('')}</div></div>`; }).join('')}</div>
+        <p class="small muted">Pourcentage : part des pénuries évitée par vos choix (au-delà de 80 %, plus d’effet). Contrôler davantage l’immigration réduit les bras disponibles.</p></section>`;
+  }
+  function entClimat(E, h) {
     const partsList2 = ps => `<div class="why">${ps.sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))}</b></div>`).join('') || '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'}</div>`;
     const bar = v => `<span class="meter ${v > 0.55 ? 'lv-good' : v > 0.42 ? 'lv-mid' : 'lv-bad'}"><i style="width:${v * 100}%"></i></span>`;
-    const bs = M.econStats(S).business;
-    return `<div class="page">
-      <div class="kpis">
-        ${kpi('Attractivité du pays', nf0.format(E.attr * 100) + '<small>/100</small>', null, 'Au-dessus de 52, des groupes étrangers s’implantent ; sous 38, ceux qui sont là partent.')}
-        ${kpi('Financement des jeunes pousses', nf0.format(E.fin * 100) + '<small>/100</small>', null, 'Sous 42, les jeunes pousses prometteuses se font racheter par des groupes étrangers.')}
-        ${kpi('Champions et multinationales', c.champion + c.multi, (c.champion + c.multi) - (c0.champion + c0.multi))}
-        ${kpi('Jeunes pousses et entreprises en croissance', c.startup + c.eti, (c.startup + c.eti) - (c0.startup + c0.eti))}
-        ${kpi('Emplois des groupes étrangers', kJobs(c.foreignJobs), Math.round(c.foreignJobs - c0.foreignJobs), 'En milliers d’emplois')}
-        ${kpi('Créations / faillites par an', nf0.format(bs.creations / 1000) + ' k / ' + nf0.format(bs.failures / 1000) + ' k', null)}
-      </div>
-      <section class="panel"><div class="panel-head"><h3>Le tissu économique</h3><p>De la jeune pousse à la multinationale : chaque entreprise vit au rythme de sa filière et de vos choix. Celles qui réussissent montent d’un cran, celles qui échouent ferment ou se font racheter. Cliquez sur une entreprise.</p></div>
-        <div class="pipeline">${col('startup', 'Jeunes pousses', 'Naissent quand le financement suit ; meurent ou se font racheter sinon.')}${col('eti', 'En croissance', 'Deviennent des champions au-delà de 20 000 emplois, si leur santé tient.')}${col('champion', 'Champions nationaux', 'Leaders de leur filière : exportent, entraînent leurs sous-traitants.')}${col('multi', 'Multinationales', 'Conquièrent le monde, mais peuvent délocaliser.')}</div>
-        <div class="foreign-row">${col('foreign', 'Groupes étrangers implantés', 'Viennent quand le pays est attractif, repartent quand il ne l’est plus.')}</div>
-      </section>
-      <div class="cols even">
-        <section class="panel"><div class="panel-head"><h3>Attractivité du pays</h3><p>Ce qui décide un groupe étranger à investir ici, ou à partir. En points, depuis le niveau de départ.</p></div>
+    const T = E.tot, fin = M.finances(S), div = fin.lines.revenue.find(l => l.id === '_dividendes'), rec = fin.lines.spending.find(l => l.id === '_recap'), is = fin.lines.revenue.find(l => l.id === 'impot_societes');
+    return `<div class="cols even">
+        <section class="panel"><div class="panel-head"><h3>Attractivité du pays</h3><p>Ce qui décide un groupe étranger à investir ici, ou à partir. En points.</p></div>
           ${bar(E.attr)}${h.length > 1 ? lineChart([{ values: h.map(x => x.attr), color: 'var(--accent)', area: true }], { min: 0, max: 1, ref: 0.52, ticks: [0, 0.5, 1], fmt: v => Math.round(v * 100), h: 90 }) : ''}
           ${partsList2(E.attrParts)}<div><div class="label">Vos leviers</div>${polButtons(['impot_societes', 'infrastructures', 'apprentissage', 'droit_travail', 'nucleaire', 'protectionnisme'])}</div></section>
         <section class="panel"><div class="panel-head"><h3>Faire naître des champions</h3><p>Une jeune pousse ne devient un champion que si elle trouve de l’argent pour grandir, des ingénieurs, et un marché. Sans financement, les meilleures sont rachetées à l’étranger.</p></div>
           ${bar(E.fin)}${partsList2(E.finParts)}<div><div class="label">Vos leviers</div>${polButtons(['startups', 'recherche', 'finance', 'universites', 'tech'])}</div></section>
       </div>
-      <section class="panel"><div class="panel-head"><h3>L’actualité des entreprises</h3></div>
-        ${E.news.length ? `<ul class="clean firm-news">${E.news.map(n => `<li><small class="muted">${esc(M.quarterLabel(n.turn))}</small><button class="link" data-action="open-firm" data-id="${n.id}">${esc(n.name)}</button><span class="${n.tone === 'bad' ? 'bad' : n.tone === 'good' ? 'good' : ''}">${esc(n.text)}</span></li>`).join('')}</ul>` : '<p class="small muted">Rien de notable pour l’instant.</p>'}</section>
-    </div>`;
+      <div class="cols even">
+        <section class="panel"><div class="panel-head"><h3>Investissement et bénéfices</h3><p>Des entreprises en bonne santé investissent, ce qui soutient la croissance et l’innovation, et paient l’impôt sur les sociétés.</p></div>
+          ${h.length > 1 ? lineChart([{ values: h.map(x => x.inv ?? T.inv), color: 'var(--c-economie)', w: 2 }, { values: h.map(x => x.res ?? T.res), color: 'var(--good)', w: 2 }], { h: 120, fmt: v => nf0.format(v) }) + '<div class="legend"><span><i style="background:var(--c-economie)"></i>Investissement</span><span><i style="background:var(--good)"></i>Bénéfices</span></div>' : ''}
+          <p class="small">Impôt sur les sociétés : <b>${is ? mdf(is.value) : '—'}</b> par an, ${E.isF >= 1 ? '+' : '−'}${nf0.format(Math.abs(E.isF - 1) * 100)} % du fait des bénéfices depuis le début du mandat.</p></section>
+        <section class="panel"><div class="panel-head"><h3>L’État actionnaire</h3><p>Les entreprises que l’État contrôle lui versent des dividendes quand elles gagnent de l’argent, et il doit combler leurs pertes.</p></div>
+          <ul class="clean np-list">${M.firmStats(S).filter(f => !f.dead && f.acc.state).map(f => `<li><button class="link" data-action="open-firm" data-id="${f.id}">${esc(f.name)}</button><b class="${toneOf(f.acc.res)}">${pct(f.acc.state)} du capital · ${f.acc.res >= 0 ? 'bénéfice' : 'perte'} ${mdf(Math.abs(f.acc.res))}</b></li>`).join('') || '<li><span class="muted">Aucune.</span></li>'}</ul>
+          <p class="small">${div ? `Dividendes versés à l’État : <b class="good">${mdf(div.value)}</b> par an.` : rec ? `Pertes à combler : <b class="bad">${mdf(rec.value)}</b> par an.` : 'Ni dividendes ni pertes notables.'} Nationaliser ou privatiser se règle dans « Entreprises publiques ».</p>${polButtons(['nationalisations'])}</section>
+      </div>`;
   }
   function firmSheet(id) {
     const f = M.firmStats(S).find(x => x.id === id); if (!f) return '';
@@ -442,7 +483,11 @@
       : f.stage === 'multi' ? `Elle dépend autant du monde que du pays : elle délocalise plus vite qu’un champion quand la fiscalité ou l’énergie lui déplaisent.`
       : `Elle reste tant que le pays est attractif (aujourd’hui ${nf0.format(E.attr * 100)}/100) et que les relations avec son pays d’origine tiennent. Une guerre commerciale la pousse à partir.`;
     return `<div class="sheet-head"><span class="sheet-icon">${I(D.SECTORS.find(x => x.id === f.sector) && D.SECTORS.find(x => x.id === f.sector).ind || 'industrie')}</span><div><div class="label">${esc(f.stageName)} · ${esc(secShort(f.sector))}</div><h2>${esc(f.name)}</h2><p class="small muted">${esc(f.desc || '')}${f.stage === 'foreign' ? ` Groupe de la ${esc(ORIGIN[f.origin] || '')}.` : ''}${f.owner === 'etat' ? ' L’État en est l’actionnaire principal.' : ''}</p></div></div>
-      <div class="facts"><div><span class="label">Santé</span><b class="${w[1]}">${f.dead ? 'disparue' : w[0]}</b><small>${nf0.format(f.h * 100)}/100</small></div><div><span class="label">Emplois</span><b>${kJobs(f.jobs)}</b></div><div><span class="label">Sites</span><b style="font-size:1rem">${f.regs.slice(0, 2).map(esc).join(', ')}</b></div></div>
+      <div class="facts"><div><span class="label">Santé</span><b class="${w[1]}">${f.dead ? 'disparue' : w[0]}</b><small>${nf0.format(f.h * 100)}/100</small></div><div><span class="label">Emplois</span><b>${kJobs(f.jobs)}</b><small>${f.regs.slice(0, 2).map(esc).join(', ')}</small></div>
+        <div><span class="label">Chiffre d’affaires</span><b>${mdf(f.acc.ca)}</b><small>${pct(f.acc.exp)} à l’export${f.stage === 'multi' ? ', ventes mondiales' : ''}</small></div>
+        <div><span class="label">Résultat</span><b class="${toneOf(f.acc.res)}">${f.acc.res >= 0 ? '+' : '−'}${mdf(Math.abs(f.acc.res))}</b><small>marge ${nf1.format(f.acc.margin * 100)} %</small></div>
+        <div><span class="label">Investit</span><b>${mdf(f.acc.inv)}</b><small>par an</small></div>
+        ${f.acc.valo != null ? `<div><span class="label">Valeur</span><b>${mdf(f.acc.valo)}</b><small>${f.acc.licorne ? 'licorne' : 'licorne au-delà de 1 Md€'}</small></div>` : f.acc.state ? `<div><span class="label">Part de l’État</span><b>${pct(f.acc.state)}</b><small>dividendes ou pertes pour l’État</small></div>` : ''}</div>
       ${f.hist.length > 1 ? lineChart([{ values: f.hist, color: 'var(--accent)', area: true }], { min: 0, max: 1, ref: 0.5, ticks: [0, 0.5, 1], fmt: v => Math.round(v * 100), h: 90 }) : ''}
       ${f.ev ? `<div class="nuance on">${I('alert')}<span><b>${EV_NAME[f.ev.kind]}</b> : décision dans ${f.ev.until - S.turn} trimestre${f.ev.until - S.turn > 1 ? 's' : ''}. Si sa santé repasse au-dessus de 45, elle y renonce.</span></div>` : ''}
       <div><div class="label">Ce qui fait sa santé, en points</div><div class="why">${f.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))}</b></div>`).join('') || '<p class="small muted">Rien de particulier.</p>'}</div></div>
@@ -466,6 +511,8 @@
         <div><span class="label">Salaire net moyen</span><b>${nf0.format(r.wage)} €</b><small>${sign((r.wage / r.wage0 - 1) * 100, v => nf1.format(v))} % depuis le début</small></div>
         <div><span class="label">Recrutement</span><b class="${LEVEL[r.level][1]}">${LEVEL[r.level][0]}</b><small>${r.level === 'facile' ? (ss.tight > 0 ? 'le marché du travail se tend' : `chômage national ${nf1.format(uNat)} %`) : 'les bras manquent : croissance freinée, salaires en hausse'}</small></div>
         ${tr ? `<div><span class="label">Commerce extérieur</span><b class="${toneOf(tr.bal)}">${sign(tr.bal, v => nf0.format(v))} Md€</b><small>${nf0.format(tr.exp)} vendus, ${nf0.format(tr.imp)} achetés par an</small></div>` : ''}</div>
+      ${(() => { const parts = M.skillReliefParts(S, r.skill).filter(p => Math.abs(p.value) > 0.004);
+        return `<div class="nuance ${r.level !== 'facile' ? 'on' : ''}">${I('emploi')}<span><b>Recruter des ${esc(M.SKILL_NAME[r.skill])}</b> : ${r.level === 'facile' ? (ss.tight > 0 ? 'le marché du travail se tend, les pénuries guettent.' : 'pas de difficulté tant que le chômage reste au-dessus de 7,2 %.') : `les bras manquent : sa croissance est freinée et les salaires montent.`} ${parts.length ? 'Ce qui aide aujourd’hui : ' + parts.map(p => `${esc(p.label.toLowerCase())} ${sign(p.value * 100, v => nf0.format(v))} %`).join(', ') + '.' : ''} Leviers : ${M.skillLevers(r.skill).map(id => `<button class="link" data-action="open-policy" data-id="${id}">${esc(M.POL[id].name.toLowerCase())}</button>`).join(', ')}.</span></div>`; })()}
       ${en ? `<div class="nuance">${I('energie')}<span><b>D’où vient le déficit énergétique</b> : gaz ${nf0.format(en.gas)} Md€ (chauffage, industrie, centrales : il baisse quand vous produisez plus d’électricité que le pays n’en consomme), pétrole ${nf0.format(en.oil)} Md€ (voitures et camions : il ne baisse qu’avec les voitures électriques, les transports publics et la taxe carbone). Électricité vendue aux voisins : ${nf0.format(el.revenue)} Md€${el.surplus > 0 && el.vol < el.surplus ? ', limitée par ce que les voisins peuvent acheter' : ''}.</span></div>` : ''}
       ${tr && (tr.taxed.length || tr.deals.length) ? `<div class="nuance ${tr.taxed.length ? 'on' : ''}">${I('globe')}<span>${tr.taxed.length ? `<b>Représailles</b> : ${tr.taxed.map(p => esc(D.POWERS.find(x => x.id === p).name)).join(', ')} taxe ses exportations. ` : ''}${tr.deals.length ? `<b>Accords en vigueur</b> : ${tr.deals.map(d => esc(M.DEAL[d].name)).join(', ')}.` : ''}</span></div>` : ''}
       ${(() => { const list = M.firmStats(S).filter(x => x.sector === id && !x.dead); return list.length ? `<div><div class="label">Ses entreprises</div><div class="firm-grid">${list.map(firmCard).join('')}</div></div>` : ''; })()}
@@ -2272,6 +2319,7 @@
       case 'map-mode': ui.mapMode = id; break;
       case 'open-sector': ui.sheet = { type: 'sector', id }; break;
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
+      case 'ent-tab': ui.entTab = id; break;
       case 'ss-vote': { const r = M.ssVote(S, ui.ondam ?? 0.025, el.dataset.mode); if (r.error) toast(r.error); else toast(r.passed ? 'Loi de financement de la Sécurité sociale adoptée.' : 'Loi de financement rejetée.'); ui.ondam = 0.025; save(); break; }
       case 'camp': { const r = M.campaignSet(S, id, +el.dataset.d); if (r && r.error) toast(r.error); save(); break; }
       case 'camp-theme': M.campaignTheme(S, id); save(); break;

@@ -1256,3 +1256,21 @@ button.pw-trade { border: 0; background: none; padding: 0; cursor: pointer; font
 .firm-news .good { color: var(--good); } .firm-news .bad { color: var(--bad); }
 @media (max-width: 1000px) { .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pipeline .pipe-col::after { display: none; } }
 @media (max-width: 560px) { .pipeline { grid-template-columns: minmax(0, 1fr); } .firm-news li { grid-template-columns: 1fr; gap: 0; } }
+.kpis-8 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.ent-tabs { margin: 4px 0 12px; }
+.fm-fin { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; color: var(--muted); }
+.fm-fin .good { color: var(--good); } .fm-fin .bad { color: var(--bad); }
+.fil-table { display: grid; }
+.fil-row { display: grid; grid-template-columns: minmax(120px, 1.4fr) 80px 90px 80px 130px 100px minmax(120px, 1.2fr); gap: 10px; align-items: center; padding: 7px 4px; border: 0; border-bottom: 1px dashed var(--line); background: none; font: inherit; font-size: .84rem; color: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.fil-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
+.fil-row > .num { text-align: right; }
+.fil-head { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); cursor: default; border-bottom: 1px solid var(--line); }
+.fil-head:hover { background: none; }
+.skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; }
+.skill { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 6px; align-content: start; background: var(--surface-2); }
+.skill p { margin: 0; }
+.sk-head { display: flex; justify-content: space-between; align-items: baseline; }
+@media (max-width: 900px) { .fil-row { grid-template-columns: minmax(0, 1fr) 70px 80px 110px; } .fil-row > :nth-child(4), .fil-row > :nth-child(6), .fil-row > :nth-child(7) { display: none; } }
+@media (max-width: 480px) { .fil-row { grid-template-columns: minmax(0, 1fr) 70px 80px; } .fil-row > :nth-child(5) { display: none; } }
+.kpis.kpis-8 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .kpis.kpis-8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
