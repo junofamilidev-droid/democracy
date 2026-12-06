@@ -107,6 +107,9 @@
     { from: 'tourisme',   to: 'economie',   w: 0.05 },
     { from: 'tourisme',   to: 'emploi',     w: 0.05 },
     { from: 'tourisme',   to: 'exportations', w: 0.08 },
+    { from: 'agriculture', to: 'industrie', w: 0.04 },
+    { from: 'tech', to: 'finance', w: 0.05 },
+    { from: 'pouvoir_achat', to: 'tourisme', w: 0.06 },
     { from: 'education',  to: 'tech',       w: 0.15 },
     { from: 'innovation', to: 'tech',       w: 0.15 },
     { from: 'tech',       to: 'competitivite', w: 0.10 },
@@ -1507,6 +1510,27 @@
       fx: { egalite: 0.04, confiance: 0.02, economie: -0.01 }, grp: { entrepreneurs: -0.10, progressistes: 0.06, ouvriers: 0.04, precaires: 0.03 } }
   ];
   // Sensibilité des régions à l'état du pays : une région industrielle suit l'industrie, une région agricole l'agriculture
+  // Filières : emplois (millions), salaire net moyen (€/mois), indicateur qui les porte, et répartition des emplois entre régions
+  // ordre des régions : capitale, nord, est, ouest, vallee, littoral, sud, montagnes
+  const SECTORS = [
+    { id: 'agriculture', name: 'Agriculture', jobs: 0.75, wage: 1600, ind: 'agriculture', el: 0.8, reg: [0.02, 0.12, 0.12, 0.2, 0.3, 0.08, 0.1, 0.06], skill: 'saison' },
+    { id: 'industrie', name: 'Industrie (chimie, luxe, agroalimentaire, machines)', short: 'Industrie', jobs: 2.1, wage: 2500, ind: 'industrie', el: 1.2, reg: [0.1, 0.22, 0.22, 0.14, 0.08, 0.06, 0.12, 0.06], skill: 'tech' },
+    { id: 'automobile', name: 'Automobile', jobs: 0.35, wage: 2600, ind: 'automobile', el: 1.4, reg: [0.08, 0.3, 0.32, 0.14, 0.04, 0.02, 0.06, 0.04], skill: 'tech' },
+    { id: 'aeronautique', name: 'Aéronautique et spatial', short: 'Aéronautique', jobs: 0.3, wage: 3300, ind: 'aeronautique', el: 1.2, reg: [0.2, 0.03, 0.05, 0.12, 0.02, 0.08, 0.48, 0.02], skill: 'ingenieur' },
+    { id: 'pharma', name: 'Médicaments et biotechnologies', short: 'Médicaments', jobs: 0.1, wage: 3400, ind: 'medicaments', el: 1.2, reg: [0.35, 0.08, 0.15, 0.08, 0.06, 0.04, 0.16, 0.08], skill: 'ingenieur' },
+    { id: 'energie', name: 'Énergie', jobs: 0.25, wage: 3200, ind: 'energie', el: 0.6, reg: [0.15, 0.12, 0.18, 0.12, 0.15, 0.1, 0.1, 0.08], skill: 'tech' },
+    { id: 'btp', name: 'Bâtiment et travaux publics', short: 'Bâtiment', jobs: 1.6, wage: 2200, el: 1, reg: [0.2, 0.12, 0.11, 0.14, 0.1, 0.1, 0.15, 0.08], skill: 'btp' },
+    { id: 'tourisme', name: 'Tourisme, hôtellerie, restauration', short: 'Tourisme', jobs: 3.3, wage: 1700, ind: 'tourisme', el: 0.9, reg: [0.2, 0.06, 0.07, 0.1, 0.05, 0.22, 0.2, 0.1], skill: 'saison' },
+    { id: 'numerique', name: 'Numérique', jobs: 1.0, wage: 3600, ind: 'tech', el: 1.3, reg: [0.55, 0.05, 0.06, 0.1, 0.02, 0.04, 0.15, 0.03], skill: 'ingenieur' },
+    { id: 'finance', name: 'Banque et assurance', short: 'Finance', jobs: 0.85, wage: 3500, ind: 'finance', el: 0.8, reg: [0.55, 0.07, 0.07, 0.1, 0.03, 0.05, 0.1, 0.03], skill: 'ingenieur' },
+    { id: 'public', name: 'Services publics (écoles, hôpitaux, administrations)', short: 'Services publics', jobs: 5.6, wage: 2300, el: 1, reg: [0.18, 0.13, 0.12, 0.13, 0.1, 0.1, 0.14, 0.1], skill: 'public' },
+    { id: 'services', name: 'Commerce et autres services', short: 'Commerce et services', jobs: 13.5, wage: 2100, el: 1, reg: [0.24, 0.12, 0.11, 0.13, 0.09, 0.1, 0.14, 0.07], skill: 'divers' }
+  ];
+  // économie de chaque région : chômage de départ (%), sensibilité des prix du logement, part rurale (services publics plus fragiles)
+  const REGION_ECO = {
+    capitale: { u0: 6.5, hp: 1.5, rural: 0.05 }, nord: { u0: 10, hp: 0.6, rural: 0.3 }, est: { u0: 8, hp: 0.8, rural: 0.35 }, ouest: { u0: 6, hp: 1, rural: 0.4 },
+    vallee: { u0: 6.5, hp: 0.6, rural: 0.75 }, littoral: { u0: 7.5, hp: 1.3, rural: 0.35 }, sud: { u0: 10.5, hp: 1.1, rural: 0.3 }, montagnes: { u0: 7, hp: 0.7, rural: 0.8 }
+  };
   const REG_IND = {
     capitale: { logement: 0.25, competitivite: 0.10, innovation: 0.08, entreprises: 0.12 }, nord: { industrie: 0.30, emploi: 0.20, automobile: 0.10 }, est: { industrie: 0.20, securite: 0.12, energie: 0.08, automobile: 0.15 },
     ouest: { agriculture: 0.12, education: 0.06, logement: 0.06 }, vallee: { agriculture: 0.35, infrastructures: 0.08 }, littoral: { environnement: 0.20, logement: 0.10, tourisme: 0.20, climat: 0.08 },
@@ -1692,7 +1716,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

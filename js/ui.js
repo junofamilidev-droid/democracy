@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v23';
+  const SAVE_KEY = 'mandat-save-v24';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -366,9 +366,36 @@
       return `<button class="kpi" data-action="open-fig" data-id="${f.id}"><small>${esc(f.label)}</small><b class="num">${figFmt(f, f.value)}</b>${figSpark(f.id, tone)}<span class="small ${tone || 'muted'}">${d != null && tone ? figDeltaFmt(f, d) + ' en un an' : f.target != null && Math.abs(f.target - f.value) >= Math.pow(10, -(f.dec || 0)) ? 'tend vers ' + figFmt(f, f.target) : 'stable'}</span></button>`; };
     return `<div class="sheet-head z-${cat}"><span class="sheet-icon">${I('gauge')}</span><div><div class="label">Tous les chiffres</div><h2>${esc(M.THEME_NAMES[cat])}</h2><p class="small muted">Cliquez sur un chiffre pour voir ce qui le fait bouger, chiffré, et les mesures qui agissent dessus.</p></div></div>
       <div class="kpi-grid">${figs.sort((a, b) => (b.primary ? 10 - b.primary : 0) - (a.primary ? 10 - a.primary : 0)).map(card).join('')}</div>
+      ${cat === 'economie' ? sectorBlock() : ''}
       ${risks.length ? `<div><div class="label">Risques à surveiller</div><div class="kpi-grid">${risks.map(r => `<button class="kpi" data-action="open-stat" data-id="risques.${r.id}"><small>${esc(r.name)}</small><b class="num ${r.level === 'alerte' ? 'bad' : r.level === 'signal' ? 'warn' : ''}">${pct(r.risk)}</b><span class="small ${r.level === 'alerte' ? 'bad' : 'muted'}">${r.level === 'alerte' ? 'Alerte : ' + esc(r.warn.toLowerCase()) : r.level === 'signal' ? 'Signal : ' + esc(r.warn.toLowerCase()) : 'Calme'}</span></button>`).join('')}</div></div>` : ''}
       ${movs.length ? `<div><div class="label">Tensions sociales</div><div class="kpi-grid">${movs.map(m => `<button class="kpi" data-action="open-stat" data-id="mouvements.${m.id}"><small>${esc(m.name)}</small><b class="num ${m.strike ? 'bad' : m.tension > 0.5 ? 'warn' : ''}">${pct(Math.min(1, m.tension))}</b><span class="small muted">${m.strike ? 'en grève' : m.tension > 0.5 ? 'mobilisation possible' : 'calme'}</span></button>`).join('')}</div></div>` : ''}
       ${soc.length ? `<div><div class="label">Choix de société</div><div class="kpi-grid">${soc.map(l => `<button class="kpi" data-action="open-policy" data-id="${l.host}"><small>${esc(l.name)}</small><b class="soc">${esc(M.fmtLev(l.id, S.lev[l.id]))}</b></button>`).join('')}</div></div>` : ''}`;
+  }
+  // emplois par filière : qui embauche, qui licencie, où les bras manquent
+  const jobsFmt = v => v >= 1 ? nf1.format(v) + ' M' : nf0.format(Math.round(v * 1000) * 1000);
+  const deltaJobs = v => Math.abs(v) < 0.0005 ? '=' : sign(v * 1000, x => nf0.format(Math.round(x)) + ' 000');
+  function sectorTarget(r) { return r.ind ? `data-action="open-eco" data-id="ind:${r.ind}"` : r.id === 'btp' ? 'data-action="open-stat" data-id="secteurs.capacite"' : r.id === 'public' ? 'data-action="open-policy" data-id="fonction_publique"' : 'data-action="open-eco" data-id="ind:economie"'; }
+  const LEVEL = { facile: ['Recrute sans peine', ''], tendu: ['Recrutement tendu', 'warn'], penurie: ['Pénurie de bras', 'bad'] };
+  function sectorBlock() {
+    const ss = M.sectorStats(S);
+    return `<div><div class="label">Emplois par filière</div>
+      <div class="sec-table">${ss.rows.slice().sort((a, b) => b.jobs - a.jobs).map(r => `<button class="sec-row" ${sectorTarget(r)} title="Salaire net moyen : ${nf0.format(r.wage)} €/mois">
+        <span>${esc(r.short)}</span><span class="num">${jobsFmt(r.jobs)}</span><span class="num small ${toneOf(r.jobs - r.jobs0)}">${deltaJobs(r.jobs - r.jobs0)}</span>${r.level === 'facile' ? '<span></span>' : `<span class="pill sm ${LEVEL[r.level][1]}">${LEVEL[r.level][0]}</span>`}</button>`).join('')}</div>
+      <p class="small muted">Depuis le début du mandat. Quand le chômage est bas, les filières qui grandissent manquent de bras : leur croissance ralentit et les salaires montent. Former (apprentissage, universités), ouvrir des titres de séjour ou sélectionner l’immigration desserre l’étau.</p></div>`;
+  }
+  // dix barres, du dixième le plus modeste au plus aisé ; valeurs signées autour de zéro
+  function decBars(vals, fmt, opts = {}) {
+    const mx = Math.max(...vals.map(Math.abs), opts.min || 1e-9);
+    return `<div class="decbars" role="img" aria-label="${esc(opts.aria || 'Par dixième de la population')}">${vals.map((v, k) => `<div class="db-col" title="${k === 0 ? 'Les 10 % les plus modestes' : k === 9 ? 'Les 10 % les plus aisés' : (k + 1) + 'e dixième'} : ${esc(fmt(v))}${opts.tip ? ' · ' + esc(opts.tip(k)) : ''}">
+      <span class="db-v ${toneOf(v)}">${Math.abs(v) >= (opts.eps || 0.5) ? esc(fmt(v)) : ''}</span>
+      <span class="db-bar"><i class="${v >= 0 ? 'pos' : 'neg'}" style="height:${Math.abs(v) / mx * 50}%"></i></span>
+      <span class="db-k">${k + 1}</span></div>`).join('')}</div>
+      <div class="db-axis small muted"><span>← les plus modestes</span><span>les plus aisés →</span></div>`;
+  }
+  function decBlock() {
+    const inc = M.incomes(S);
+    const pc = inc.now.map((v, k) => (v / inc.base[k] - 1) * 100);
+    return `<div><div class="label">Niveau de vie par dixième, depuis le début du mandat</div>${decBars(pc, v => sign(v, x => nf1.format(x)) + ' %', { eps: 0.1, min: 1, tip: k => nf0.format(inc.now[k]) + ' €/mois aujourd’hui' })}</div>`;
   }
   function figSheet(id) {
     const f = M.figures(S).find(x => x.id === id); if (!f) return '';
@@ -386,7 +413,7 @@
       const vals = h.map(x => x.fg[id]), tg = h.map(x => x.ft && x.ft[id] != null ? x.ft[id] : null);
       const sc = niceScale([...vals, ...(f.base != null ? [f.base] : [])]);
       const xl = h.map((x, i) => ({ i, label: M.quarterLabel(x.turn) })).filter((x, i) => i === 0 || i === h.length - 1 || h[i].turn % 4 === 0);
-      chart = `<div><div class="label">Évolution</div>${lineChart([{ values: vals, color: 'var(--accent)', area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, fmt: v => (sc.step < 1 ? nf1.format(v) : nf0.format(v)), h: 160, ref: f.base, xlabels: xl.filter((x, k, arr) => k === 0 || x.i - arr[k - 1].i >= Math.ceil(h.length / 6)), label: f.label })}</div>`;
+      chart = `<div><div class="label">Évolution</div>${lineChart([{ values: vals, color: 'var(--accent)', area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, fmt: v => (sc.step < 0.1 ? v.toFixed(2).replace(".", ",") : sc.step < 1 ? nf1.format(v) : nf0.format(v)), h: 160, ref: f.base, xlabels: xl.filter((x, k, arr) => k === 0 || x.i - arr[k - 1].i >= Math.ceil(h.length / 6)), label: f.label })}</div>`;
     } else chart = `<p class="small muted">${I('stats')} La courbe apparaîtra dès la fin du premier trimestre.</p>`;
     return `<div class="sheet-head z-${f.theme}"><span class="sheet-icon">${I(f.ind || 'gauge')}</span><div><div class="label">${esc(M.THEME_NAMES[f.theme] || '')}</div><h2>${esc(f.label)}</h2><p class="small muted">${esc(f.desc || '')}</p></div></div>
       <div class="facts"><div><span class="label">Aujourd’hui</span><b class="num">${figFmt(f, f.value)}</b></div>
@@ -394,6 +421,8 @@
         ${f.base != null ? `<div><span class="label">Début du mandat</span><b class="num">${figFmt(f, f.base)}</b></div>` : ''}
         ${f.target != null ? `<div><span class="label">Si rien ne change</span><b class="num">${figFmt(f, f.target)}</b><small>tendance</small></div>` : ''}</div>
       ${chart}
+      ${f.deciles ? decBlock() : ''}
+      ${f.id === 'chomage' ? sectorBlock() : ''}
       ${parts.length ? `<div><div class="label">${esc(f.partsTitle || 'Ce qui le fait bouger')}</div><div class="why">${parts.map(row).join('')}</div>${parts.some(p => p.link) ? `<p class="small muted">${I('info')} Cliquez sur une cause pour remonter la chaîne.</p>` : ''}</div>` : `<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>`}
       ${f.levers && f.levers.length ? `<div><div class="label">Mesures qui agissent dessus</div>${polButtons(f.levers)}</div>` : ''}`;
   }
@@ -440,6 +469,7 @@
         ${it.base != null ? `<div><span class="label">Au début du mandat</span><b>${statFmt(it, it.base)}</b></div>` : ''}
         ${it.target != null ? `<div><span class="label">${esc((it.targetLabel || 'objectif').replace(/^./, c => c.toUpperCase()))}</span><b>${statFmt(it, it.target)}</b></div>` : ''}</div>
       ${statChart(key, it)}
+      ${it.deciles ? decBlock() : ''}
       ${sid === 'risques' ? (() => { const im = M.riskImpact(S, iid); return `<div><div class="label">S’il survient</div><div class="why">${im.figs.map(f => `<div class="why-row"><button class="why-l" data-action="open-fig" data-id="${f.id}">${esc(f.label)}</button><b class="num ${f.delta * f.good > 0 ? 'good' : 'bad'}">${figDeltaFmt(f, f.delta)}</b></div>`).join('')}${im.cost > 0.5 ? `<div class="why-row"><span class="why-l">Coût pour l’État</span><b class="num bad">${md(im.cost)}</b></div>` : ''}</div>${im.extra.length ? `<p class="small muted">Et aussi : ${esc(im.extra.join(', '))}.</p>` : ''}<p class="small muted">${I('info')} Effet immédiat, qui s’estompe ensuite selon la vitesse de chaque chiffre.</p></div>`; })() : ''}
       ${shown.length ? `<div><div class="label">${esc(it.partsTitle || 'Ce qui le fait bouger')}</div><div class="fx-list">${shown.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="fx-row"><span>${esc(p.label)}</span><b class="num ${p.value * (it.good || 1) > 0 ? 'good' : 'bad'}">${p.value > 0 ? '+' : '−'}${it.dec ? nf1.format(Math.abs(p.value)) : nf0.format(Math.abs(p.value))}${esc(it.unit)}</b></div>`).join('')}</div></div>` : '<p class="small muted">Rien n’a bougé depuis le début du mandat.</p>'}
       ${it.levers && it.levers.length ? `<div><div class="label">Vos leviers</div>${polButtons(it.levers)}</div>` : ''}`;
@@ -734,6 +764,10 @@
           <p class="small muted">${pv.slots} séance${pv.slots > 1 ? 's' : ''} sur ${M.agendaMax(S) - M.agendaUsed(S)} disponible${M.agendaMax(S) - M.agendaUsed(S) > 1 ? 's' : ''} ce trimestre</p>
         </div>
       </div>
+      ${(() => { const im = M.incomeImpact(S, id, to, levDraft); if (Math.max(...im.map(Math.abs)) < 1) return '';
+        const lo = im[0], mid = (im[4] + im[5]) / 2, hi = im[9], eur = v => sign(v, x => nf0.format(x)) + ' €';
+        return `<div class="wallet"><div class="label">Qui gagne, qui perd</div>${decBars(im, eur, { aria: 'Effet sur le niveau de vie mensuel par dixième' })}
+          <p class="small muted">Effet direct sur le niveau de vie mensuel par personne : ${eur(lo)} pour les 10 % les plus modestes, ${eur(mid)} au milieu, ${eur(hi)} pour les 10 % les plus aisés. Les effets sur l’emploi et les prix viennent ensuite.</p></div>`; })()}
       <p class="small muted">${I('info')} Après le dépôt, les groupes hésitants proposeront des amendements : à vous de les accepter pour gagner leurs voix, ou de les refuser.</p>
       <div class="sheet-actions">
         <button class="btn primary big" data-action="propose" data-id="${id}" ${pv.cost > S.capital ? 'disabled' : ''}>${I('ballot')} Déposer le projet <span class="cost">${I('capital')}${pv.cost}</span></button>
@@ -1472,8 +1506,13 @@
     const nat = M.shares(S);
     const over = Object.entries(cnt).map(([g, c]) => ({ g, r: (c / tot.n) / Math.max(0.01, nat[g]), s: c / tot.n })).sort((a, b) => b.r - a.r).slice(0, 4);
     const hist = S.history.filter(x => x.reg).map(x => x.reg[k]);
+    const re = M.regionEco(S)[k], uNat = M.econStats(S).unemployment * 100;
     return `<div class="sheet-head"><span class="sheet-icon">${I('map')}</span><div><div class="label">Région</div><h2>${esc(rg.name)}</h2><p class="small muted">${esc(rg.desc)}</p></div></div>
       <div class="facts"><div><span class="label">Vote pour vous</span><b class="${pl.byRegion[k] >= 0.5 ? 'good' : 'bad'}">${pct(pl.byRegion[k])}</b></div><div><span class="label">Électeurs</span><b>${pct(M.voters(S.seed).regionShare[k])}</b><small>du corps électoral</small></div></div>
+      <div class="facts"><div><span class="label">Chômage</span><b class="${re.u > uNat + 1.5 ? 'bad' : re.u < uNat - 1 ? 'good' : ''}">${nf1.format(re.u)} %</b><small class="${toneOf(re.u0 - re.u)}">${Math.abs(re.u - re.u0) < 0.05 ? 'stable' : sign(re.u - re.u0, v => nf1.format(v)) + ' pt'} depuis le début</small></div>
+        <div><span class="label">Prix des logements</span><b class="${re.price > 115 ? 'bad' : ''}">${nf0.format(re.price)}</b><small>100 au début du mandat</small></div>
+        <div><span class="label">Services publics</span><b class="${re.svc < 0.92 ? 'bad' : re.svc > 1.03 ? 'good' : ''}">${pct(re.svc)}</b><small>${D.REGION_ECO[id].rural > 0.5 ? 'territoire rural : chaque fermeture compte' : 'de leur niveau de départ'}</small></div></div>
+      <div><div class="label">Les filières qui la font vivre</div><div class="chips">${re.top.map(t => { const r = M.sectorStats(S).rows.find(x => x.id === t.id); return `<button class="mini-chip" ${sectorTarget(r)}>${esc(t.short)} · ${pct(t.w)} des emplois <b class="${toneOf(t.dr)}">${deltaJobs(t.dr)}</b></button>`; }).join('')}</div></div>
       ${(() => { const pj = M.projectsStats(S).filter(x => x.g.reg && x.g.reg[id]); return pj.length ? `<div><div class="label">Grands projets qui concernent la région</div><div class="chips">${pj.map(x => `<button class="mini-chip" data-action="open-policy" data-id="${x.g.host}">${I(x.g.icon)}${esc(x.g.name)} · ${x.p ? esc(STAGES[x.p.state] || 'abandonné') : x.prop ? 'proposé' : 'besoin ' + (x.need >= 0.6 ? 'fort' : x.need >= 0.35 ? 'réel' : 'faible')}</button>`).join('')}</div></div>` : ''; })()}
       ${hist.length > 1 ? lineChart([{ values: hist, color: 'var(--accent)', area: true }], { min: 0.2, max: 0.8, ref: 0.5, ticks: [0.2, 0.5, 0.8], fmt: v => Math.round(v * 100) + '%', h: 120 }) : ''}
       ${(() => { const fx = M.regionalPolicyFx(S, id).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)); return fx.length ? `<div><div class="label">Les mesures qui comptent ici</div><div class="reg-pol">${fx.map(f => `<button class="mini-chip" data-action="open-policy" data-id="${f.id}">${I(f.id)}${esc(f.name)} <b class="${toneOf(f.value)}">${pts(f.value)}</b><small>${f.weight > 0 ? '↑ aide' : '↑ pénalise'}</small></button>`).join('')}</div></div>` : ''; })()}

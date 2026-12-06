@@ -1099,3 +1099,26 @@ button.tt-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
   .tt-row { grid-template-columns: minmax(0, 1fr) 60px 70px; }
   .tt-row > :nth-child(2), .tt-row > :nth-child(3) { display: none; }
 }
+
+/* revenus par dixième */
+.decbars { display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 4px; height: 128px; margin-top: 4px; }
+.db-col { display: grid; grid-template-rows: 16px 1fr 14px; align-items: center; text-align: center; min-width: 0; }
+.db-v { font-size: .64rem; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: clip; font-variant-numeric: tabular-nums; }
+.db-bar { position: relative; height: 100%; }
+.db-bar::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 1px; background: var(--line); }
+.db-bar i { position: absolute; left: 18%; right: 18%; border-radius: 3px; }
+.db-bar i.pos { bottom: 50%; background: var(--good); }
+.db-bar i.neg { top: 50%; background: var(--bad); }
+.db-k { font-size: .66rem; color: var(--muted); }
+.db-axis { display: flex; justify-content: space-between; margin-top: 2px; }
+.wallet { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.wallet .decbars { height: 110px; }
+
+/* emplois par filière */
+.sec-table { display: grid; }
+.sec-row { display: grid; grid-template-columns: minmax(0, 1fr) 70px 80px 132px; gap: 10px; align-items: center; padding: 6px 4px; border: 0; border-bottom: 1px dashed var(--line); background: none; font: inherit; font-size: .84rem; color: inherit; text-align: left; cursor: pointer; border-radius: 6px; }
+.sec-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
+.sec-row > .num { text-align: right; }
+.sec-row .pill { justify-self: end; }
+.pill.sm { font-size: .68rem; padding: 2px 8px; }
+@media (max-width: 560px) { .sec-row { grid-template-columns: minmax(0, 1fr) 64px 72px; } .sec-row .pill { grid-column: 1 / -1; justify-self: start; } }

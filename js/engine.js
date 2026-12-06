@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.MANDAT_DATA;
+  const { SECTORS, REGION_ECO } = D;
   const { INDICATORS, LINKS, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS, MINISTRIES, FIRST_NAMES, LAST_NAMES, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, COUNTRIES, ORIGINS, CHANNELS, LEVERS, SYNERGIES, BUDGET_GROUPS, RATINGS, CRISIS_MEASURES, REG_IND, SVC, INVEST, MOVEMENTS, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS } = D;
   const NB = Object.fromEntries(NEIGHBORS.map(n => [n.id, n])); const EUP = Object.fromEntries(EU_PROPOSALS.map(p => [p.id, p])); const GP = Object.fromEntries(GRAND_PROJECTS.map(p => [p.id, p]));
   const MOV = Object.fromEntries(MOVEMENTS.map(m => [m.id, m]));
@@ -158,11 +159,14 @@
   }
   function regionalBias(s) {
     const out = {};
-    REGIONS.forEach(r => {
+    const re = s.calibrated && s.u0 !== undefined ? regionEco(s) : null, uNat = re ? clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3) * 100 : 0;
+    const pn = re && s.macro.hp ? housingReal(s) : 100;
+    REGIONS.forEach((r, k) => {
       let v = (s.regionTemp || {})[r.id] || 0;
+      if (re) { const x = re[k]; v += -0.012 * ((x.u - x.u0) - (uNat - s.u0 * 100)) - 0.0012 * Math.max(0, x.price - pn) + 0.15 * (x.svc - 1); }
       POLICIES.forEach(p => { if (p.reg && p.reg[r.id]) v += p.reg[r.id] * (s.pol[p.id] - p.start); });
       if (s.lev) v += (r.id === 'capitale' ? -0.0002 : 0.0003) * (s.lev.decentralisation || 0);
-      if (s.indStart) Object.entries(REG_IND[r.id] || {}).forEach(([k, w]) => { v += w * (s.ind[k] - s.indStart[k]); });
+      if (s.indStart) Object.entries(REG_IND[r.id] || {}).forEach(([k, w]) => { if (!SECTOR_KEYS.includes(k)) v += w * (s.ind[k] - s.indStart[k]); });
       (s.projects || []).forEach(p => { if (p.state === 'done' && GP[p.id].reg[r.id]) v += GP[p.id].reg[r.id] * projectYield(p); });
       out[r.id] = v;
     });
@@ -323,6 +327,7 @@
       parts.egalite.push({ kind: 'macro', label: 'Écart propriétaires / locataires', value: -0.1 * hr });
       parts.pouvoir_achat.push({ kind: 'macro', label: 'Loyers et prix des logements', value: -0.15 * hr });
     }
+    if (s.calibrated && s.u0 !== undefined) sectorStats(s).rows.forEach(r => { if (r.ind && r.shortage > 0.002) parts[r.ind].push({ kind: 'macro', label: 'Pénurie de main-d’œuvre', value: -0.25 * r.shortage }); });
     if (s.macro && s.macro.ev !== undefined && s.calibrated) {
       const dev = s.macro.ev - 0.18;
       parts.environnement.push({ kind: 'macro', label: 'Voitures électriques sur les routes', value: 0.12 * dev });
@@ -407,6 +412,7 @@
       Object.entries(g.w).forEach(([k, w]) => parts[g.id].push({ kind: 'ind', id: k, label: IND[k].name, value: w * (s.ind[k] - 0.5) * IND_SENS }));
       if (DEBT_SENS[g.id]) parts[g.id].push({ kind: 'debt', label: 'Niveau de la dette', value: -DEBT_SENS[g.id] * (hasTrait(s, 'spender') && (g.id === 'entrepreneurs' || g.id === 'retraites') ? 1.3 : 1) * (s.debt / s.gdp - 1) });
     });
+    if (s.calibrated && s.demo) { const wl = walletOf(s); Object.entries(wl).forEach(([g, x]) => { const v = clamp(0.8 * x.pct, -0.15, 0.15); if (Math.abs(v) > 1e-4 && parts[g]) parts[g].push({ kind: 'wallet', label: 'Porte-monnaie', value: v, detail: x.items.filter(i => Math.abs(i.value) > 0.001).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 4).map(i => ({ label: i.label, value: 0.8 * i.value })) }); }); }
     POLICIES.forEach(p => Object.entries(p.grp).forEach(([gid, w]) => {
       const v = w * s.pol[p.id];
       if (Math.abs(v) > 1e-6) parts[gid].push({ kind: 'policy', id: p.id, label: p.name, value: v });
@@ -1168,8 +1174,10 @@
     s.effMin0 = Object.fromEntries(CATS.map(c => [c, ministryEfficiency(s, c)]));
     s.calibrated = true;
     s.parts0 = partsSnapshot(s);
+    { const i0 = incomes(s); s.inc0 = { poverty: i0.poverty, median: i0.median, s8020: i0.s8020 }; }
     s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value]));
     s.trade0 = Object.fromEntries(tradeSectors(s).map(r => [r.id, r.bal]));
+    s.u0 = clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3);
     s.macro.migr0 = s.demo ? netMigration(s) / s.demo.pop : 0;
     s.macro.mort0 = s.macro.cb + 0.012;
     s.macro.growth = (s.ind.economie - 0.45) * 0.12 + 0.012;
@@ -2359,6 +2367,187 @@
     const ind = rows.find(r => r.id === 'industrie'); ind.imp += gap; ind.bal = ind.exp - ind.imp;
     return rows.map(r => ({ ...r, bal0: s.trade0 ? s.trade0[r.id] : null }));
   }
+
+  // --------------------------------------------------------------------------- revenus des ménages, par dixième de la population
+  // niveau de vie mensuel moyen de chaque dixième (du plus modeste au plus aisé), en euros d'aujourd'hui
+  const DEC_BASE = [870, 1250, 1480, 1700, 1920, 2150, 2430, 2780, 3330, 5800];
+  // qui paie et qui reçoit : part de chaque dixième dans un impôt ou une prestation
+  const INC = {
+    prog: [0, 0, 0.005, 0.015, 0.03, 0.05, 0.08, 0.12, 0.2, 0.5],
+    conso: [0.05, 0.065, 0.075, 0.085, 0.09, 0.1, 0.11, 0.12, 0.135, 0.17],
+    carbone: [0.07, 0.085, 0.095, 0.1, 0.105, 0.105, 0.11, 0.11, 0.11, 0.11],
+    patrimoine: [0, 0, 0, 0, 0.005, 0.01, 0.02, 0.045, 0.12, 0.8],
+    tranches: [0, 0, 0, 0, 0, 0.01, 0.03, 0.08, 0.2, 0.68],
+    niches: [0, 0, 0, 0.01, 0.03, 0.06, 0.1, 0.15, 0.25, 0.4],
+    salaires: [0.02, 0.05, 0.08, 0.1, 0.11, 0.12, 0.13, 0.13, 0.13, 0.13],
+    sante: [0.11, 0.11, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.09, 0.09],
+    vice: [0.14, 0.13, 0.12, 0.11, 0.1, 0.1, 0.09, 0.08, 0.07, 0.06],
+    chomage: [0.22, 0.18, 0.14, 0.11, 0.09, 0.08, 0.06, 0.05, 0.04, 0.03],
+    pensions: [0.04, 0.07, 0.09, 0.1, 0.11, 0.11, 0.12, 0.12, 0.12, 0.12],
+    egal: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1],
+    familles: [0.15, 0.14, 0.12, 0.11, 0.1, 0.09, 0.08, 0.08, 0.07, 0.06],
+    grandage: [0.14, 0.13, 0.12, 0.11, 0.1, 0.1, 0.09, 0.08, 0.07, 0.06],
+    etudiants: [0.25, 0.2, 0.15, 0.12, 0.1, 0.07, 0.05, 0.03, 0.02, 0.01],
+    hlm: [0.22, 0.2, 0.16, 0.13, 0.1, 0.08, 0.05, 0.03, 0.02, 0.01],
+    minima: [0.6, 0.3, 0.1, 0, 0, 0, 0, 0, 0, 0],
+    vieux: [0.5, 0.35, 0.15, 0, 0, 0, 0, 0, 0, 0],
+    cheque: [0.16, 0.15, 0.13, 0.12, 0.1, 0.09, 0.08, 0.07, 0.05, 0.05],
+    heures: [0.03, 0.08, 0.12, 0.14, 0.14, 0.13, 0.12, 0.1, 0.08, 0.06]
+  };
+  // impôts (payés) et prestations (reçues) qui touchent directement le porte-monnaie ; tg : groupes visés en priorité
+  const INC_POL = {
+    impot_revenu: { v: 'prog' }, tva: { v: 'conso' }, taxe_carbone: { v: 'carbone' }, impot_fortune: { v: 'patrimoine' }, protectionnisme: { v: 'conso' },
+    chomage: { v: 'chomage', tg: ['precaires', 'ouvriers', 'jeunes'] }, pensions: { v: 'pensions', tg: ['retraites'] }, revenu_base: { v: 'egal' },
+    allocations_familiales: { v: 'familles', tg: ['familles'] }, dependance: { v: 'grandage', tg: ['retraites', 'familles'] }, bourses: { v: 'etudiants', tg: ['jeunes'] },
+    conge_parental: { v: 'egal', tg: ['familles'] }, logement_social: { v: 'hlm', tg: ['precaires', 'jeunes', 'familles'] }
+  };
+  const INC_LEV = {
+    tranches: { v: 'tranches' }, capital: { v: 'patrimoine' }, niches: { v: 'niches' }, taux_reduit: { v: 'conso' }, cotisations: { v: 'salaires' }, successions: { v: 'patrimoine' },
+    franchises: { v: 'sante' }, tabac: { v: 'vice' }, taxe_sucre: { v: 'vice' }, heures_sup: { v: 'heures' },
+    rsa: { v: 'minima', tg: ['precaires'] }, min_vieillesse: { v: 'vieux', tg: ['retraites', 'precaires'] }, duree_chomage: { v: 'chomage', tg: ['precaires', 'ouvriers'] }
+  };
+  const SMIC_SHARE = [0.18, 0.3, 0.28, 0.18, 0.1, 0.05, 0.02, 0, 0, 0];
+  const RENT = [300, 320, 330, 340, 350, 360, 370, 380, 400, 450], RENTERS = [0.6, 0.55, 0.5, 0.45, 0.4, 0.35, 0.3, 0.25, 0.2, 0.15];
+  const PENSION_SHARE = [0.2, 0.3, 0.35, 0.35, 0.33, 0.3, 0.28, 0.25, 0.22, 0.15];
+  const JOBLOSS = [0.25, 0.2, 0.15, 0.12, 0.09, 0.07, 0.05, 0.04, 0.02, 0.01];
+  const DEC_GROUPS = {
+    ouvriers: [0.05, 0.15, 0.2, 0.2, 0.17, 0.12, 0.07, 0.03, 0.01, 0], classeMoyenne: [0, 0, 0.03, 0.1, 0.17, 0.2, 0.2, 0.15, 0.1, 0.05],
+    entrepreneurs: [0.03, 0.03, 0.03, 0.04, 0.05, 0.07, 0.1, 0.15, 0.2, 0.3], retraites: [0.05, 0.08, 0.11, 0.12, 0.12, 0.12, 0.11, 0.1, 0.1, 0.09],
+    jeunes: [0.18, 0.16, 0.13, 0.11, 0.1, 0.09, 0.08, 0.06, 0.05, 0.04], ecologistes: [0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.12, 0.12, 0.13],
+    conservateurs: [0.07, 0.08, 0.09, 0.1, 0.1, 0.1, 0.11, 0.11, 0.12, 0.12], progressistes: [0.1, 0.09, 0.09, 0.1, 0.1, 0.1, 0.1, 0.11, 0.11, 0.1],
+    fonctionnaires: [0, 0.02, 0.06, 0.12, 0.17, 0.2, 0.18, 0.13, 0.08, 0.04], ruraux: [0.11, 0.12, 0.12, 0.12, 0.11, 0.1, 0.09, 0.09, 0.08, 0.06],
+    familles: [0.12, 0.12, 0.11, 0.11, 0.1, 0.1, 0.09, 0.09, 0.08, 0.08], precaires: [0.45, 0.3, 0.15, 0.07, 0.03, 0, 0, 0, 0, 0]
+  };
+  // effet direct des impôts et prestations, en €/mois par personne et par dixième. pol/lev : valeurs à utiliser (aperçu d'une réforme)
+  function incomePolicyParts(s, pol, lev) {
+    const sc = s.gdp / GDP0, revScale = Math.pow(sc, 1.15), people = (s.demo ? s.demo.pop : 66) * 1e6 / 10;
+    const toEur = md => md * 1e9 / (people * 12);
+    pol = pol || s.pol; lev = lev || s.levEff;
+    const out = [];
+    const add = (id, label, kind, vec, md, tg) => { if (Math.abs(md) < 1e-4) return; out.push({ id, label, kind, tg, v: INC[vec].map(w => toEur(md) * w) }); };
+    Object.entries(INC_POL).forEach(([id, c]) => {
+      const p = POL[id]; if (!p) return;
+      const L = pol[id];
+      if (p.revenue) add(id, p.name, 'policy', c.v, -(p.revenue * (L * evasion(id, L) - p.start * evasion(id, p.start)) * revScale), c.tg);
+      else add(id, p.name, 'policy', c.v, p.cost * (L * catF(s, p.cat) - p.start) * sc, c.tg);
+    });
+    if (lev) Object.entries(INC_LEV).forEach(([id, c]) => {
+      const l = LEV[id]; if (!l || lev[id] === undefined) return;
+      add('lev:' + id, l.name, 'lever', c.v, -(l.money || 0) * (lev[id] - l.start) * sc * hostScale(s, l), c.tg);
+    });
+    if (lev && LEV.cheque && lev.cheque) { const carb = POL.taxe_carbone.revenue * pol.taxe_carbone * revScale * evasion('taxe_carbone', pol.taxe_carbone); add('lev:cheque', LEV.cheque.name, 'lever', 'cheque', carb * lev.cheque / 100, ['ruraux', 'precaires']); }
+    { const d = polVal('salaire_minimum', pol.salaire_minimum) - polVal('salaire_minimum', POL.salaire_minimum.start); if (Math.abs(d) > 0.5) out.push({ id: 'salaire_minimum', label: POL.salaire_minimum.name, kind: 'policy', tg: ['ouvriers', 'precaires', 'jeunes'], v: SMIC_SHARE.map(w => d * w) }); }
+    { const d = pol.loyers - POL.loyers.start; if (Math.abs(d) > 1e-3) out.push({ id: 'loyers', label: POL.loyers.name, kind: 'policy', tg: ['jeunes', 'precaires'], v: RENT.map((r, k) => d * 0.15 * r * RENTERS[k]) }); }
+    return out;
+  }
+  // ce que la conjoncture fait aux revenus : salaires, chômage, loyers, pensions mal indexées
+  function incomeMacroParts(s) {
+    const st = s.indStart || {}, out = [];
+    const g = 0.4 * (s.ind.economie - (st.economie ?? 0.48));
+    if (Math.abs(g) > 1e-4) out.push({ id: '_salaires', label: 'Salaires et revenus d’activité', kind: 'macro', v: DEC_BASE.map(b => b * g * 0.75) });
+    const du = -0.25 * (s.ind.emploi - (st.emploi ?? 0.5));
+    if (Math.abs(du) > 1e-4) out.push({ id: '_chomage', label: du > 0 ? 'Chômage en hausse' : 'Chômage en baisse', kind: 'macro', tg: ['precaires', 'ouvriers', 'jeunes'], v: JOBLOSS.map(w => -du * 0.45 * 10 * w * 600) });
+    if (s.macro && s.macro.hp) { const hr = housingReal(s) / 100 - 1; if (Math.abs(hr) > 1e-3) out.push({ id: '_loyers', label: hr > 0 ? 'Loyers plus chers' : 'Loyers moins chers', kind: 'macro', tg: ['jeunes', 'precaires', 'familles'], v: RENT.map((r, k) => -hr * 0.5 * r * RENTERS[k]) }); }
+    if (s.penEro > 1e-3) out.push({ id: '_penero', label: 'Pensions rognées par l’inflation', kind: 'macro', tg: ['retraites'], v: DEC_BASE.map((b, k) => -s.penEro * PENSION_SHARE[k] * b) });
+    return out;
+  }
+  function incomes(s) {
+    const parts = [...incomePolicyParts(s), ...incomeMacroParts(s)];
+    const now = DEC_BASE.map((b, k) => Math.max(b * 0.35, b + parts.reduce((a, p) => a + p.v[k], 0)));
+    const s8020 = (now[8] + now[9]) / (now[0] + now[1]);
+    return { base: DEC_BASE, now, parts, median: decAt(now, 0.5), poverty: povertyOf(now), s8020 };
+  }
+  // revenu au rang q (0 à 1) : interpolation entre les dixièmes
+  function decAt(v, q) { const x = q * 10 - 0.5; if (x <= 0) return v[0] - (v[1] - v[0]) * -x; const k = Math.min(8, Math.floor(x)); return v[k] + (v[k + 1] - v[k]) * (x - k); }
+  // part de la population sous 60 % du revenu médian
+  function povertyOf(v) {
+    const line = 0.6 * decAt(v, 0.5);
+    if (v[0] - (v[1] - v[0]) * 0.5 >= line) return 0;
+    for (let k = -1; k < 9; k++) {
+      const a = k < 0 ? v[0] - (v[1] - v[0]) * 0.5 : v[k], b = k < 0 ? v[0] : v[k + 1], qa = k < 0 ? 0 : k / 10 + 0.05, qb = k < 0 ? 0.05 : qa + 0.1;
+      if (b >= line) return 100 * (qa + (qb - qa) * (line - a) / Math.max(1e-9, b - a));
+    }
+    return 100;
+  }
+  // ce que chaque groupe voit sur sa feuille de paie et ses allocations, en % de son revenu
+  function walletOf(s, parts) {
+    parts = parts || incomes(s).parts;
+    return Object.fromEntries(Object.entries(DEC_GROUPS).map(([g, w]) => {
+      const W = w.reduce((a, b) => a + b, 0), B = w.reduce((a, x, k) => a + x * DEC_BASE[k], 0) / W;
+      const items = parts.map(p => { const f = p.tg ? (p.tg.includes(g) ? 2.5 : 0.35) : 1; return { label: p.label, id: p.id, value: w.reduce((a, x, k) => a + x * p.v[k], 0) / W * f / B }; });
+      return [g, { pct: items.reduce((a, x) => a + x.value, 0), items }];
+    }));
+  }
+  // aperçu : effet direct d'une réforme sur le niveau de vie de chaque dixième, en €/mois
+  function incomeImpact(s, pid, to, levChangesIn) {
+    const pol = { ...s.pol }, lev = { ...s.levEff };
+    if (pid && to !== undefined && to !== null) pol[pid] = to;
+    Object.entries(levChangesIn || {}).forEach(([k, v]) => { lev[k] = v; });
+    const a = incomePolicyParts(s), b = incomePolicyParts(s, pol, lev);
+    const sum = arr => DEC_BASE.map((_, k) => arr.reduce((x, p) => x + p.v[k], 0));
+    const A = sum(a), B = sum(b);
+    return DEC_BASE.map((_, k) => B[k] - A[k]);
+  }
+
+  // --------------------------------------------------------------------------- filières et régions
+  const SECTOR_KEYS = ['emploi', 'industrie', 'automobile', 'agriculture', 'aeronautique', 'tourisme'];
+  // ce que les entreprises de chaque filière voudraient employer, avant de savoir si elles trouvent les bras
+  function sectorDemand(s) {
+    const st = s.indStart || {}, sc = s.gdp / GDP0;
+    const pubIds = ['hopital', 'ecoles', 'universites', 'police', 'justice', 'fonction_publique', 'transports'];
+    const pubW = pubIds.reduce((a, id) => a + POL[id].cost * POL[id].start, 0);
+    const pub = pubIds.reduce((a, id) => a + POL[id].cost * POL[id].start * ((s.eff[id] * catF(s, POL[id].cat)) / POL[id].start - 1), 0) / pubW;
+    const bd = s.macro && s.macro.build ? s.macro.build / 100 - 1 : 0;
+    return SECTORS.map(x => {
+      let g;
+      if (x.ind) g = x.el * (s.ind[x.ind] - (st[x.ind] ?? IND[x.ind].start));
+      else if (x.id === 'btp') g = 0.5 * bd + 0.15 * investExtra(s) / (35 * sc) + 0.2 * (s.ind.economie - (st.economie ?? 0.48));
+      else if (x.id === 'public') g = 0.8 * pub - 0.12 * pe(s, 'numerique') - 0.004 * Math.max(0, lv(s, 'externalisation'));
+      else g = 0;
+      return { x, g };
+    });
+  }
+  // qui forme et fait venir les bras dont chaque filière a besoin
+  function skillRelief(s, skill) {
+    const base = 0.5 * pe(s, 'apprentissage') + 0.2 * pe(s, 'immig_selection');
+    const m = { btp: base + 0.25 * ((s.levEff.formation_btp || 0) - 0) + 0.3 * (s.levEff.metiers_tension || 0), saison: base + 0.4 * (s.levEff.metiers_tension || 0),
+      ingenieur: base + 0.5 * pe(s, 'universites') + 0.3 * pe(s, 'immig_selection'), tech: base + 0.3 * pe(s, 'universites'), public: 0.4 * pe(s, 'universites') + 0.2 * (s.levEff.metiers_tension || 0), divers: base }[skill] ?? base;
+    return clamp(m, -0.3, 0.8);
+  }
+  function sectorStats(s) {
+    const u = clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3);
+    const tight = clamp((0.072 - u) / 0.03, 0, 1.5);
+    const j0 = SECTORS.reduce((a, x) => a + x.jobs, 0);
+    const lf = j0 / (1 - (s.u0 ?? 0.075));
+    const total = lf * (1 - u);
+    const dem = sectorDemand(s);
+    const st = s.indStart || {}, eco = 0.4 * (s.ind.economie - (st.economie ?? 0.48));
+    const rows = dem.map(({ x, g }) => {
+      const short = x.id === 'services' ? 0.02 * tight : 0.5 * Math.max(0, g) * tight * (1 - skillRelief(s, x.skill));
+      return { id: x.id, name: x.name, short: x.short || x.name, ind: x.ind, g, shortage: short, jobs: x.jobs * Math.max(0.3, 1 + g - 0.5 * short), jobs0: x.jobs, wage: x.wage * (1 + eco) * (1 + 1.5 * short), wage0: x.wage, reg: x.reg };
+    });
+    const sv = rows.find(r => r.id === 'services');
+    sv.jobs = Math.max(sv.jobs0 * 0.6, total - rows.filter(r => r !== sv).reduce((a, r) => a + r.jobs, 0));
+    rows.forEach(r => { r.level = r.shortage < 0.015 ? 'facile' : r.shortage < 0.05 ? 'tendu' : 'penurie'; });
+    return { rows, u, tight, total, lf };
+  }
+  function regionEco(s, ss) {
+    ss = ss || sectorStats(s);
+    const nat0 = SECTORS.reduce((a, x) => a + x.jobs, 0), natNow = ss.rows.reduce((a, r) => a + r.jobs, 0);
+    const jr = REGIONS.map((_, k) => ss.rows.reduce((a, r) => a + r.jobs * r.reg[k], 0));
+    const jr0 = REGIONS.map((_, k) => SECTORS.reduce((a, x) => a + x.jobs * x.reg[k], 0));
+    const lf0 = REGIONS.map((r, k) => jr0[k] / (1 - REGION_ECO[r.id].u0 / 100)), L0 = lf0.reduce((a, b) => a + b, 0);
+    const pn = s.macro && s.macro.hp ? housingReal(s) : 100;
+    const svIds = ['hopital', 'ecoles', 'transports', 'fonction_publique'];
+    const svAvg = s.svc ? svIds.reduce((a, id) => a + (s.svc[id] ?? 1), 0) / svIds.length : 1;
+    return REGIONS.map((r, k) => {
+      const E = REGION_ECO[r.id], lf = lf0[k] / L0 * ss.lf;
+      const u = clamp(1 - jr[k] / lf, 0.02, 0.35), u0 = 1 - jr0[k] / (lf0[k] / L0 * (nat0 / (1 - (s.u0 ?? 0.075))));
+      const growth = jr[k] / jr0[k] - natNow / nat0;
+      const top = ss.rows.filter(x => x.id !== 'services' && x.id !== 'public').map(x => ({ id: x.id, short: x.short, w: x.jobs0 * x.reg[k] / jr0[k], d: x.jobs - x.jobs0, dr: (x.jobs - x.jobs0) * x.reg[k] })).sort((a, b) => b.w - a.w).slice(0, 3);
+      return { id: r.id, u: u * 100, u0: u0 * 100, jobs: jr[k], jobsD: jr[k] - jr0[k], price: 100 + (pn - 100) * E.hp + 60 * growth, svc: 1 + (svAvg - 1) * (1 + 0.8 * E.rural), top };
+    });
+  }
   function businessStats(s) {
     const st = s.indStart || {};
     return { creations: Math.round(1000000 * Math.max(0.3, 1 + 2.5 * (s.ind.entreprises - (st.entreprises ?? 0.48))) / 1000) * 1000,
@@ -2820,7 +3009,7 @@
     { id: 'agriculture', theme: 'economie', ind: 'agriculture', a: 100, b: 200, label: 'Revenu agricole', unit: ' (indice)', dec: 0, good: 1, levers: ['agriculture'] },
     { ks: 'travail.teletravail', theme: 'economie' },
     // Social et logement
-    { ks: 'inegalites.pauvrete', theme: 'social', primary: 1 },
+    { ks: 'inegalites.pauvrete', theme: 'social', primary: 1 }, { ks: 'inegalites.niveau_vie', theme: 'social' }, { ks: 'inegalites.ecart_revenus', theme: 'social' },
     { id: 'pouvoir_achat', theme: 'social', primary: 2, ind: 'pouvoir_achat', a: 100, b: 80, label: 'Pouvoir d’achat', unit: ' (indice)', dec: 1, good: 1, levers: ['salaire_minimum', 'tva'], desc: '100 au début du mandat : ce qui reste aux ménages une fois payés prix, loyers, énergie et impôts.' },
     { id: 'prix_logement', theme: 'social', primary: 3, label: 'Prix des logements', unit: ' (indice)', dec: 0, good: -1, value: s => housingReal(s), base: 100, parts: s => { const h = housingStats(s); return [...h.demandParts.map(p => ({ label: 'Demande : ' + p.label.toLowerCase(), value: p.value * 93 })), { label: 'Offre : construction', value: -(h.supply - 1) * 93 }]; }, partsTitle: 'Ce qui pousse les prix (effet à terme)', target: s => housingStats(s).eq, levers: ['urbanisme', 'logement_social', 'loyers'], desc: 'Prix réels, inflation déduite, 100 au début du mandat.' },
     { id: 'fecondite', theme: 'social', primary: 4, ind: 'natalite', b: 1.5, label: 'Enfants par femme', unit: '', dec: 2, good: 1, value: s => fertility(s), levers: ['creches', 'allocations_familiales', 'conge_parental'] },
@@ -3118,8 +3307,12 @@
   // --------------------------------------------------------------------------- chiffres clés d'un vrai pays
   function keyStats(s) {
     const e = econStats(s), U = e.unemployment * 100, fin = finances(s), sc = s.gdp / GDP0;
-    const pauv = stat(14.5, [['Égalité', -25 * dI(s, 'egalite')], ['Emploi', -15 * dI(s, 'emploi')], ['Revenu minimum (RSA)', -0.008 * lv(s, 'rsa')], ['Minimum vieillesse', -0.002 * lv(s, 'min_vieillesse')], ['Logement', -5 * dI(s, 'logement')], ['Pensions sous-indexées', 10 * (s.penEro || 0)], ['Pouvoir d’achat', -8 * dI(s, 'pouvoir_achat')]]);
-    const obes = stat(17, [['Taxe sur les boissons sucrées', -0.06 * lv(s, 'taxe_sucre')], ['Prévention', -6 * pe(s, 'prevention')], ['Pauvreté', 0.3 * (pauv.value - 14.5)]]);
+    const inc = incomes(s), inc0 = s.inc0 || { poverty: 14, median: 2035, s8020: 4.31 };
+    // pauvreté : chaque cause pesée en la retirant du calcul
+    const povOf = parts => povertyOf(DEC_BASE.map((b, k) => Math.max(b * 0.35, b + parts.reduce((a, p) => a + p.v[k], 0))));
+    const pauv = { value: inc.poverty, base: inc0.poverty, parts: inc.parts.map((p, k) => ({ label: p.label, value: inc.poverty - povOf(inc.parts.filter((_, j) => j !== k)) })).filter(p => Math.abs(p.value) > 0.05) };
+    const medParts = inc.parts.map(p => ({ label: p.label, value: (p.v[4] + p.v[5]) / 2 })).filter(p => Math.abs(p.value) > 0.5);
+    const obes = stat(17, [['Taxe sur les boissons sucrées', -0.06 * lv(s, 'taxe_sucre')], ['Prévention', -6 * pe(s, 'prevention')], ['Pauvreté', 0.3 * (pauv.value - pauv.base)]]);
     const smok = stat(25, [['Prix du tabac', -0.9 * lv(s, 'tabac')], ['Prévention', -4 * pe(s, 'prevention')]]);
     const prisoners = 70000 * (1 + 0.8 * pe(s, 'severite_penale') - 0.6 * pe(s, 'reinsertion') - 0.4 * dI(s, 'securite'));
     const em = emissions(s), dbt = { mat: polVal('dette', s.eff.dette), foreign: clamp(0.52 - 0.03 * s.macro.rating + 0.1 * (s.rel.union - 0.5), 0.2, 0.7) };
@@ -3127,12 +3320,14 @@
       { id: 'travail', name: 'Travail', items: [
         { id: 'chomage_jeunes', label: 'Chômage des jeunes', unit: ' %', dec: 1, good: -1, ...stat(17, [['Chômage général', (U - 7.5) * 2.2], ['Apprentissage', -6 * pe(s, 'apprentissage')], ['Salaire minimum', 5 * pe(s, 'salaire_minimum')], ['Micro-entreprise', -1 * lv(s, 'micro')], ['Service militaire', s.lev.service === 2 ? -2 * s.levEff.service : 0]]), levers: ['apprentissage', 'salaire_minimum', 'startups'], desc: 'Part des moins de 25 ans actifs sans emploi.' },
         { id: 'chomage_seniors', label: 'Chômage des seniors', unit: ' %', dec: 1, good: -1, ...stat(7.5, [['Chômage général', (U - 7.5) * 0.9], ['Âge légal de départ', 0.6 * lv(s, 'age')], ['Aide à l’embauche des seniors', -0.8 * lv(s, 'seniors')], ['Formation', -0.15 * lv(s, 'formation')]]), levers: ['apprentissage', 'pensions', 'droit_travail'], desc: 'Part des 55-64 ans actifs sans emploi.' },
-        { id: 'vacants', label: 'Emplois non pourvus', unit: ' 000', dec: 0, good: -1, ...stat(350, [['Croissance', 800 * dI(s, 'economie')], ['Apprentissage', -150 * pe(s, 'apprentissage')], ['Titres de séjour métiers en tension', -40 * lv(s, 'metiers_tension')], ['Formation', -8 * lv(s, 'formation')], ['Intelligence artificielle', -300 * ((s.macro.ai ?? 0.15) - 0.15)]]), levers: ['apprentissage', 'droit_travail', 'immigration'], desc: 'Postes que les entreprises n’arrivent pas à pourvoir : bâtiment, soin, restauration, numérique.' },
+        { id: 'vacants', label: 'Emplois non pourvus', unit: ' 000', dec: 0, good: -1, ...stat(350, [['Pénuries dans les filières', sectorStats(s).rows.reduce((a, r) => a + r.shortage * r.jobs * 600, 0)], ['Croissance', 400 * dI(s, 'economie')], ['Apprentissage', -150 * pe(s, 'apprentissage')], ['Titres de séjour métiers en tension', -40 * lv(s, 'metiers_tension')], ['Formation', -8 * lv(s, 'formation')], ['Intelligence artificielle', -300 * ((s.macro.ai ?? 0.15) - 0.15)]]), levers: ['apprentissage', 'droit_travail', 'immigration'], desc: 'Postes que les entreprises n’arrivent pas à pourvoir : bâtiment, soin, restauration, numérique.' },
         { id: 'teletravail', label: 'Salariés en télétravail', unit: ' %', dec: 0, good: 0, ...stat(25, [['Droit au télétravail', 10 * lv(s, 'teletravail')], ['Numérique', 30 * dI(s, 'tech')], ['Fibre', 0.2 * lv(s, 'fibre')]]), levers: ['droit_travail', 'tech'], desc: 'Part des salariés qui télétravaillent au moins un jour par semaine.' },
         { id: 'ia', label: 'Entreprises utilisant l’IA', unit: ' %', dec: 0, good: 0, value: (s.macro.ai ?? 0.15) * 100, base: 15, parts: aiTargetParts(s).map(p => ({ label: p.label, value: p.value * 100 })), target: aiTarget(s) * 100, targetLabel: 'tend vers', levers: ['tech'], desc: 'L’IA fait gagner en productivité et supprime des tâches. Sans reconversion, elle crée du chômage.' }
       ] },
       { id: 'inegalites', name: 'Inégalités', items: [
-        { id: 'pauvrete', label: 'Taux de pauvreté', unit: ' %', dec: 1, good: -1, ...pauv, levers: ['chomage', 'pensions', 'salaire_minimum', 'logement_social'], desc: 'Part de la population sous 60 % du revenu médian.' },
+        { id: 'pauvrete', label: 'Taux de pauvreté', unit: ' %', dec: 1, good: -1, ...pauv, deciles: true, levers: ['chomage', 'pensions', 'salaire_minimum', 'logement_social'], desc: 'Part de la population qui vit avec moins de 60 % du revenu médian, calculée à partir des revenus de chaque dixième de la population après impôts et prestations.' },
+        { id: 'niveau_vie', label: 'Niveau de vie médian', unit: ' €/mois', dec: 0, good: 1, value: inc.median, base: inc0.median, parts: medParts, deciles: true, levers: ['impot_revenu', 'tva', 'salaire_minimum', 'pensions'], desc: 'Revenu mensuel par personne après impôts et prestations, inflation déduite : la moitié de la population vit avec plus, l’autre moitié avec moins.' },
+        { id: 'ecart_revenus', label: 'Écart entre les plus aisés et les plus modestes', unit: '', dec: 2, good: -1, value: inc.s8020, base: inc0.s8020, parts: inc.parts.map((p, k) => { const o = inc.parts.filter((_, j) => j !== k); const v = DEC_BASE.map((b, d) => Math.max(b * 0.35, b + o.reduce((a, x) => a + x.v[d], 0))); return { label: p.label, value: inc.s8020 - (v[8] + v[9]) / (v[0] + v[1]) }; }).filter(p => Math.abs(p.value) > 0.005), deciles: true, levers: ['impot_revenu', 'impot_fortune', 'chomage'], desc: 'Revenu des 20 % les plus aisés divisé par celui des 20 % les plus modestes, après impôts et prestations.' },
         { id: 'ecart_fh', label: 'Écart de salaire femmes-hommes', unit: ' %', dec: 1, good: -1, ...stat(15, [['Sanctions contre l’inégalité', -4 * lv(s, 'egalite_salariale')], ['Crèches', -6 * pe(s, 'creches')], ['Congé de naissance', -3 * pe(s, 'conge_parental')], ['Semaine de quatre jours', -1 * lv(s, 'semaine4')]]), levers: ['droit_travail', 'creches', 'conge_parental'], desc: 'À temps de travail égal.' },
         { id: 'patrimoine', label: 'Patrimoine détenu par les 10 % les plus riches', unit: ' %', dec: 0, good: -1, ...stat(50, [['Impôt sur les successions', -0.08 * lv(s, 'successions')], ['Impôt sur la fortune', -12 * pe(s, 'impot_fortune')], ['Prix de l’immobilier', 0.05 * (e.housing.priceReal - 100)], ['Taxation des revenus du capital', -0.1 * lv(s, 'capital')]]), levers: ['impot_fortune', 'impot_revenu'], desc: 'Concentration de la richesse.' },
         { id: 'mobilite_x', label: 'Enfants d’ouvriers diplômés du supérieur', unit: ' %', dec: 0, good: 1, ...stat(25, [['Mobilité sociale', 60 * dI(s, 'mobilite')]]), levers: ['ecoles', 'creches', 'universites'], desc: 'Mesure de la mobilité sociale : elle se construit sur une génération.' }
@@ -3314,7 +3509,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;
