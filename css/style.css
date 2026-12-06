@@ -1274,3 +1274,10 @@ button.pw-trade { border: 0; background: none; padding: 0; cursor: pointer; font
 @media (max-width: 480px) { .fil-row { grid-template-columns: minmax(0, 1fr) 70px 80px; } .fil-row > :nth-child(5) { display: none; } }
 .kpis.kpis-8 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 900px) { .kpis.kpis-8 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* barre d'onglets : tout tient sur un écran ordinaire */
+@media (max-width: 1560px) { .tool { padding: 10px 10px 9px; gap: 6px; font-size: .86rem; } }
+@media (max-width: 1460px) { .tool.compact span { display: none; } .tool.compact { padding-left: 12px; padding-right: 12px; } }
+.rm-row .rm-l { grid-column: 1 / -1; font-weight: 600; }
+.rm-row > .num { text-align: right; white-space: nowrap; }
+.rm-row > .small { grid-column: 1 / -1; text-align: left; }
+.rm-row > .num { font-family: inherit; }

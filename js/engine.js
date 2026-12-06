@@ -846,8 +846,12 @@
   }
   function oppTurn(s, report) {
     const o = s.opposition;
-    let worst = null, wv = -Infinity;
-    if (s.fig0) figures(s).forEach(f => { if (!f.primary || !f.good || s.fig0[f.id] == null || (f.id === 'inflation' && f.value < 3)) return; const z = (s.fig0[f.id] - f.value) * f.good / goalStep(f); if (z > wv) { wv = z; worst = f; } });
+    let worst = null, wv = -Infinity; const cands = [];
+    if (s.fig0) figures(s).forEach(f => { if (!f.primary || !f.good || s.fig0[f.id] == null || (f.id === 'inflation' && f.value < 3)) return; const z = (s.fig0[f.id] - f.value) * f.good / goalStep(f); cands.push({ f, z }); });
+    const recent = o.attacks.slice(0, 2).map(a => a.topic);
+    cands.sort((a, b) => b.z - a.z);
+    const pick = cands.slice(0, 4).find(c => !recent.includes(c.f.id) && c.z > 0) || cands[0];
+    if (pick) { worst = pick.f; wv = pick.z; }
     if (!worst) return;
     const val = fmtFig(worst, worst.value);
     const text = FIG_ATTACK[worst.id] ? FIG_ATTACK[worst.id](val) : `${worst.label} : ${val}. Voilà le bilan de ce gouvernement.`;
@@ -1011,7 +1015,11 @@
     report.votes.forEach(v => ev.push({ k: v.navette ? 'navette' : v.passed ? 'law' : 'fail', v }));
     if (report.figMove) ev.push({ k: 'fig', m: report.figMove });
     if (report.attack) ev.push({ k: 'attack', a: report.attack });
+    (report.events || []).forEach(e => { if (/^firm_/.test(e.kind)) ev.push({ k: 'firm', e }); else if (/^actor_/.test(e.kind)) ev.push({ k: 'actor', e }); else if (!/^(gp_prop|nb_|trade_end|deal_)/.test(e.kind)) ev.push({ k: 'event', e }); });
+    if (report.topIssue && ISSUE[report.topIssue]) ev.push({ k: 'issue', id: report.topIssue });
     ev.push({ k: 'poll', d: report.deltaPoll || 0 });
+    { const ti = topIssue(s); if (ti && ti !== report.topIssue) ev.push({ k: 'issue2', id: ti }); }
+    { const gs = GROUPS.map(g => ({ g, m: (s.mood || {})[g.id] || 0 })).sort((a, b) => Math.abs(b.m) - Math.abs(a.m)); if (gs[0]) ev.push({ k: 'grp', g: gs[0].g, m: gs[0].m }); if (gs[1]) ev.push({ k: 'grp', g: gs[1].g, m: gs[1].m }); }
     const tone = st => st > 0.15 ? 1 : st < -0.15 ? -1 : 0;
     const T = (e, t) => {
       switch (e.k) {
@@ -1023,12 +1031,25 @@
         case 'navette': return t > 0 ? `${e.v.name} : le Sénat freine, le gouvernement promet d’aller au bout` : `Le Sénat bloque « ${e.v.name} »`;
         case 'fail': return t > 0 ? `${e.v.name} : revers parlementaire, le gouvernement garde le cap` : `Camouflet : les députés rejettent « ${e.v.name} »`;
         case 'fig': return e.m.good ? (t >= 0 ? `${e.m.label} : ${e.m.val}, une embellie pour l’exécutif` : `${e.m.label} à ${e.m.val} : le gouvernement s’attribue le mérite`) : (t > 0 ? `${e.m.label} à ${e.m.val} : un trou d’air que l’exécutif minimise` : `${e.m.label} à ${e.m.val} : l’inquiétude grandit`);
-        case 'attack': return t < 0 ? `${e.a.leader} : « ${e.a.text} »` : t > 0 ? 'L’opposition multiplie les attaques sans proposer d’alternative' : `${e.a.leader} hausse le ton`;
+        case 'event': return t < 0 ? `${e.e.title} : le gouvernement critiqué` : t > 0 ? `${e.e.title} : l’exécutif en première ligne` : `${e.e.title}`;
+        case 'firm': return `${e.e.title} ${e.e.text.split(/[.:;]/)[0].trim().slice(0, 70)}`;
+        case 'actor': return t < 0 ? `${e.e.title} : le pays retient son souffle` : t > 0 ? `${e.e.title} : le gouvernement garde son calme` : e.e.title;
+        case 'issue': return `${ISSUE[e.id].name} : désormais le premier souci des électeurs`;
+        case 'issue2': return `${ISSUE[e.id].name} : ce qui inquiète d’abord les électeurs`;
+        case 'grp': return e.m < -0.08 ? `${e.g.name} : la colère monte` : e.m > 0.08 ? `${e.g.name} : un vent d’optimisme` : `${e.g.name} attendent des actes`;
+        case 'attack': return t > 0 ? 'L’opposition multiplie les attaques sans proposer d’alternative' : `${e.a.leader} : « ${e.a.text} »`;
         default: return e.d > 0.005 ? (t >= 0 ? 'Sondage : l’exécutif reprend des couleurs' : 'Léger mieux dans les sondages, sans convaincre') : e.d < -0.005 ? (t > 0 ? 'Un passage à vide dans les sondages' : 'Sondage : la cote du gouvernement plonge') : (t > 0 ? 'Une rentrée studieuse pour le gouvernement' : t < 0 ? 'Le gouvernement s’enlise' : 'Un trimestre sans relief');
       }
     };
+    // chaque média suit ses sujets de prédilection, et évite de faire la même une que les autres
+    const PREF = { quotidien: ['censure', 'law', 'fail', 'actor', 'sit', 'event', 'issue', 'attack', 'navette', 'fig', 'grp'], echo: ['censure', 'firm', 'fig', 'law', 'event', 'fail', 'poll', 'issue2'], tele: ['censure', 'event', 'sit', 'actor', 'attack', 'break', 'split', 'law', 'issue2', 'grp'], reseaux: ['censure', 'issue', 'actor', 'attack', 'event', 'law', 'grp', 'fig'] };
+    const used = new Set();
     return MEDIA.map((m, i) => {
-      const e = ev[Math.min(ev.length - 1, m.volatile ? 1 : 0)] || ev[0];
+      const order = PREF[m.id] || [];
+      let e = null;
+      for (const k of order) { const c = ev.find(x => x.k === k && !used.has(x)); if (c) { e = c; break; } }
+      if (!e) e = ev.find(x => !used.has(x)) || ev[Math.min(ev.length - 1, m.volatile ? 1 : 0)] || ev[0];
+      if (e.k !== 'censure') used.add(e);
       const t = tone(s.media[m.id]);
       return { media: m.id, text: T(e, t), tone: t };
     });
@@ -3632,7 +3653,7 @@
     { ks: 'services.fonction_publique', theme: 'institutions', primary: 4, label: 'État de l’administration' },
     { ks: 'secteurs.absorption', theme: 'institutions' }
   ];
-  function fmtFig(f, v) { const d = f.dec || 0; return Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/\u202f/g, '\u00a0') + f.unit; }
+  function fmtFig(f, v) { const d = f.dec || 0; return Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/\u202f/g, '\u00a0').replace(/^-/, '−') + f.unit; }
   function goalStep(f) {
     if (f.id === 'dette') return 1.5; if (f.id === 'deficit') return 0.4;
     const def = FIGS.find(x => x.id === f.id);
@@ -3787,7 +3808,7 @@
     const u = econStats(s).unemployment * 100, u1 = h1 && h1.fg ? h1.fg.chomage : u;
     out.push(`Le chômage ${u > u1 + 0.05 ? 'remonte' : u < u1 - 0.05 ? 'recule' : 'est stable'} à ${u.toFixed(1).replace('.', ',')} %.`);
     const dx = deficitExplain(s, 1);
-    if (dx.parts.length) { const top = dx.parts.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0]; out.push(`Le solde public ${dx.delta >= 0 ? 's’améliore' : 'se dégrade'} de ${Math.abs(dx.delta).toFixed(0)} Md€ en rythme annuel (${top.value >= 0 ? 'surtout grâce à' : 'surtout à cause de'} : ${top.label.toLowerCase()}).`); }
+    if (dx.parts.length) { const top = dx.parts.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0]; out.push(`Le solde public ${dx.delta >= 0 ? 's’améliore' : 'se dégrade'} de ${Math.abs(dx.delta).toFixed(0)} Md€ en rythme annuel (${top.value >= 0 ? 'surtout grâce' : 'surtout à cause'} ${({ 'Croissance et inflation (recettes et dépenses suivent le PIB)': 'à la croissance et à l’inflation', 'Vos mesures': 'à vos mesures', 'Intérêts de la dette': 'aux intérêts de la dette', 'Chômage et vieillissement': 'au chômage et au vieillissement', 'Autres': 'à d’autres recettes et dépenses (Union, entreprises publiques, événements)' })[top.label] || 'à : ' + top.label.toLowerCase()}).`); }
     return out;
   }
 

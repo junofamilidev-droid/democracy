@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v29';
+  const SAVE_KEY = 'mandat-save-v30';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -151,9 +151,9 @@
     <nav class="toolbar gutter" aria-label="Sections">
       ${M.inCampaign(S) ? `<button class="tool hot" data-action="view" data-id="campagne" aria-current="${ui.view === 'campagne' ? 'page' : 'false'}">${I('megaphone')}<span>Campagne</span></button>` : ''}
       ${NAV.map(n => `<button class="tool" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
-      <button class="tool" data-action="view" data-id="succes" aria-current="${ui.view === 'succes' ? 'page' : 'false'}">${I('trophy')}<span>Succès</span></button>
+      <button class="tool compact" data-action="view" data-id="succes" title="Succès" aria-current="${ui.view === 'succes' ? 'page' : 'false'}">${I('trophy')}<span>Succès</span></button>
       <span class="tool-spacer"></span>
-      <button class="tool" data-action="menu">${I('menu')}<span>Partie</span></button>
+      <button class="tool compact" data-action="menu" title="Partie : sauvegarde, nouvelle partie">${I('menu')}<span>Partie</span></button>
     </nav></header>`;
   }
 
@@ -345,7 +345,7 @@
 
   // ------------------------------------------------------------------ chiffres réels : une seule vérité
   const FIG_BY_IND = Object.fromEntries(M.FIGS.filter(f => f.ind && f.id).map(f => [f.ind, f.id]));
-  function figFmt(f, v) { if (v == null || Number.isNaN(v)) return '—'; const d = f.dec || 0; return Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/ /g, ' ') + f.unit; }
+  function figFmt(f, v) { if (v == null || Number.isNaN(v)) return '—'; const d = f.dec || 0; return Number(v).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/ /g, ' ').replace(/^-/, '−') + f.unit; }
   function deltaUnit(u) { return /^ ?%/.test(u) ? ' pt' : / % du PIB/.test(u) ? ' pt de PIB' : /indice/.test(u) ? ' pt' : u; }
   function figDeltaFmt(f, d) { const dd = f.dec || 0; return (d > 0 ? '+' : '−') + Math.abs(d).toLocaleString('fr-FR', { minimumFractionDigits: dd, maximumFractionDigits: dd }).replace(/ /g, ' ') + deltaUnit(f.unit); }
   function figHist(id) { return S.history.filter(h => h.fg && h.fg[id] != null); }
@@ -1113,7 +1113,7 @@
     const r = S.rival, inf = r.infl;
     const nextPrimary = M.turnsLeft(S) - 4;
     return `<section class="panel"><div class="panel-head"><h3>Votre rival dans le parti</h3><span class="pill ${inf > 0.5 ? 'bad' : inf > 0.3 ? 'warn' : 'good'}">Influence ${pct(inf)}</span></div>
-      <div class="who-line"><span class="avatar">${esc(r.name.split(' ').map(x => x[0]).join(''))}</span><div><b>${esc(r.name)}</b><small>${r.inCabinet ? 'Membre de votre gouvernement' : 'Ténor du parti'}</small></div></div>
+      <div class="who-line">${avatar(r)}<div><b>${esc(r.name)}</b><small>${r.inCabinet ? 'Membre de votre gouvernement' : 'Ténor du parti'}</small></div></div>
       <div class="meter ${inf > 0.5 ? 'lv-bad' : inf > 0.3 ? 'lv-mid' : 'lv-good'}"><i style="width:${inf * 100}%"></i></div>
       <p class="small muted">Son influence grandit quand vous trahissez la ligne ou baissez dans les sondages. Au-delà de 50 % un an avant l’élection${nextPrimary > 0 ? ` (dans ${nextPrimary} trimestre${nextPrimary > 1 ? 's' : ''})` : ''}, il vous défie lors d’une primaire.</p>
       <div class="actions"><button class="btn sm" data-action="rival" data-id="coopt" ${r.inCabinet || S.capital < 6 ? 'disabled' : ''}>Lui offrir un ministère · 6</button><button class="btn sm danger" data-action="rival" data-id="confront" ${S.capital < 8 ? 'disabled' : ''}>Le recadrer publiquement · 8</button></div>
@@ -1514,7 +1514,7 @@
           ${gauge('Compétence', m.comp)}${gauge('Loyauté', m.loyalty)}
           <p class="small"><span class="muted">Proche des :</span> ${m.sympathy.map(g => esc(M.GRP[g].name)).join(', ')}</p>
           ${m.goals && m.goals.length ? (() => { const F = Object.fromEntries(M.figures(S, mi.id).map(f => [f.id, f])); return `<div class="roadmap"><div class="label">Feuille de route jusqu’en ${M.quarterLabel(m.goals[0].deadline)}</div>${m.goals.map(g => { const f = F[g.fig]; const cur = f ? f.value : g.from; const ok = g.dir > 0 ? cur >= g.target : cur <= g.target; const prog = Math.max(0, Math.min(1, (cur - g.from) / (g.target - g.from || 1)));
-            return `<button class="rm-row" data-action="open-fig" data-id="${g.fig}"><span>${esc(g.label)}</span><span class="num small">${figFmt(g, g.from)} → <b>${figFmt(g, g.target)}</b></span><span class="gp-bar"><i style="width:${prog * 100}%;background:${ok ? 'var(--good)' : 'var(--accent)'}"></i></span><span class="small ${ok ? 'good' : 'muted'}">aujourd’hui ${figFmt(g, cur)}</span></button>`; }).join('')}
+            return `<button class="rm-row" data-action="open-fig" data-id="${g.fig}"><span class="rm-l">${esc(g.label)}</span><span class="small ${ok ? 'good' : 'muted'}">aujourd’hui <b>${figFmt(g, cur)}</b></span><span class="small num">objectif <b>${figFmt(g, g.target)}</b></span><span class="gp-bar"><i style="width:${prog * 100}%;background:${ok ? 'var(--good)' : 'var(--accent)'}"></i></span></button>`; }).join('')}
             ${m.record && m.record.length ? `<small class="muted">Bilan précédent : ${m.record[m.record.length - 1].met}/${m.record[m.record.length - 1].of} objectif${m.record[m.record.length - 1].of > 1 ? 's' : ''} tenu${m.record[m.record.length - 1].met > 1 ? 's' : ''}</small>` : ''}</div>`; })() : ''}
           <button class="btn sm" data-action="reshuffle" data-id="${mi.id}">Remplacer · ${M.RESHUFFLE_COST} capital</button>
         </article>`;
@@ -1990,7 +1990,7 @@
       ${r.headlines ? `<div><div class="label">À la une</div><div class="unes">${r.headlines.map(hl => `<div class="une t${hl.tone}"><small>${esc(M.MED[hl.media].name)}</small><b>${esc(hl.text)}</b></div>`).join('')}</div></div>` : ''}
       ${r.referendum ? `<div class="sit ${r.referendum.won ? 'good' : 'bad'}"><b>Référendum : le ${r.referendum.won ? 'oui' : 'non'} l’emporte (${pct(r.referendum.won ? r.referendum.yes : 1 - r.referendum.yes, 1)})</b><span class="small">${esc(r.referendum.name)} · participation ${pct(r.referendum.turnout)}. ${r.referendum.won ? 'La réforme est adoptée.' : 'Un revers personnel qui affaiblit votre autorité.'}</span></div>` : ''}
       ${r.demo ? `<div class="demo-line">${I('natalite')}<span>Bilan démographique de l’année : <b>${nf0.format(r.demo.births * 1000)} 000</b> naissances, ${r.demo.tfr.toLocaleString('fr-FR')} enfant${r.demo.tfr >= 2 ? 's' : ''} par femme, solde migratoire ${sign(r.demo.mig * 1000, x => nf0.format(x))} 000 (${nf0.format((r.demo.gross || 0) * 1000)} 000 arrivées), population ${r.demo.pop.toLocaleString('fr-FR')} M.</span></div>` : ''}
-      ${(r.events || []).map(ev => `<div class="sit ${ev.good ? 'good' : 'bad'}"><b>${esc(ev.title)}</b><span class="small">${esc(ev.text)}${ev.cost > 0.5 ? ` Coût : ${md(ev.cost)}.` : ''}</span>${ev.figs && ev.figs.length ? `<span class="ev-figs">${ev.figs.map(f => `<span class="${f.delta * f.good > 0 ? 'good' : 'bad'}">${esc(f.label)} ${figDeltaFmt(f, f.delta)}</span>`).join('')}</span>` : ''}</div>`).join('')}
+      ${(r.events || []).map(ev => `<div class="sit ${ev.good || /^(firm_good|champ_win|champ_ok|trade_end|deal_ok|actor_(accord_social|pacte_investissement|elus_allies))$/.test(ev.kind) ? 'good' : /^(firm_info|gp_prop|nb_)/.test(ev.kind) ? 'neutral' : 'bad'}"><b>${esc(ev.title)}</b><span class="small">${esc(ev.text)}${ev.cost > 0.5 ? ` Coût : ${md(ev.cost)}.` : ''}</span>${ev.figs && ev.figs.length ? `<span class="ev-figs">${ev.figs.map(f => `<span class="${f.delta * f.good > 0 ? 'good' : 'bad'}">${esc(f.label)} ${figDeltaFmt(f, f.delta)}</span>`).join('')}</span>` : ''}</div>`).join('')}
       ${r.shock ? `<div class="sit ${r.shock === 'boom' ? 'good' : 'bad'}"><b>${r.shock === 'recession' ? 'Récession mondiale' : r.shock === 'boom' ? 'Reprise mondiale' : r.shock === 'immobilier' ? 'Krach immobilier' : 'Choc énergétique'}</b><span class="small">${r.shock === 'recession' ? 'La demande étrangère s’effondre : relancer maintenant est efficace, mais coûte cher.' : r.shock === 'boom' ? 'Le vent porte l’économie : c’est le moment de réduire les déficits.' : 'Les prix de l’énergie s’envolent : l’inflation va grimper pendant plusieurs trimestres.'}</span></div>` : ''}
       ${r.rating ? `<div class="sit ${r.rating.to > r.rating.from ? 'bad' : 'good'}"><b>Note souveraine : ${D.RATINGS[r.rating.from]} → ${D.RATINGS[r.rating.to]}</b><span class="small">${r.rating.to > r.rating.from ? 'Les agences s’inquiètent : vos emprunts vont coûter plus cher.' : 'Les agences saluent vos efforts : vos emprunts coûteront moins cher.'}</span></div>` : ''}
       ${r.budgetLaw ? `<div class="sit"><b>La loi de finances arrive</b><span class="small">Préparez le budget de l’an prochain : ministère par ministère, coupes ou hausses, puis vote au Parlement.</span></div>` : ''}
@@ -2100,7 +2100,7 @@
       </div>
       <div><h3>Le pays que vous gouvernez</h3><div class="choice-grid countries">${D.COUNTRIES.map(c => `<button class="choice" aria-pressed="${st.country === c.id}" data-action="setup-country" data-id="${c.id}"><b>${esc(c.name)}</b><span class="c-tag">${esc(c.tag)}</span><span>${esc(c.desc)}</span><span class="c-facts">PIB ${nf0.format(c.gdp)} Md€ · dette ${Math.round(c.debt * 100)} % · ${Math.round((c.demo.ages[3] + c.demo.ages[4]) * 100)} % de plus de 60 ans</span></button>`).join('')}</div></div>
       <div><h3>Difficulté</h3><div class="choice-grid">${Object.entries(M.DIFFICULTY).map(([id, d]) => `<button class="choice" aria-pressed="${st.difficulty === id}" data-action="setup-diff" data-id="${id}"><b>${esc(d.label)}</b><span>Dette ${d.debt < 1.1 ? 'allégée' : d.debt > 1.1 ? 'alourdie' : 'normale'} · ${d.start} de capital${id === 'difficile' ? ' · électeurs exigeants' : id === 'facile' ? ' · électeurs indulgents' : ''}</span></button>`).join('')}</div></div>
-      <div><h3>Votre grand dessein</h3><p class="small muted">L’ambition qui marquera votre passage. Une étape à franchir à chaque élection ; ses mesures clés vous coûtent moins de capital politique.</p><div class="choice-grid">${[{ id: '', name: 'Aucun', desc: 'Gouverner au fil des événements.' }, ...D.DESSEINS].map(d => `<button class="choice" aria-pressed="${(st.dessein || '') === d.id}" data-action="setup-dessein" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></button>`).join('')}</div></div>
+      <div><h3>Votre grand dessein</h3><p class="small start-hint">L’ambition qui marquera votre passage. Une étape à franchir à chaque élection ; ses mesures clés vous coûtent moins de capital politique.</p><div class="choice-grid">${[{ id: '', name: 'Aucun', desc: 'Gouverner au fil des événements.' }, ...D.DESSEINS].map(d => `<button class="choice" aria-pressed="${(st.dessein || '') === d.id}" data-action="setup-dessein" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></button>`).join('')}</div></div>
       <div><h3>Promesses de campagne · ${st.promises.length}/3</h3><div class="choice-grid">${D.PROMISES.map(p => `<button class="choice" aria-pressed="${st.promises.includes(p.id)}" data-action="setup-promise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.goal)}</span></button>`).join('')}</div></div>
       <div class="start-foot">
         <button class="btn-end" data-action="start">Prendre ses fonctions</button>
