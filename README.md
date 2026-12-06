@@ -198,8 +198,9 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Société civile** : syndicats, patronat, syndicat agricole, ONG et élus locaux jugent vos réglages, pèsent sur
   les votes et agissent seuls (grèves, grève de l’investissement, blocages, fronde des maires, procès climatique).
 - **Grand dessein** : une ambition choisie au départ, jugée étape par étape à chaque élection.
-- **Grandes entreprises** : cinq groupes nationaux dont la santé suit vos choix ; plans sociaux, délocalisations,
-  rachats étrangers ou contrats géants.
+- **Onglet Entreprises** : un tissu vivant de jeunes pousses, d’entreprises en croissance, de champions nationaux,
+  de multinationales et de groupes étrangers. Elles naissent, grandissent, deviennent des champions, conquièrent le
+  monde, ou font faillite, délocalisent, se font racheter, selon l’attractivité du pays, le financement et vos choix.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure

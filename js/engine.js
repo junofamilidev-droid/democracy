@@ -2,11 +2,10 @@
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.MANDAT_DATA;
-  const { SECTORS, REGION_ECO, RETALIATION, TRADE_DEALS, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, ACTORS, DESSEINS, CHAMPIONS } = D;
+  const { SECTORS, REGION_ECO, RETALIATION, TRADE_DEALS, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES } = D;
   const ACT = Object.fromEntries(ACTORS.map(a => [a.id, a]));
   const DESS = Object.fromEntries(DESSEINS.map(d => [d.id, d]));
-  const CHAMP = Object.fromEntries(CHAMPIONS.map(c => [c.id, c]));
-  const CH_TRADE = { energie: 'energie', automobile: 'automobile', aeronautique: 'aeronautique', finance: 'finance', numerique: 'numerique' };
+  const CH_TRADE = { energie: 'energie', automobile: 'automobile', aeronautique: 'aeronautique', finance: 'finance', numerique: 'numerique', industrie: 'industrie', agriculture: 'agri', pharma: 'pharma', tourisme: 'tourisme' };
   const ISSUE_OF = {}; ISSUES.forEach(i => i.inds.forEach(k => { ISSUE_OF[k] = i.id; }));
   const DEAL = Object.fromEntries(TRADE_DEALS.map(d => [d.id, d]));
   const { INDICATORS, LINKS, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS, MINISTRIES, FIRST_NAMES, LAST_NAMES, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, COUNTRIES, ORIGINS, CHANNELS, LEVERS, SYNERGIES, BUDGET_GROUPS, RATINGS, CRISIS_MEASURES, REG_IND, SVC, INVEST, MOVEMENTS, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS } = D;
@@ -335,7 +334,8 @@
       parts.pouvoir_achat.push({ kind: 'macro', label: 'Loyers et prix des logements', value: -0.15 * hr });
     }
     if (s.calibrated && s.actors) ACTORS.forEach(A => { const x = s.actors[A.id].act; if (x && x.fx) Object.entries(x.fx).forEach(([k, w]) => parts[k] && parts[k].push({ kind: 'macro', label: x.name + ' (' + A.short.toLowerCase() + ')', value: w * s.actors[A.id].str / 0.6 })); });
-    if (s.calibrated && s.champFx) s.champFx.forEach(x => Object.entries(x.fx).forEach(([k, w]) => parts[k] && parts[k].push({ kind: 'macro', label: x.label, value: w })));
+    if (s.calibrated && s.firmFx) s.firmFx.forEach(x => Object.entries(x.fx).forEach(([k, w]) => parts[k] && parts[k].push({ kind: 'macro', label: x.label, value: w })));
+    if (s.calibrated) firmAggParts(s).forEach(([k, label, v]) => parts[k] && parts[k].push({ kind: 'macro', label, value: v }));
     if (s.calibrated && s.legacyIn) LEGACY.forEach(L => { const v = legacyValue(s, L); if (Math.abs(v) > 1e-4) Object.entries(L.fx).forEach(([k, w]) => parts[k] && parts[k].push({ kind: 'macro', label: L.label, value: w * v })); });
     if (s.calibrated) {
       (s.retal || []).forEach(x => { const k = TS_IND[x.sector]; if (parts[k]) parts[k].push({ kind: 'macro', label: 'Représailles : ' + POW[x.power].name, value: -0.6 * powerShare(x.power) * x.level }); });
@@ -1234,7 +1234,7 @@
     s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value]));
     s.trade0 = Object.fromEntries(tradeSectors(s).map(r => [r.id, r.bal]));
     s.u0 = clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3);
-    actorsInit(s); champInit(s);
+    actorsInit(s); firmsInit(s);
     s.em0 = emissions(s).value;
     if (opts.dessein && DESS[opts.dessein]) s.dessein = { id: opts.dessein, results: [] };
     s.sal0 = issueBase(); s.sal = { ...s.sal0 }; s.buzz = {}; s.debtRatio0 = s.debt / s.gdp;
@@ -1602,7 +1602,7 @@
     if (fx.mig && s.demo && s.demo.stock) addMigrants(s, fx.mig.origin, fx.mig.channel, fx.mig.n);
     Object.entries(fx.pol || {}).forEach(([k, v]) => { s.pol[k] = clamp(Math.round((s.pol[k] + v) * 10) / 10, 0, 1); });
     Object.entries(fx.lev || {}).forEach(([k, v]) => { const l = LEV[k]; if (!l) return; s.lev[k] = clamp(s.lev[k] + v, l.min, l.max); s.levSince[k] = s.turn; });
-    if (fx.champ && s.champ && s.champ[fx.champ.id]) { const c = s.champ[fx.champ.id]; if (fx.champ.h) c.h = clamp(c.h + fx.champ.h, 0.02, 0.98); if (fx.champ.owner) c.owner = fx.champ.owner; }
+    if (fx.champ && s.firms) { const c = s.firms.find(f => f.id === fx.champ.id && !f.dead); if (c) { if (fx.champ.h) c.h = clamp(c.h + fx.champ.h, 0.02, 0.98); if (fx.champ.owner === 'etat') c.owner = 'etat'; else if (fx.champ.owner) { c.stage = 'foreign'; c.origin = fx.champ.owner; } } }
     if (fx.ss) { if (fx.ss.ondam) s.ssF = clamp((s.ssF || 1) * (1 + fx.ss.ondam), 0.85, 1.2); if (fx.ss.crds) { s.crds = (s.crds || 0) + fx.ss.crds; s.crdsAt = s.turn; } }
     if (fx.macro && s.macro) { if (fx.macro.infl) s.macro.infl = clamp(s.macro.infl + fx.macro.infl, -0.01, 0.15); if (fx.macro.cb) s.macro.cb = clamp(s.macro.cb + fx.macro.cb, 0, 0.12); }
   }
@@ -1771,7 +1771,7 @@
     worldTurn(s, report);
     projectsTurn(s, report);
     actorsTurn(s, report);
-    champTurn(s, report);
+    firmsTurn(s, report);
     concernsTurn(s, report);
     s.legacyIn = [...(s.legacyIn || []), Object.fromEntries(LEGACY.map(L => [L.id, L.input(s)]))].slice(-32);
     // capital et fidélité
@@ -2646,56 +2646,154 @@
 
 
 
-  // --------------------------------------------------------------------------- grandes entreprises
-  // ce qui fait la santé d'un groupe : sa filière, la fiscalité, l'énergie, la dette, le commerce, les bras disponibles
-  function champParts(s, C) {
+  // --------------------------------------------------------------------------- les entreprises du pays
+  const STAGES = { startup: 'Jeune pousse', eti: 'Entreprise en croissance', champion: 'Champion national', multi: 'Multinationale', foreign: 'Filiale étrangère' };
+  const SEC_IND = Object.fromEntries(SECTORS.map(x => [x.id, x.ind]));
+  function sectorDelta(s, sector) {
+    const st = s.indStart || {}, k = SEC_IND[sector];
+    if (k) return s.ind[k] - (st[k] ?? IND[k].start);
+    if (sector === 'btp') return 0.5 * ((s.macro.build || 100) / 100 - 1);
+    return s.ind.economie - (st.economie ?? 0.48);
+  }
+  const avgShortage = s => { const r = sectorStats(s).rows; return r.reduce((a, x) => a + x.shortage * x.jobs, 0) / r.reduce((a, x) => a + x.jobs, 0); };
+  // ce qui décide un groupe étranger à s'installer, ou à partir
+  function attractParts(s) {
+    const M_ = s.macro || {};
+    return [['Impôt sur les sociétés', -0.8 * pe(s, 'impot_societes')], ['Prix de l’énergie', -(4 * (M_.energy || 0) + 0.6 * Math.max(0, -dI(s, 'energie')))], ['Compétitivité', 1.2 * dI(s, 'competitivite')],
+      ['Infrastructures', 0.5 * dI(s, 'infrastructures')], ['Main-d’œuvre formée', 0.5 * dI(s, 'education') - 1.5 * avgShortage(s)], ['Stabilité politique', 0.4 * dI(s, 'confiance') - 0.1 * (s.crisis ? clamp(s.crisis.level, 0, 1) : 0)],
+      ['Droit du travail', -0.3 * pe(s, 'droit_travail')], ['Droits de douane (produire sur place pour vendre ici)', 0.25 * pe(s, 'protectionnisme')], ['Note souveraine', -0.03 * Math.max(0, (M_.rating || 0) - (M_.rating0 ?? 0))]]
+      .filter(p => Math.abs(p[1]) > 0.003).map(([label, value]) => ({ label, value }));
+  }
+  function attractiveness(s) { return clamp(0.55 + attractParts(s).reduce((a, p) => a + p.value, 0), 0, 1); }
+  // ce qui permet aux jeunes pousses de naître, de lever des fonds et de grandir
+  function financeParts(s) {
+    return [['Banques et investisseurs', 1.2 * dI(s, 'finance')], ['Soutien aux jeunes pousses', 0.6 * pe(s, 'startups')], ['Recherche publique', 0.4 * pe(s, 'recherche')],
+      ['Crédit d’impôt recherche', LEV.cir && s.levEff ? 0.05 * (s.levEff.cir - LEV.cir.start) : 0], ['Taux d’intérêt', -4 * ((s.macro ? s.macro.cb : 0.02) - 0.02)], ['Universités', 0.3 * pe(s, 'universites')]]
+      .filter(p => Math.abs(p[1]) > 0.003).map(([label, value]) => ({ label, value }));
+  }
+  function financing(s) { return clamp(0.5 + financeParts(s).reduce((a, p) => a + p.value, 0), 0, 1); }
+  function firmParts(s, f) {
     const st = s.indStart || {}, out = [], M_ = s.macro || {};
-    out.push(['Santé de la filière', 1.5 * (s.ind[C.ind] - (st[C.ind] ?? IND[C.ind].start))]);
-    out.push(['Impôt sur les sociétés', -0.6 * pe(s, 'impot_societes')]);
-    Object.entries(C.policies || {}).forEach(([id, w]) => out.push([POL[id].name, w * pe(s, id)]));
-    Object.entries(C.levers || {}).forEach(([id, w]) => { const l = LEV[id]; if (l && s.levEff) out.push([l.name, w * (s.levEff[id] - l.start)]); });
-    if (C.energy) out.push(['Prix de l’énergie', -C.energy * (8 * (M_.energy || 0) + 0.8 * Math.max(0, -(s.ind.energie - (st.energie ?? 0.5))))]);
-    if (C.debt) out.push(['Dette publique dans son bilan', -1.5 * Math.max(0, s.debt / s.gdp - (s.debtRatio0 ?? s.debt / s.gdp)) - 0.08 * Math.max(0, (M_.rating || 0) - (M_.rating0 ?? 0))]);
-    const tr = CH_TRADE[C.sector]; if (tr) { if ((s.retal || []).some(x => x.sector === tr)) out.push(['Représailles commerciales', -0.15]); activeDeals(s).forEach(d => { const D_ = DEAL[d.id]; if (D_.get.sector === tr) out.push([D_.name, 0.12 * d.ramp]); if (D_.give.sector === tr) out.push([D_.name, -0.12 * d.ramp]); }); }
-    const sr = sectorStats(s).rows.find(x => x.id === C.sector); if (sr && sr.shortage > 0.002) out.push(['Pénurie de main-d’œuvre', -1.2 * sr.shortage]);
+    const k = { startup: 1, eti: 1.5, champion: 1.5, multi: 0.7, foreign: 1 }[f.stage];
+    out.push(['Santé de la filière', k * sectorDelta(s, f.sector)]);
+    out.push(['Impôt sur les sociétés', (f.stage === 'multi' ? -0.3 : -0.6) * pe(s, 'impot_societes')]);
+    Object.entries(f.policies || {}).forEach(([id, w]) => out.push([POL[id].name, w * pe(s, id)]));
+    Object.entries(f.levers || {}).forEach(([id, w]) => { const l = LEV[id]; if (l && s.levEff) out.push([l.name, w * (s.levEff[id] - l.start)]); });
+    if (f.energy) out.push(['Prix de l’énergie', -f.energy * (8 * (M_.energy || 0) + 0.8 * Math.max(0, -(s.ind.energie - (st.energie ?? 0.5))))]);
+    if (f.debt) out.push(['Dette publique dans son bilan', -1.5 * Math.max(0, s.debt / s.gdp - (s.debtRatio0 ?? s.debt / s.gdp)) - 0.08 * Math.max(0, (M_.rating || 0) - (M_.rating0 ?? 0))]);
+    const tr = CH_TRADE[f.sector];
+    if (tr && f.stage !== 'foreign') { if ((s.retal || []).some(x => x.sector === tr)) out.push(['Représailles commerciales', f.stage === 'multi' ? -0.2 : -0.15]); activeDeals(s).forEach(d => { const D_ = DEAL[d.id]; if (D_.get.sector === tr) out.push([D_.name, 0.12 * d.ramp]); if (D_.give.sector === tr) out.push([D_.name, -0.12 * d.ramp]); }); }
+    const sr = sectorStats(s).rows.find(x => x.id === f.sector); if (sr && sr.shortage > 0.002) out.push(['Pénurie de main-d’œuvre', (f.stage === 'startup' ? -2 : -1.2) * sr.shortage]);
+    if (f.stage === 'startup') out.push(['Accès au financement', 0.8 * (financing(s) - 0.5)]);
+    if (f.stage === 'multi' || f.world) out.push(['Demande mondiale', 0.15 * (M_.cycle || 0)]);
+    if (f.stage === 'foreign') { out.push(['Attractivité du pays', 0.8 * (attractiveness(s) - 0.5)]); if (s.rel && f.origin) out.push(['Relations avec son pays', 0.3 * (s.rel[f.origin] - 0.6)]); if ((s.retal || []).some(x => x.power === f.origin)) out.push(['Guerre commerciale avec son pays', -0.15]); }
     return out.filter(p => Math.abs(p[1]) > 0.003).map(([label, value]) => ({ label, value }));
   }
-  function champInit(s) { s.champ = Object.fromEntries(CHAMPIONS.map(C => [C.id, { h: 0.55, ev: null, cd: -99, owner: null, lost: 0 }])); }
-  function champTarget(s, C) { const own = s.champ[C.id].owner; return clamp(0.55 + champParts(s, C).reduce((a, p) => a + p.value, 0) + (own === 'etat' ? 0.05 : 0), 0.05, 0.95); }
-  function champRegion(s, C, v) { Object.entries(C.reg).forEach(([r, w]) => { s.regionTemp[r] = (s.regionTemp[r] || 0) + v * w * 2; }); }
-  function champTurn(s, report) {
-    if (!s.champ) champInit(s);
-    const ev = (kind, title, text) => (report.events = report.events || []).push({ kind, title, text, cost: 0 });
-    s.champFx = (s.champFx || []).filter(x => x.until > s.turn);
-    CHAMPIONS.forEach(C => {
-      const st = s.champ[C.id];
-      st.h = clamp(st.h + (champTarget(s, C) - st.h) * 0.2 + gauss(s) * 0.02, 0.02, 0.98);
-      const regs = Object.keys(C.reg).sort((a, b) => C.reg[b] - C.reg[a]).map(r => REGIONS.find(x => x.id === r).name);
-      const stateOwned = (C.state && s.levEff[C.state] >= 50) || st.owner === 'etat';
-      if (st.ev) {
-        if (s.turn < st.ev.until) return;
-        if (st.ev.kind === 'plan_social' || st.ev.kind === 'delocalisation') {
-          if (st.h >= 0.45) { log(s, 'bonus', `${C.name} renonce à ${st.ev.kind === 'plan_social' ? 'son plan social' : 'délocaliser'} : la situation s’est redressée.`); ev('champ_ok', `${C.name} renonce`, `Le groupe ${st.ev.kind === 'plan_social' ? 'suspend ses suppressions d’emplois' : 'garde ses usines dans le pays'}.`); champRegion(s, C, 0.02); }
-          else { const n = Math.round(C.jobs * (st.ev.kind === 'plan_social' ? 0.08 : 0.12)); st.lost += n; s.champFx.push({ label: `${C.name} : ${n} 000 emplois supprimés`, fx: { [C.ind]: -0.025, emploi: -0.004 }, until: s.turn + 12 }); champRegion(s, C, -0.03); if (s.actors) s.actors.syndicats.m -= 0.1;
-            log(s, 'crise', `${C.name} met son projet à exécution : ${n} 000 emplois supprimés (${regs.slice(0, 2).join(', ')}).`); ev('champ_ko', `${C.name} supprime ${n} 000 emplois`, `Les sites de ${regs.slice(0, 2).join(' et ')} sont touchés. Les syndicats appellent à manifester.`); }
-        }
-        st.ev = null; st.cd = s.turn; return;
-      }
-      if (s.turn - st.cd < 8) return;
-      if (st.h < 0.33 && !stateOwned) { st.ev = { kind: 'plan_social', since: s.turn, until: s.turn + 4 };
-        log(s, 'crise', `${C.name} annonce un plan social : des milliers d’emplois menacés (${regs.slice(0, 2).join(', ')}).`); ev('champ_plan', `Plan social chez ${C.name}`, `En difficulté, le groupe prévoit de supprimer des milliers d’emplois dans les régions ${regs.slice(0, 2).join(' et ')}. Il reste un an pour redresser la situation.`); champRegion(s, C, -0.015); }
-      else if (st.h < 0.48 && !stateOwned && pe(s, 'impot_societes') + (C.energy ? 4 * (s.macro.energy || 0) : 0) > 0.08 && rand(s) < 0.25) { st.ev = { kind: 'delocalisation', since: s.turn, until: s.turn + 4 };
-        log(s, 'crise', `${C.name} menace de délocaliser une partie de sa production, en dénonçant la fiscalité et le coût de l’énergie.`); ev('champ_deloc', `${C.name} menace de délocaliser`, `Le groupe donne un an au gouvernement pour améliorer ses conditions, faute de quoi il déménagera des usines à l’étranger.`); }
-      else if (C.target && st.h < 0.45 && !st.owner && !s.dilemma && rand(s) < 0.2) { s.dilemma = 'rachat_' + C.id; report.dilemma = s.dilemma; st.cd = s.turn; }
-      else if (C.id === 'aerostral' && st.h < 0.36 && !st.owner && !s.dilemma && rand(s) < 0.3) { s.dilemma = 'rachat_aerostral'; report.dilemma = s.dilemma; st.cd = s.turn; }
-      else if (st.h > 0.72 && rand(s) < 0.35) { st.cd = s.turn; s.champFx.push({ label: `${C.name} : contrats géants`, fx: { [C.ind]: 0.02, exportations: 0.01 }, until: s.turn + 6 }); champRegion(s, C, 0.03);
-        log(s, 'bonus', `${C.name} décroche des contrats géants et annonce des milliers d’embauches.`); ev('champ_win', `${C.name} embauche`, `Le groupe, en pleine forme, décroche des contrats géants : embauches en ${regs.slice(0, 2).join(' et ')}.`); }
-    });
+  function firmsInit(s) {
+    s.firms = FIRMS.map(F => ({ ...F, owner: null, h: 0.55, up: 0, down: 0, born: 0, ev: null, cd: -99, hist: [], dead: null }));
+    s.firmNews = []; s.firmHist = []; s.firmUid = 0;
+    s.firm0 = firmCounts(s);
   }
-  function champStats(s) {
-    if (!s.champ) return [];
-    return CHAMPIONS.map(C => { const st = s.champ[C.id]; return { ...C, h: st.h, ev: st.ev, owner: st.owner || ((C.state && s.levEff[C.state] >= 50) ? 'etat' : null), jobsNow: Math.round(C.jobs * (0.8 + 0.4 * st.h) - st.lost), parts: champParts(s, C).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 4),
-      regs: Object.entries(C.reg).sort((a, b) => b[1] - a[1]).map(([r]) => REGIONS.find(x => x.id === r).name) }; });
+  function firmCounts(s) {
+    const al = (s.firms || []).filter(f => !f.dead), n = st => al.filter(f => f.stage === st).length;
+    return { startup: n('startup'), eti: n('eti'), champion: n('champion'), multi: n('multi'), foreign: n('foreign'), foreignJobs: al.filter(f => f.stage === 'foreign').reduce((a, f) => a + f.jobs, 0), jobs: al.reduce((a, f) => a + f.jobs, 0) };
+  }
+  function firmRegion(s, f, v) { Object.entries(f.reg).forEach(([r, w]) => { s.regionTemp[r] = (s.regionTemp[r] || 0) + v * w * 2; }); }
+  const regNames = f => Object.keys(f.reg).sort((a, b) => f.reg[b] - f.reg[a]).map(r => REGIONS.find(x => x.id === r).name);
+  function pickWeighted(s, items) { const t = items.reduce((a, x) => a + Math.max(0, x[1]), 0); let r = rand(s) * t; return (items.find(x => (r -= Math.max(0, x[1])) <= 0) || items[0])[0]; }
+  function newFirmName(s, sector) { const n = FIRM_NAMES[sector] || FIRM_NAMES.industrie; const a = n[0][Math.floor(rand(s) * n[0].length)], b = n[1][Math.floor(rand(s) * n[1].length)]; return a + b; }
+  function firmsTurn(s, report) {
+    if (!s.firms) firmsInit(s);
+    const ev = (kind, title, text) => (report.events = report.events || []).push({ kind, title, text, cost: 0 });
+    const news = (f, tone, text, big) => { s.firmNews.unshift({ turn: s.turn, id: f.id, name: f.name, tone, text }); s.firmNews = s.firmNews.slice(0, 16); log(s, tone === 'bad' ? 'crise' : tone === 'good' ? 'bonus' : 'info', `${f.name} : ${text}`); if (big) ev('firm_' + tone, f.name, text); };
+    s.firmFx = (s.firmFx || []).filter(x => x.until > s.turn);
+    const fx = (label, o, turns) => s.firmFx.push({ label, fx: o, until: s.turn + turns });
+    const attr = attractiveness(s), fin = financing(s);
+    s.firms.filter(f => !f.dead).forEach(f => {
+      const target = clamp(0.55 + firmParts(s, f).reduce((a, p) => a + p.value, 0) + (f.owner === 'etat' ? 0.05 : 0), 0.02, 0.98);
+      f.h = clamp(f.h + (target - f.h) * 0.2 + gauss(s) * (f.stage === 'startup' ? 0.05 : 0.02), 0.02, 0.98);
+      f.jobs = Math.max(0.05, f.jobs * (1 + (f.h - 0.5) * { startup: 0.12, eti: 0.05, champion: 0.02, multi: 0.02, foreign: 0.03 }[f.stage]));
+      f.up = f.h > 0.62 ? f.up + 1 : 0; f.down = f.h < 0.3 ? f.down + 1 : 0;
+      f.hist = [...f.hist, Math.round(f.h * 100) / 100].slice(-16);
+      const regs = regNames(f), stateOwned = (f.state && s.levEff[f.state] >= 50) || f.owner === 'etat', big = f.stage === 'champion' || f.stage === 'multi';
+      // projets en cours : plan social ou délocalisation, tranchés au bout d'un an
+      if (f.ev) {
+        if (s.turn < f.ev.until) return;
+        if (f.h >= 0.45) { news(f, 'good', `renonce à ${f.ev.kind === 'plan_social' ? 'son plan social' : 'délocaliser'} : la situation s’est redressée.`, true); firmRegion(s, f, 0.02); }
+        else { const lost = f.jobs * (f.ev.kind === 'plan_social' ? 0.1 : 0.15); f.jobs -= lost; fx(`${f.name} : emplois supprimés`, { [SEC_IND[f.sector] || 'economie']: -0.02, emploi: -0.004 }, 12); firmRegion(s, f, -0.03); if (s.actors) s.actors.syndicats.m -= 0.1;
+          news(f, 'bad', `${f.ev.kind === 'plan_social' ? 'supprime' : 'délocalise'} ${nfmt(lost)} emplois (${regs.slice(0, 2).join(', ')}).`, true); }
+        f.ev = null; f.cd = s.turn; return;
+      }
+      if (s.turn - f.cd < 4) return;
+      if (f.stage === 'startup') {
+        if (f.down >= 2) { f.dead = s.turn; news(f, 'bad', 'fait faillite : la jeune pousse n’a pas trouvé ses clients ni ses financements.'); return; }
+        if (f.up >= 3 && fin < 0.42 && rand(s) < 0.3) { const o = pickWeighted(s, [['atlantique', 0.6], ['orient', 0.2], ['union', 0.2]]); f.stage = 'foreign'; f.origin = o; f.cd = s.turn; fx(`${f.name} rachetée`, { innovation: -0.006 }, 8);
+          news(f, 'bad', `prometteuse mais à court de financement, elle est rachetée par un géant de ${POW[o].name}.`, true); return; }
+        if (f.up >= 4 && fin >= 0.42 && f.jobs < 1.5) { f.jobs *= 1.6; f.cd = s.turn; f.up = 0; news(f, 'good', `lève des centaines de millions d’euros et accélère son développement.`); }
+        if (f.jobs >= 1.5) { f.stage = 'eti'; f.cd = s.turn; news(f, 'good', 'n’est plus une jeune pousse : elle devient une entreprise en croissance.', true); }
+        return;
+      }
+      if (f.stage === 'foreign') {
+        if ((f.down >= 2 || (attr < 0.38 && f.h < 0.45)) && rand(s) < 0.3) { f.dead = s.turn; fx(`Départ de ${f.name}`, { emploi: -0.004, economie: -0.003 }, 10); firmRegion(s, f, -0.025);
+          news(f, 'bad', `ferme ses sites et quitte le pays : ${nfmt(f.jobs)} emplois perdus (${regs.slice(0, 2).join(', ')}).`, true); return; }
+        if (f.up >= 4 && rand(s) < 0.4) { f.jobs *= 1.3; f.cd = s.turn; f.up = 0; firmRegion(s, f, 0.015); news(f, 'good', `agrandit ses sites et embauche (${regs[0]}).`); }
+        return;
+      }
+      if (f.rachat && f.h < 0.45 && !f.owner && !s.dilemma && rand(s) < 0.2) { s.dilemma = f.rachat; report.dilemma = s.dilemma; f.cd = s.turn; return; }
+      if (f.stage === 'eti') {
+        if (f.down >= 4) { f.dead = s.turn; fx(`Faillite de ${f.name}`, { emploi: -0.003, [SEC_IND[f.sector] || 'economie']: -0.01 }, 8); firmRegion(s, f, -0.02); news(f, 'bad', `fait faillite : ${nfmt(f.jobs)} emplois disparaissent.`, true); return; }
+        if (f.jobs >= 20 && f.up >= 4) { f.stage = 'champion'; f.cd = s.turn; f.up = 0; news(f, 'good', 'devient un champion national : un leader dans sa filière, qui exporte et entraîne ses sous-traitants.', true); return; }
+      }
+      if (f.stage === 'champion' && f.up >= 6 && f.h > 0.7 && rand(s) < 0.4) { f.stage = 'multi'; f.cd = s.turn; f.up = 0; fx(`${f.name} à la conquête du monde`, { exportations: 0.01 }, 12);
+        news(f, 'good', 'part à la conquête du monde : implantations à l’étranger, exportations en hausse, mais une partie des futurs emplois sera créée hors du pays.', true); return; }
+      if ((big || f.stage === 'eti') && f.h < 0.33 && !stateOwned) { f.ev = { kind: 'plan_social', since: s.turn, until: s.turn + 4 }; firmRegion(s, f, -0.015);
+        news(f, 'bad', `annonce un plan social dans ${regs.slice(0, 2).join(' et ')}. Il reste un an pour redresser sa situation.`, true); return; }
+      if (big && f.h < 0.48 && !stateOwned && pe(s, 'impot_societes') + (f.energy ? 4 * (s.macro.energy || 0) : 0) + (f.stage === 'multi' ? 0.05 : 0) > 0.08 && rand(s) < 0.25) { f.ev = { kind: 'delocalisation', since: s.turn, until: s.turn + 4 };
+        news(f, 'bad', 'menace de délocaliser une partie de sa production, en dénonçant la fiscalité et le coût de l’énergie. Décision dans un an.', true); return; }
+      if (big && f.h > 0.72 && rand(s) < 0.3) { f.cd = s.turn; fx(`${f.name} : contrats géants`, { [SEC_IND[f.sector] || 'economie']: 0.02, exportations: 0.01 }, 6); firmRegion(s, f, 0.03);
+        news(f, 'good', `décroche des contrats géants et embauche en ${regs.slice(0, 2).join(' et ')}.`, true); }
+    });
+    // naissances : jeunes pousses selon le financement et le dynamisme des entreprises
+    const alive = s.firms.filter(f => !f.dead);
+    if (alive.filter(f => f.stage === 'startup').length < 6 && rand(s) < clamp(0.25 + 1.5 * (fin - 0.5) + 1.0 * dI(s, 'entreprises'), 0.05, 0.6)) {
+      const sec = pickWeighted(s, ['numerique', 'pharma', 'energie', 'automobile', 'agriculture', 'aeronautique', 'finance', 'industrie'].map(x => [x, 0.4 + 3 * Math.max(-0.1, sectorDelta(s, x)) + (x === 'numerique' ? 0.5 * pe(s, 'tech') + 0.2 : 0) + (x === 'pharma' ? 0.5 * pe(s, 'pharma') : 0) + (x === 'energie' ? 0.4 * pe(s, 'renouvelables') : 0)]));
+      const reg = pickWeighted(s, REGIONS.map(r => [r.id, r.pop * (r.id === 'capitale' ? 2 : 1)]));
+      const f = { id: 'f' + (++s.firmUid), name: newFirmName(s, sec), sector: sec, stage: 'startup', jobs: 0.15 + rand(s) * 0.3, desc: `Jeune pousse née en ${quarterLabel(s.turn)}.`, reg: { [reg]: 1 }, owner: null, h: 0.5 + rand(s) * 0.15, up: 0, down: 0, born: s.turn, ev: null, cd: s.turn, hist: [], dead: null };
+      s.firms.push(f); news(f, 'info', `naît dans la filière ${secLabel(sec)} (${REGIONS.find(r => r.id === reg).name}).`);
+    }
+    // implantations étrangères : un pays attractif attire les usines et les centres de recherche
+    if (rand(s) < clamp((attr - 0.52) * 0.8, 0, 0.35)) {
+      const o = pickWeighted(s, ['atlantique', 'orient', 'union', 'sud'].map(p => [p, (s.rel ? s.rel[p] : 0.5) * (POW[p] ? POW[p].trade + 0.1 : 0.2)]));
+      const sec = pickWeighted(s, ['automobile', 'numerique', 'pharma', 'industrie', 'energie', 'aeronautique'].map(x => [x, 0.5 + 2 * Math.max(-0.1, sectorDelta(s, x)) + (x === 'automobile' ? 0.6 * pe(s, 'protectionnisme') : 0)]));
+      const reg = pickWeighted(s, REGIONS.map(r => [r.id, r.pop * (1 + (REGION_ECO[r.id].u0 > 8 ? 0.5 : 0))]));
+      const names = FOREIGN_NAMES[o] || ['Globex'];
+      const f = { id: 'f' + (++s.firmUid), name: names[Math.floor(rand(s) * names.length)] + ' ' + ({ automobile: 'Motors', numerique: 'Digital', pharma: 'Pharma', industrie: 'Industries', energie: 'Energy', aeronautique: 'Aero' }[sec]), sector: sec, stage: 'foreign', origin: o, jobs: 2 + rand(s) * 5, desc: `Site ouvert en ${quarterLabel(s.turn)} par un groupe de ${POW[o].name}.`, reg: { [reg]: 1 }, owner: null, h: 0.6, up: 0, down: 0, born: s.turn, ev: null, cd: s.turn, hist: [], dead: null };
+      s.firms.push(f); fx(`Implantation de ${f.name}`, { emploi: 0.003, economie: 0.002 }, 8); firmRegion(s, f, 0.025);
+      news(f, 'good', `s’implante : ${nfmt(f.jobs)} emplois (${REGIONS.find(r => r.id === reg).name}).`, true);
+    }
+    s.firms = s.firms.filter(f => !f.dead || s.turn - f.dead < 8);
+    s.firmHist = [...(s.firmHist || []), { turn: s.turn, attr, fin, ...firmCounts(s) }].slice(-40);
+  }
+  const secLabel = id => { const x = SECTORS.find(y => y.id === id); return x ? (x.short || x.name).toLowerCase() : id; };
+  const nfmt = k => k >= 1 ? Math.round(k) + ' 000' : Math.round(k * 1000) + '';
+  // ce que le tissu d'entreprises change au pays, durablement
+  function firmAggParts(s) {
+    if (!s.firms || !s.firm0) return [];
+    const c = firmCounts(s), c0 = s.firm0, out = [];
+    const big = (c.champion + c.multi) - (c0.champion + c0.multi);
+    if (big) { out.push(['exportations', 'Champions nationaux', 0.012 * big]); out.push(['innovation', 'Champions nationaux', 0.008 * big]); }
+    const fj = c.foreignJobs / Math.max(1, c0.foreignJobs) - 1;
+    if (Math.abs(fj) > 0.01) { out.push(['emploi', 'Entreprises étrangères implantées', 0.03 * fj]); out.push(['competitivite', 'Entreprises étrangères implantées', 0.02 * fj]); }
+    const st = c.startup + c.eti - c0.startup - c0.eti;
+    if (st) { out.push(['innovation', 'Jeunes pousses et entreprises en croissance', 0.004 * st]); out.push(['entreprises', 'Jeunes pousses et entreprises en croissance', 0.005 * st]); }
+    return out;
+  }
+  function firmStats(s) {
+    if (!s.firms) return [];
+    return s.firms.map(f => ({ ...f, stageName: STAGES[f.stage], owner: f.owner || ((f.state && s.levEff[f.state] >= 50) ? 'etat' : null), parts: f.dead ? [] : firmParts(s, f).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)), regs: regNames(f) }));
+  }
+  function firmEconomy(s) {
+    return { attr: attractiveness(s), attrParts: attractParts(s), fin: financing(s), finParts: financeParts(s), counts: firmCounts(s), counts0: s.firm0, hist: s.firmHist || [], news: s.firmNews || [] };
   }
   // --------------------------------------------------------------------------- grand dessein
   const INDUSTRY = ['industrie', 'automobile', 'aeronautique', 'pharma', 'energie'];
@@ -3133,7 +3231,7 @@
       parts: s => [['Impôt sur la fortune', Math.max(0, s.eff.impot_fortune - 0.3) * 1.2], ['Impôt sur les sociétés', Math.max(0, s.pol.impot_societes - 0.55) * 1.5], ['Concurrence fiscale des voisins', Math.max(0, taxGap(s)) * 3], ['Note de la dette', s.macro.rating >= 3 ? 0.15 : 0], ['Tension de fond', 0.08]] },
     { id: 'banque', name: 'Crise bancaire', warn: 'Des banques fragilisées', icon: 'finance', cd: 12, levers: ['finance', 'urbanisme'], cycle: -0.15,
       text: 'une grande banque vacille, le crédit se tarit, l’État doit la renflouer.', fx: { economie: -0.06, entreprises: -0.08, confiance: -0.04, finance: -0.12 }, cost: s => 80 * (1.2 - s.ind.finance),
-      parts: s => [['Solidité des banques', Math.max(0, 0.5 - s.ind.finance) * 2], ['Banque Hexagone fragilisée', s.champ ? Math.max(0, 0.4 - s.champ.hexabank.h) * 1.2 : 0], ['Bulle immobilière', Math.max(0, housingReal(s) / 100 - 1) * 1.2], ['Remontée des taux', s.macro.cb > (s.macro.cbPrev || 0.02) + 0.004 ? 0.15 : 0], ['Tension de fond', 0.05]] },
+      parts: s => [['Solidité des banques', Math.max(0, 0.5 - s.ind.finance) * 2], ['Banque Hexagone fragilisée', s.firms ? (f => f && !f.dead && f.stage !== 'foreign' ? Math.max(0, 0.4 - f.h) * 1.2 : 0)(s.firms.find(x => x.id === 'hexabank')) : 0], ['Bulle immobilière', Math.max(0, housingReal(s) / 100 - 1) * 1.2], ['Remontée des taux', s.macro.cb > (s.macro.cbPrev || 0.02) + 0.004 ? 0.15 : 0], ['Tension de fond', 0.05]] },
     { id: 'attentat', name: 'Attentat', warn: 'La menace terroriste est élevée', icon: 'surveillance', cd: 6, bg: 0.004, levers: ['surveillance', 'defense'], rally: 0.02,
       text: 'une attaque terroriste endeuille le pays. Le pays fait bloc, mais demande des comptes.', fx: { securite: -0.04, cohesion: -0.02, tourisme: -0.06 },
       parts: s => [['Renseignement', -0.6 * pe(s, 'surveillance')], ['Cohésion sociale', -0.5 * dI(s, 'cohesion')], ['Soldats engagés à l’étranger', 0.02 * lv(s, 'opex')], ['Relations avec l’Empire d’Orient', -0.3 * (s.rel.orient - (s.macro.relOrient0 ?? 0.5))], ['Défense', -0.15 * pe(s, 'defense')], ['Menace de fond', 0.38]] },
@@ -3958,7 +4056,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, champStats, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

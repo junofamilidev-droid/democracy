@@ -1569,14 +1569,39 @@
     { id: 'dette', name: 'Désendetter le pays', icon: 'budget', desc: 'Réduire la dette rapportée à la richesse : budget tenu, croissance, réformes.', metric: 'debtCut', unit: ' pt de dette en moins', goals: [4, 12], good: 1, cheap: ['fonction_publique', 'fraude', 'numerique'], groups: ['entrepreneurs', 'retraites'] },
     { id: 'pauvrete', name: 'Faire reculer la pauvreté', icon: 'egalite', desc: 'Moins de pauvres, moins d’écarts : minima sociaux, logement, école, emploi.', metric: 'povertyCut', unit: ' pt de pauvreté en moins', goals: [1, 2.5], good: 1, cheap: ['logement_social', 'chomage', 'creches', 'salaire_minimum'], groups: ['precaires', 'progressistes'] }
   ];
-  // Grands groupes nationaux : ce qui fait leur santé, où sont leurs sites, ce qui peut leur arriver
-  const CHAMPIONS = [
-    { id: 'voltia', name: 'Voltia', sector: 'energie', ind: 'energie', desc: 'Électricien historique, parc nucléaire et barrages.', jobs: 160, state: 'etat_energie', reg: { est: 0.25, vallee: 0.25, nord: 0.15, capitale: 0.15, montagnes: 0.2 }, policies: { nucleaire: 0.6, renouvelables: 0.2 } },
-    { id: 'mecanor', name: 'Mécanor', sector: 'automobile', ind: 'automobile', desc: 'Constructeur automobile, usines dans le Nord et l’Est.', jobs: 120, reg: { nord: 0.45, est: 0.4, ouest: 0.15 }, policies: { automobile: 0.6 }, energy: 0.6, levers: { gigafactories: 0.03, bonus_ve: 0.0002 } },
-    { id: 'aerostral', name: 'Aérostral', sector: 'aeronautique', ind: 'aeronautique', desc: 'Avionneur et motoriste, cœur de l’industrie du Midi.', jobs: 100, reg: { sud: 0.6, capitale: 0.2, ouest: 0.2 }, policies: { recherche: 0.4, defense: 0.3 } },
-    { id: 'hexabank', name: 'Banque Hexagone', sector: 'finance', ind: 'finance', desc: 'Première banque du pays, très exposée à la dette publique.', jobs: 80, state: 'etat_banque', reg: { capitale: 0.6, ouest: 0.2, sud: 0.2 }, policies: {}, debt: 1 },
-    { id: 'numeris', name: 'Numéris', sector: 'numerique', ind: 'tech', desc: 'Pépite du logiciel et de l’IA, convoitée par les géants étrangers.', jobs: 30, reg: { capitale: 0.7, sud: 0.3 }, policies: { tech: 0.6, startups: 0.4 }, target: true }
+  // Entreprises : le tissu de départ. stage : jeune pousse, croissance (ETI), champion national, multinationale, filiale étrangère
+  // reg : poids de chaque région dans ses emplois ; policies / levers : mesures qui l'aident ; energy : sensibilité au prix de l'énergie
+  const FIRMS = [
+    { id: 'voltia', name: 'Voltia', sector: 'energie', stage: 'champion', jobs: 160, state: 'etat_energie', desc: 'Électricien historique, parc nucléaire et barrages.', reg: { est: 0.25, vallee: 0.25, nord: 0.15, capitale: 0.15, montagnes: 0.2 }, policies: { nucleaire: 0.6, renouvelables: 0.2 } },
+    { id: 'mecanor', name: 'Mécanor', sector: 'automobile', stage: 'champion', jobs: 120, desc: 'Constructeur automobile, usines dans le Nord et l’Est.', reg: { nord: 0.45, est: 0.4, ouest: 0.15 }, policies: { automobile: 0.6 }, energy: 0.6, levers: { gigafactories: 0.03, bonus_ve: 0.0002 } },
+    { id: 'aerostral', name: 'Aérostral', sector: 'aeronautique', stage: 'champion', jobs: 100, desc: 'Avionneur et motoriste, cœur de l’industrie du Midi.', reg: { sud: 0.6, capitale: 0.2, ouest: 0.2 }, policies: { recherche: 0.4, defense: 0.3 }, rachat: 'rachat_aerostral' },
+    { id: 'hexabank', name: 'Banque Hexagone', sector: 'finance', stage: 'champion', jobs: 80, state: 'etat_banque', desc: 'Première banque du pays, très exposée à la dette publique.', reg: { capitale: 0.6, ouest: 0.2, sud: 0.2 }, debt: 1 },
+    { id: 'luxea', name: 'Luxéa', sector: 'industrie', stage: 'multi', jobs: 60, desc: 'Maison de luxe et de cosmétiques, présente dans le monde entier.', reg: { capitale: 0.5, ouest: 0.2, littoral: 0.3 }, world: 1 },
+    { id: 'agrimonde', name: 'Agrimonde', sector: 'agriculture', stage: 'multi', jobs: 70, desc: 'Géant de l’agroalimentaire : laiterie, céréales, vins.', reg: { vallee: 0.4, ouest: 0.35, nord: 0.25 }, policies: { agriculture: 0.4 }, world: 1 },
+    { id: 'numeris', name: 'Numéris', sector: 'numerique', stage: 'eti', jobs: 30, desc: 'Pépite du logiciel et de l’intelligence artificielle, convoitée à l’étranger.', reg: { capitale: 0.7, sud: 0.3 }, policies: { tech: 0.6, startups: 0.4 }, rachat: 'rachat_numeris' },
+    { id: 'forges', name: 'Forges de l’Est', sector: 'industrie', stage: 'eti', jobs: 14, desc: 'Aciers spéciaux et pièces forgées, grosse consommatrice d’énergie.', reg: { est: 0.7, nord: 0.3 }, energy: 1 },
+    { id: 'pharmavie', name: 'Pharmavie', sector: 'pharma', stage: 'eti', jobs: 12, desc: 'Laboratoire de médicaments génériques et de vaccins.', reg: { capitale: 0.4, est: 0.3, sud: 0.3 }, policies: { pharma: 0.6 } },
+    { id: 'batir', name: 'Bâtir Ensemble', sector: 'btp', stage: 'eti', jobs: 25, desc: 'Groupe de construction et de travaux publics.', reg: { capitale: 0.3, sud: 0.25, ouest: 0.25, littoral: 0.2 }, policies: { infrastructures: 0.5, logement_social: 0.4 } },
+    { id: 'helios', name: 'Hélios Batteries', sector: 'automobile', stage: 'startup', jobs: 1.2, desc: 'Jeune pousse des batteries pour voitures électriques.', reg: { nord: 0.7, est: 0.3 }, policies: { automobile: 0.4 }, levers: { gigafactories: 0.04 } },
+    { id: 'quantix', name: 'Quantix', sector: 'numerique', stage: 'startup', jobs: 0.4, desc: 'Calcul quantique et intelligence artificielle.', reg: { capitale: 0.8, sud: 0.2 }, policies: { recherche: 0.6, tech: 0.3 } },
+    { id: 'bionova', name: 'BioNova', sector: 'pharma', stage: 'startup', jobs: 0.3, desc: 'Biotechnologies contre les cancers.', reg: { capitale: 0.5, sud: 0.5 }, policies: { recherche: 0.5, pharma: 0.4 }, levers: { biotech: 0.08 } },
+    { id: 'atlcloud', name: 'Atlantica Cloud', sector: 'numerique', stage: 'foreign', origin: 'atlantique', jobs: 8, desc: 'Centres de données d’un géant américain du numérique.', reg: { capitale: 0.6, nord: 0.4 } },
+    { id: 'dragon', name: 'Dragon Motors', sector: 'automobile', stage: 'foreign', origin: 'orient', jobs: 6, desc: 'Usine de voitures électriques d’un constructeur de l’Empire d’Orient.', reg: { nord: 0.6, est: 0.4 } },
+    { id: 'rhein', name: 'Rheinchemie', sector: 'industrie', stage: 'foreign', origin: 'union', jobs: 10, desc: 'Sites chimiques d’un groupe de l’Union continentale.', reg: { est: 0.6, vallee: 0.4 }, energy: 0.8 }
   ];
+  // pour baptiser les entreprises qui naissent en cours de partie
+  const FIRM_NAMES = {
+    numerique: [['Data', 'Cyber', 'Algo', 'Neuro', 'Pixel', 'Logi'], ['nova', 'mind', 'tech', 'flow', 'sens', 'lab']],
+    pharma: [['Bio', 'Gen', 'Cell', 'Medi', 'Immu', 'Thera'], ['vie', 'nova', 'cure', 'pharm', 'gen', 'lab']],
+    energie: [['Sol', 'Hydro', 'Eol', 'Atom', 'Volt', 'Therm'], ['ia', 'gen', 'watt', 'is', 'tek', 'ar']],
+    automobile: [['Électr', 'Moto', 'Auto', 'Batt', 'Roul', 'Mobi'], ['ia', 'lis', 'gen', 'ix', 'on', 'eo']],
+    aeronautique: [['Aéro', 'Astr', 'Orbi', 'Ciel', 'Avi', 'Spat'], ['nov', 'al', 'is', 'ys', 'ia', 'tek']],
+    industrie: [['Indu', 'Méca', 'Fab', 'Robo', 'Chimi', 'Mat'], ['ris', 'tek', 'nov', 'ia', 'lux', 'is']],
+    agriculture: [['Agri', 'Terr', 'Vert', 'Bio', 'Graine', 'Ferm'], ['tech', 'is', 'avenir', 'nov', 'ia', 'lab']],
+    finance: [['Fin', 'Pay', 'Crédi', 'Assu', 'Bank', 'Cap'], ['tek', 'nova', 'lis', 'ix', 'ia', 'up']],
+    tourisme: [['Voya', 'Séjour', 'Rivi', 'Escal', 'Hôtel', 'Côt'], ['go', 'ia', 'is', 'up', 'nov', 'eo']]
+  };
+  const FOREIGN_NAMES = { atlantique: ['Atlantica', 'Westcore', 'Libertas', 'Pioneer'], orient: ['Dragon', 'Empire', 'Jade', 'Orient'], union: ['Rhein', 'Kontinental', 'Alpen', 'Nord'], sud: ['Sul', 'Mercado', 'Andes', 'Sahel'] };
   // Préoccupations des électeurs : les sujets sur lesquels on vous juge, et ce qui les fait monter
   const ISSUES = [
     { id: 'pouvoir_achat', name: 'Pouvoir d’achat', inds: ['pouvoir_achat'], base: 0.2, icon: 'pouvoir_achat' },
@@ -1830,7 +1855,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { ACTORS, DESSEINS, CHAMPIONS, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
