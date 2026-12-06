@@ -1190,3 +1190,9 @@ button.tt-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
 .np-col h5 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid #1A1712; padding-bottom: 3px; }
 .np-history .np-list li span { min-width: 0; }
 @media (max-width: 760px) { .np-cols.two { grid-template-columns: minmax(0, 1fr); } }
+button.pw-trade { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; font-size: .74rem; font-weight: 600; text-decoration: none; }
+.pw-trade.warn { color: var(--warn); }
+.seg-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.seg-b { border: 1px solid var(--line); background: var(--surface-2); color: inherit; font: inherit; font-size: .8rem; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+.seg-b.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.why-row.as-btn { width: 100%; border: 0; border-bottom: 1px dashed var(--line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }

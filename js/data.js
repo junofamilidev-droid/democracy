@@ -1557,17 +1557,17 @@
     sud: { sectors: ['agri', 'industrie'], why: 'droits de douane, accords suspendus' }
   };
   const TRADE_DEALS = [
-    { id: 'atl_agri', power: 'atlantique', name: 'Accord transatlantique', give: { sector: 'agri', label: 'Ouvrir votre marché agricole (bœuf, céréales, soja)', imp: 9 }, get: { sector: 'aeronautique', label: 'Commandes d’avions et fin de leurs taxes sur le luxe', exp: 11 },
+    { id: 'atl_agri', host: 'agriculture', short: 'agriculture contre aéronautique', power: 'atlantique', name: 'Accord transatlantique', give: { sector: 'agri', label: 'Ouvrir votre marché agricole (bœuf, céréales, soja)', imp: 9 }, get: { sector: 'aeronautique', label: 'Commandes d’avions et fin de leurs taxes sur le luxe', exp: 11 },
       ind: { agriculture: -0.04, aeronautique: 0.03, industrie: 0.01, environnement: -0.008 }, grp: { ruraux: -0.12, ecologistes: -0.06, entrepreneurs: 0.06 }, rel: { atlantique: 0.1 } },
-    { id: 'atl_num', power: 'atlantique', name: 'Accord sur le numérique', give: { sector: 'numerique', label: 'Libre circulation des données et des plateformes américaines', imp: 7 }, get: { sector: 'automobile', label: 'Fin de leurs droits de douane sur vos voitures', exp: 6 },
+    { id: 'atl_num', host: 'tech', short: 'données contre automobile', power: 'atlantique', name: 'Accord sur le numérique', give: { sector: 'numerique', label: 'Libre circulation des données et des plateformes américaines', imp: 7 }, get: { sector: 'automobile', label: 'Fin de leurs droits de douane sur vos voitures', exp: 6 },
       ind: { tech: -0.03, automobile: 0.03, libertes: -0.01 }, grp: { progressistes: -0.06, ouvriers: 0.04, entrepreneurs: 0.02 }, rel: { atlantique: 0.08 } },
-    { id: 'ori_auto', power: 'orient', name: 'Partenariat avec l’Empire d’Orient', give: { sector: 'automobile', label: 'Ouvrir votre marché à ses voitures électriques', imp: 8 }, get: { sector: 'energie', label: 'Gaz à prix garanti et débouchés pour le luxe', exp: 7 },
+    { id: 'ori_auto', host: 'automobile', short: 'voitures électriques contre gaz', power: 'orient', name: 'Partenariat avec l’Empire d’Orient', give: { sector: 'automobile', label: 'Ouvrir votre marché à ses voitures électriques', imp: 8 }, get: { sector: 'energie', label: 'Gaz à prix garanti et débouchés pour le luxe', exp: 7 },
       ind: { automobile: -0.05, energie: 0.03, industrie: 0.01, pouvoir_achat: 0.01 }, grp: { ouvriers: -0.07, conservateurs: -0.04, entrepreneurs: 0.03 }, rel: { orient: 0.12, atlantique: -0.05, union: -0.03 } },
-    { id: 'sud_agri', power: 'sud', name: 'Accord avec l’Alliance du Sud', give: { sector: 'agri', label: 'Ouvrir votre marché agricole (sucre, volaille, viande)', imp: 6 }, get: { sector: 'industrie', label: 'Contrats d’équipements, de trains et de centrales', exp: 9 },
+    { id: 'sud_agri', host: 'agriculture', short: 'agriculture contre équipements', power: 'sud', name: 'Accord avec l’Alliance du Sud', give: { sector: 'agri', label: 'Ouvrir votre marché agricole (sucre, volaille, viande)', imp: 6 }, get: { sector: 'industrie', label: 'Contrats d’équipements, de trains et de centrales', exp: 9 },
       ind: { agriculture: -0.04, industrie: 0.03, environnement: -0.01 }, grp: { ruraux: -0.1, ecologistes: -0.05, ouvriers: 0.03, entrepreneurs: 0.04 }, rel: { sud: 0.12 } },
-    { id: 'sud_pharma', power: 'sud', name: 'Accord sur la santé', give: { sector: 'pharma', label: 'Licences sur vos médicaments pour qu’ils y produisent des génériques', imp: 3 }, get: { sector: 'agri', label: 'Débouchés pour vos céréales, vins et produits laitiers', exp: 6 },
+    { id: 'sud_pharma', host: 'pharma', short: 'licences contre débouchés agricoles', power: 'sud', name: 'Accord sur la santé', give: { sector: 'pharma', label: 'Licences sur vos médicaments pour qu’ils y produisent des génériques', imp: 3 }, get: { sector: 'agri', label: 'Débouchés pour vos céréales, vins et produits laitiers', exp: 6 },
       ind: { medicaments: -0.03, agriculture: 0.03 }, grp: { ruraux: 0.07, entrepreneurs: -0.03, progressistes: 0.03 }, rel: { sud: 0.1 } },
-    { id: 'uni_marches', power: 'union', name: 'Union des marchés de capitaux', give: { sector: 'industrie', label: 'Ouvrir vos marchés publics aux entreprises de l’Union', imp: 5 }, get: { sector: 'finance', label: 'Vos banques et assureurs partout dans l’Union', exp: 6 },
+    { id: 'uni_marches', host: 'infrastructures', short: 'marchés publics contre banques', power: 'union', name: 'Union des marchés de capitaux', give: { sector: 'industrie', label: 'Ouvrir vos marchés publics aux entreprises de l’Union', imp: 5 }, get: { sector: 'finance', label: 'Vos banques et assureurs partout dans l’Union', exp: 6 },
       ind: { finance: 0.03, industrie: -0.01 }, grp: { ouvriers: -0.04, entrepreneurs: 0.04 }, rel: { union: 0.08 } }
   ];
   // Filières : emplois (millions), salaire net moyen (€/mois), indicateur qui les porte, et répartition des emplois entre régions
@@ -1678,6 +1678,11 @@
       tension: s => 0.18 * pos0(lv0(s, 'age')) + 0.15 * pos0(lv0(s, 'duree')) + 0.4 * pos0(lv0(s, 'indemnites')) + 1.5 * pos0(REF(s, 'droit_travail') - s.pol.droit_travail) + 1.5 * pos0(REF(s, 'chomage') - s.pol.chomage) + 1.2 * moodDrop(s, 'ouvriers'),
       damage: { economie: -0.05, industrie: -0.03, exportations: -0.02, energie: -0.02 }, annoy: { entrepreneurs: -0.06, classeMoyenne: -0.03 }, concede: { money: -5, pol: { salaire_minimum: 0.1 } } }
   ];
+  // chaque accord est un réglage de la filière qu'il ouvre : il passe au Parlement comme une loi, et ses effets montent en un an
+  const POWER_NAMES = { union: 'l’Union', atlantique: 'la Fédération atlantique', orient: 'l’Empire d’Orient', sud: 'l’Alliance du Sud' };
+  TRADE_DEALS.forEach(d => LEVERS.push({ id: 'deal_' + d.id, host: d.host, deal: d.id, name: `Accord avec ${POWER_NAMES[d.power]} : ${d.short}`, toggle: true, min: 0, max: 1, step: 1, start: 0, span: 1, pc: 8, lag: 0.25, axis: { econ: 0.4 },
+    desc: `Vous cédez : ${d.give.label.charAt(0).toLowerCase() + d.give.label.slice(1)}. Vous obtenez : ${d.get.label.charAt(0).toLowerCase() + d.get.label.slice(1)}. Un accord en vigueur apaise aussi les tensions commerciales avec ce partenaire.`,
+    fx: d.ind, grp: d.grp, rel: d.rel }));
   MOVEMENTS.forEach(m => DILEMMAS.push({ id: 'mvt_' + m.id, forced: true, title: m.title, text: m.text, movement: m.id,
     options: [
       { label: 'Céder', hint: `${m.concede.money} Md€ et une concession durable`, fx: { money: m.concede.money, pol: m.concede.pol, grp: { [m.group]: 0.12 }, strike: 'end' } },

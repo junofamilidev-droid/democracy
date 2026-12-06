@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v25';
+  const SAVE_KEY = 'mandat-save-v26';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -231,7 +231,7 @@
       ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
-        ${(S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).map(x => `<button class="sit-chip bad" data-action="open-power" data-id="${x.power}">${I('exportations')}<span>Guerre commerciale : ${esc(D.POWERS.find(p => p.id === x.power).name)}</span></button>`).join('')}
+        ${(S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="protectionnisme">${I('exportations')}<span>Guerre commerciale : ${esc(D.POWERS.find(p => p.id === x.power).name)}</span></button>`).join('')}
         ${use >= 0.9 ? `<button class="sit-chip ${use > 1 ? 'bad' : 'warn'}" data-action="open-stat" data-id="secteurs.absorption" title="Part de la capacité du bâtiment et des travaux publics prise par vos investissements">${I('infrastructures')}<span>${use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins'} : ${pct(use)}</span></button>` : ''}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
         ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
@@ -381,9 +381,33 @@
   function sectorBlock() {
     const ss = M.sectorStats(S);
     return `<div><div class="label">Emplois par filière</div>
-      <div class="sec-table">${ss.rows.slice().sort((a, b) => b.jobs - a.jobs).map(r => `<button class="sec-row" ${sectorTarget(r)} title="Salaire net moyen : ${nf0.format(r.wage)} €/mois">
+      <div class="sec-table">${ss.rows.slice().sort((a, b) => b.jobs - a.jobs).map(r => `<button class="sec-row" data-action="open-sector" data-id="${r.id}" title="Salaire net moyen : ${nf0.format(r.wage)} €/mois">
         <span>${esc(r.short)}</span><span class="num">${jobsFmt(r.jobs)}</span><span class="num small ${toneOf(r.jobs - r.jobs0)}">${deltaJobs(r.jobs - r.jobs0)}</span>${r.level === 'facile' ? '<span></span>' : `<span class="pill sm ${LEVEL[r.level][1]}">${LEVEL[r.level][0]}</span>`}</button>`).join('')}</div>
       <p class="small muted">Depuis le début du mandat. Quand le chômage est bas, les filières qui grandissent manquent de bras : leur croissance ralentit et les salaires montent. Former (apprentissage, universités), ouvrir des titres de séjour ou sélectionner l’immigration desserre l’étau.</p></div>`;
+  }
+  // une filière en détail : emplois, salaires, recrutement, commerce, régions, et ce qui la fait bouger
+  const SEC_TRADE = { agriculture: 'agri', industrie: 'industrie', automobile: 'automobile', aeronautique: 'aeronautique', pharma: 'pharma', energie: 'energie', numerique: 'numerique', tourisme: 'tourisme', finance: 'finance' };
+  const SEC_LEVERS = { energie: ['nucleaire', 'renouvelables', 'automobile', 'transports'], btp: ['infrastructures', 'urbanisme', 'logement_social', 'apprentissage'], public: ['fonction_publique', 'hopital', 'ecoles'], services: ['tva', 'salaire_minimum', 'impot_societes'] };
+  function sectorSheet(id) {
+    const ss = M.sectorStats(S), r = ss.rows.find(x => x.id === id); if (!r) return '';
+    const sec = D.SECTORS.find(x => x.id === id), re = M.regionEco(S), uNat = ss.u * 100;
+    const tr = SEC_TRADE[id] ? M.tradeSectors(S).find(x => x.id === SEC_TRADE[id]) : null;
+    const fig = r.ind ? M.figures(S).find(f => f.ind === r.ind) : null;
+    const parts = fig ? (fig.parts || []).filter(p => Math.abs(p.value) > 1e-3).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 6) : [];
+    const regs = D.REGIONS.map((rg, k) => ({ rg, k, here: sec.reg[k], share: (r.jobs * sec.reg[k]) / re[k].jobs, u: re[k].u })).sort((a, b) => b.here - a.here).slice(0, 4);
+    const levers = SEC_LEVERS[id] || (fig && fig.levers) || [];
+    const en = id === 'energie' ? M.energyImports(S) : null, el = id === 'energie' ? M.elecFlows(S) : null;
+    return `<div class="sheet-head"><span class="sheet-icon">${I(r.ind || (id === 'btp' ? 'infrastructures' : id === 'public' ? 'fonction_publique' : 'economie'))}</span><div><div class="label">Filière</div><h2>${esc(r.name)}</h2></div></div>
+      <div class="facts"><div><span class="label">Emplois</span><b>${jobsFmt(r.jobs)}</b><small class="${toneOf(r.jobs - r.jobs0)}">${deltaJobs(r.jobs - r.jobs0)} depuis le début</small></div>
+        <div><span class="label">Salaire net moyen</span><b>${nf0.format(r.wage)} €</b><small>${sign((r.wage / r.wage0 - 1) * 100, v => nf1.format(v))} % depuis le début</small></div>
+        <div><span class="label">Recrutement</span><b class="${LEVEL[r.level][1]}">${LEVEL[r.level][0]}</b><small>${r.level === 'facile' ? (ss.tight > 0 ? 'le marché du travail se tend' : `chômage national ${nf1.format(uNat)} %`) : 'les bras manquent : croissance freinée, salaires en hausse'}</small></div>
+        ${tr ? `<div><span class="label">Commerce extérieur</span><b class="${toneOf(tr.bal)}">${sign(tr.bal, v => nf0.format(v))} Md€</b><small>${nf0.format(tr.exp)} vendus, ${nf0.format(tr.imp)} achetés par an</small></div>` : ''}</div>
+      ${en ? `<div class="nuance">${I('energie')}<span><b>D’où vient le déficit énergétique</b> : gaz ${nf0.format(en.gas)} Md€ (chauffage, industrie, centrales : il baisse quand vous produisez plus d’électricité que le pays n’en consomme), pétrole ${nf0.format(en.oil)} Md€ (voitures et camions : il ne baisse qu’avec les voitures électriques, les transports publics et la taxe carbone). Électricité vendue aux voisins : ${nf0.format(el.revenue)} Md€${el.surplus > 0 && el.vol < el.surplus ? ', limitée par ce que les voisins peuvent acheter' : ''}.</span></div>` : ''}
+      ${tr && (tr.taxed.length || tr.deals.length) ? `<div class="nuance ${tr.taxed.length ? 'on' : ''}">${I('globe')}<span>${tr.taxed.length ? `<b>Représailles</b> : ${tr.taxed.map(p => esc(D.POWERS.find(x => x.id === p).name)).join(', ')} taxe ses exportations. ` : ''}${tr.deals.length ? `<b>Accords en vigueur</b> : ${tr.deals.map(d => esc(M.DEAL[d].name)).join(', ')}.` : ''}</span></div>` : ''}
+      <div><div class="label">Les régions qui en vivent</div><div class="why">${regs.map(x => `<button class="why-row as-btn" data-action="explain-reg" data-id="${x.rg.id}"><span class="why-l">${esc(x.rg.name)}</span><b class="num">${pct(x.here)} de la filière</b><span class="why-sub"><span>${pct(x.share)} des emplois de la région</span><span>chômage régional <b class="${x.u > uNat + 1.5 ? 'bad' : x.u < uNat - 1 ? 'good' : ''}">${nf1.format(x.u)} %</b></span></span></button>`).join('')}</div></div>
+      ${parts.length ? `<div><div class="label">Ce qui la fait bouger depuis le début du mandat</div><div class="why">${parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value * (fig.good || 1))}">${figDeltaFmt(fig, p.value)}</b></div>`).join('')}</div><p class="small muted">Effet sur « ${esc(fig.label.toLowerCase())} ». <button class="link" data-action="open-fig" data-id="${fig.id}">Voir le détail</button></p></div>` : ''}
+      ${id === 'btp' ? `<p class="small"><button class="link" data-action="open-stat" data-id="secteurs.capacite">Capacité des chantiers et comment l’augmenter</button></p>` : ''}
+      ${levers.length ? `<div><div class="label">Vos leviers</div>${polButtons(levers)}</div>` : ''}`;
   }
   // dix barres, du dixième le plus modeste au plus aisé ; valeurs signées autour de zéro
   function decBars(vals, fmt, opts = {}) {
@@ -713,6 +737,10 @@
     if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${esc(M.fmtPol(id, p.perverse.from))}</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
     if (M.SVC[id]) { const st = S.svc[id], f = M.svcFunding(S, id), f2 = to / p.start * M.catF(S, p.cat);
       notes.push(`<div class="nuance ${st < 0.9 || f < st - 0.03 ? 'on' : ''}">${I('hourglass')}<span><b>État réel du service : ${pct(st)}</b> (financé pour ${pct(f)}${Math.abs(to - cur) > 1e-9 ? `, ${pct(f2)} avec ce budget` : ''}). ${f < st - 0.02 ? 'Sous-financé, il tient encore sur ses réserves, mais il se dégrade, de plus en plus vite sous 85 %, jusqu’à l’effondrement possible.' : f > st + 0.02 ? 'Il se reconstruit lentement : recruter et former prend des années, et coûte cher.' : 'Le budget couvre ses besoins.'}</span></div>`); }
+    if (['protectionnisme', 'tech', 'automobile'].includes(id)) {
+      const rows = Object.keys(D.RETALIATION).map(pid => ({ pid, v: M.provocation(S, pid), rt: (S.retal || []).filter(x => x.power === pid) })).filter(x => x.v > 0.04 || x.rt.length);
+      if (rows.length || id === 'protectionnisme') notes.push(`<div class="nuance ${rows.some(x => x.rt.length || x.v > 0.12) ? 'on' : ''}">${I('globe')}<span><b>Réactions de vos partenaires</b> : ${rows.length ? rows.map(x => `${esc(D.POWERS.find(p => p.id === x.pid).name)} ${x.rt.length ? `<b class="bad">taxe votre ${x.rt.map(r => esc(M.TS_NAME[r.sector])).join(' et ')}</b>` : x.v > 0.12 ? '<b class="bad">prête à riposter</b>' : '<b class="warn">s’agace</b>'}`).join(' · ') : 'aucune tension pour l’instant'}. Droits de douane, taxe sur le numérique ou surtaxe sur les voitures importées les poussent à taxer vos filières exportatrices ; un accord commercial en vigueur avec eux apaise les tensions.</span></div>`);
+    }
     if (M.INVEST.includes(id)) { const ab = M.investExtra(S) / M.investCapacity(S);
       notes.push(`<div class="nuance ${ab > 1 ? 'on' : ''}">${I('alert')}<span><b>Rendements décroissants</b> : les premiers milliards rapportent beaucoup, les suivants de moins en moins. Chantiers : <b>${pct(ab)}</b> de leur capacité (${nf0.format(M.investCapacity(S))} Md€/an)${ab > 1 ? ' : au-delà de 100 %, les coûts flambent, une partie de l’argent est gaspillée et l’inflation monte.' : '.'} <button class="link" data-action="open-stat" data-id="secteurs.capacite">Augmenter la capacité</button></span></div>`); }
     M.synergiesOf(S, id).forEach(sy => notes.push(`<div class="nuance ${sy.value < -0.05 ? 'on' : ''}">${I('link')}<span><b>${esc(sy.names[sy.value >= 0 ? 0 : 1])}</b> ${Math.abs(sy.value) < 0.03 ? '<span class="muted">(sans effet pour l’instant)</span>' : `<span class="num ${sy.value >= 0 ? 'good' : 'bad'}">${sy.value >= 0 ? '+' : '−'}${Math.round(Math.abs(sy.value) * 100)} %</span>`} : ${esc(sy.desc)}</span></div>`));
@@ -856,7 +884,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'power' ? powerSheet(id) : type === 'concerns' ? concernsSheet() : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1439,12 +1467,13 @@
     let g = '';
     cells.forEach(c => {
       const k = byLetter[c.ch];
-      g += `<polygon points="${poly(c.cx, c.cy)}" fill="${supportColor(values[k])}" class="hex ${opt.small ? '' : 'hex-btn'}" ${opt.small ? '' : `data-action="explain-reg" data-id="${D.REGIONS[k].id}"`}><title>${esc(D.REGIONS[k].name)} : ${nf0.format(values[k] * 100)} %</title></polygon>`;
+      const col = opt.color ? opt.color(values[k]) : supportColor(values[k]), fv = opt.fmt ? opt.fmt(values[k]) : nf0.format(values[k] * 100) + ' %';
+      g += `<polygon points="${poly(c.cx, c.cy)}" fill="${col}" class="hex ${opt.small ? '' : 'hex-btn'}" ${opt.small ? '' : `data-action="explain-reg" data-id="${D.REGIONS[k].id}"`}><title>${esc(D.REGIONS[k].name)} : ${esc(fv)}</title></polygon>`;
     });
     if (!opt.small) D.REGIONS.forEach((rg, k) => {
       const cs = cells.filter(c => c.ch === rg.letter);
       const cx = cs.reduce((a, c) => a + c.cx, 0) / cs.length, cy = cs.reduce((a, c) => a + c.cy, 0) / cs.length;
-      g += `<g class="hex-lab" pointer-events="none"><text x="${cx}" y="${cy - 2}" text-anchor="middle">${esc(rg.name)}</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" class="v">${pct(values[k])}</text></g>`;
+      g += `<g class="hex-lab" pointer-events="none"><text x="${cx}" y="${cy - 2}" text-anchor="middle">${esc(rg.name)}</text><text x="${cx}" y="${cy + 14}" text-anchor="middle" class="v">${opt.fmt ? esc(opt.fmt(values[k])) : pct(values[k])}</text></g>`;
     });
     return `<svg class="hexmap ${opt.small ? 'small' : ''}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Carte des régions : soutien au gouvernement">${g}</svg>`;
   }
@@ -1452,10 +1481,15 @@
     const pl = M.poll(S);
     const V = M.voters(S.seed);
     const rows = D.REGIONS.map((rg, k) => ({ rg, k, v: pl.byRegion[k], pop: V.regionShare[k], boost: (S.regionTemp || {})[rg.id] || 0 })).sort((a, b) => b.v - a.v);
+    const mode = ui.mapMode || 'vote', re = M.regionEco(S), uNat = M.econStats(S).unemployment * 100;
+    const MODES = { vote: ['Vote', 'part des électeurs prêts à voter pour vous'], chomage: ['Chômage', 'taux de chômage (vert : sous la moyenne nationale)'], logement: ['Logement', 'prix des logements, 100 au début du mandat'], services: ['Services publics', 'état des services publics, 100 % au départ'] };
+    const vals = mode === 'vote' ? pl.byRegion : re.map(x => mode === 'chomage' ? x.u : mode === 'logement' ? x.price : x.svc);
+    const mapOpt = mode === 'vote' ? {} : mode === 'chomage' ? { color: v => supportColor(0.5 - (v - uNat) / 12), fmt: v => nf1.format(v) + ' %' } : mode === 'logement' ? { color: v => supportColor(0.5 - (v - 100) / 60), fmt: v => nf0.format(v) } : { color: v => supportColor(0.5 + (v - 1) * 2), fmt: v => pct(v) };
     return `<div class="page"><div class="cols">
-      <section class="panel"><div class="panel-head"><h3>Le pays, région par région</h3><p>Couleur : part des électeurs prêts à voter pour vous. Cliquez sur une région.</p></div>
-        ${hexMap(pl.byRegion)}
-        <div class="legend"><span><i style="background:${supportColor(0.3)}"></i>Hostile</span><span><i style="background:${supportColor(0.45)}"></i>Plutôt contre</span><span><i style="background:${supportColor(0.55)}"></i>Plutôt pour</span><span><i style="background:${supportColor(0.7)}"></i>Acquise</span></div>
+      <section class="panel"><div class="panel-head"><h3>Le pays, région par région</h3><p>Couleur : ${MODES[mode][1]}. Cliquez sur une région.</p></div>
+        <div class="seg-row">${Object.entries(MODES).map(([k, m]) => `<button class="seg-b ${k === mode ? 'on' : ''}" data-action="map-mode" data-id="${k}">${m[0]}</button>`).join('')}</div>
+        ${hexMap(vals, mapOpt)}
+        <div class="legend">${(mode === 'vote' ? ['Hostile', 'Plutôt contre', 'Plutôt pour', 'Acquise'] : mode === 'chomage' ? ['Chômage très au-dessus', 'Au-dessus de la moyenne', 'En dessous', 'Très en dessous'] : mode === 'logement' ? ['Très chers', 'Plus chers', 'Moins chers', 'Bien moins chers'] : ['Très dégradés', 'Dégradés', 'Améliorés', 'Nettement améliorés']).map((l, i) => `<span><i style="background:${supportColor([0.3, 0.45, 0.55, 0.7][i])}"></i>${l}</span>`).join('')}</div>
       </section>
       <section class="panel"><div class="panel-head"><h3>Classement des régions</h3></div>
         <div class="reg-rows">${rows.map(x => `<button class="reg-row" data-action="explain-reg" data-id="${x.rg.id}"><span class="sw" style="background:${supportColor(x.v)}"></span><span><b>${esc(x.rg.name)}</b><small>${pct(x.pop)} des électeurs${x.boost > 0.005 ? ' · plan régional en cours' : ''}</small></span><span class="num ${x.v >= 0.5 ? 'good' : 'bad'}">${pct(x.v)}</span></button>`).join('')}</div>
@@ -1549,7 +1583,7 @@
       <div class="facts"><div><span class="label">Chômage</span><b class="${re.u > uNat + 1.5 ? 'bad' : re.u < uNat - 1 ? 'good' : ''}">${nf1.format(re.u)} %</b><small class="${toneOf(re.u0 - re.u)}">${Math.abs(re.u - re.u0) < 0.05 ? 'stable' : sign(re.u - re.u0, v => nf1.format(v)) + ' pt'} depuis le début</small></div>
         <div><span class="label">Prix des logements</span><b class="${re.price > 115 ? 'bad' : ''}">${nf0.format(re.price)}</b><small>100 au début du mandat</small></div>
         <div><span class="label">Services publics</span><b class="${re.svc < 0.92 ? 'bad' : re.svc > 1.03 ? 'good' : ''}">${pct(re.svc)}</b><small>${D.REGION_ECO[id].rural > 0.5 ? 'territoire rural : chaque fermeture compte' : 'de leur niveau de départ'}</small></div></div>
-      <div><div class="label">Les filières qui la font vivre</div><div class="chips">${re.top.map(t => { const r = M.sectorStats(S).rows.find(x => x.id === t.id); return `<button class="mini-chip" ${sectorTarget(r)}>${esc(t.short)} · ${pct(t.w)} des emplois <b class="${toneOf(t.dr)}">${deltaJobs(t.dr)}</b></button>`; }).join('')}</div></div>
+      <div><div class="label">Les filières qui la font vivre</div><div class="chips">${re.top.map(t => `<button class="mini-chip" data-action="open-sector" data-id="${t.id}">${esc(t.short)} · ${pct(t.w)} des emplois <b class="${toneOf(t.dr)}">${deltaJobs(t.dr)}</b></button>`).join('')}</div></div>
       ${(() => { const pj = M.projectsStats(S).filter(x => x.g.reg && x.g.reg[id]); return pj.length ? `<div><div class="label">Grands projets qui concernent la région</div><div class="chips">${pj.map(x => `<button class="mini-chip" data-action="open-policy" data-id="${x.g.host}">${I(x.g.icon)}${esc(x.g.name)} · ${x.p ? esc(STAGES[x.p.state] || 'abandonné') : x.prop ? 'proposé' : 'besoin ' + (x.need >= 0.6 ? 'fort' : x.need >= 0.35 ? 'réel' : 'faible')}</button>`).join('')}</div></div>` : ''; })()}
       ${hist.length > 1 ? lineChart([{ values: hist, color: 'var(--accent)', area: true }], { min: 0.2, max: 0.8, ref: 0.5, ticks: [0.2, 0.5, 0.8], fmt: v => Math.round(v * 100) + '%', h: 120 }) : ''}
       ${(() => { const fx = M.regionalPolicyFx(S, id).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)); return fx.length ? `<div><div class="label">Les mesures qui comptent ici</div><div class="reg-pol">${fx.map(f => `<button class="mini-chip" data-action="open-policy" data-id="${f.id}">${I(f.id)}${esc(f.name)} <b class="${toneOf(f.value)}">${pts(f.value)}</b><small>${f.weight > 0 ? '↑ aide' : '↑ pénalise'}</small></button>`).join('')}</div></div>` : ''; })()}
@@ -1571,30 +1605,13 @@
   }
   // ------------------------------------------------------------------ commerce avec chaque puissance
   function powerTradeLine(pid) {
-    const rt = (S.retal || []).filter(x => x.power === pid), ds = (S.deals || []).filter(d => M.DEAL[d.id].power === pid);
-    const bits = [...rt.map(x => `<span class="pw-trade bad">${I('alert')} Taxe votre ${esc(M.TS_NAME[x.sector])}</span>`),
-      ...ds.map(d => `<span class="pw-trade ${d.state === 'actif' ? 'good' : ''}">${I(d.state === 'actif' ? 'link' : 'hourglass')} ${esc(M.DEAL[d.id].name)}${d.state === 'actif' ? '' : ' : en négociation'}</span>`)];
+    const rt = (S.retal || []).filter(x => x.power === pid), ds = M.activeDeals(S).filter(d => M.DEAL[d.id].power === pid);
+    const irr = D.RETALIATION[pid] ? M.provocation(S, pid) : 0;
+    const bits = [...rt.map(x => `<button class="pw-trade bad link" data-action="open-policy" data-id="protectionnisme">${I('alert')} Taxe votre ${esc(M.TS_NAME[x.sector])}</button>`),
+      ...(!rt.length && irr > 0.08 ? [`<button class="pw-trade warn link" data-action="open-policy" data-id="protectionnisme">${I('alert')} Irritée par vos droits de douane</button>`] : []),
+      ...ds.map(d => `<button class="pw-trade good link" data-action="open-policy" data-id="${d.host}">${I('link')} ${esc(M.DEAL[d.id].name)}</button>`)];
     return bits.length ? `<div class="pw-trades">${bits.join('')}</div>` : '';
   }
-  function powerSheet(pid) {
-    const P = D.POWERS.find(x => x.id === pid), R = D.RETALIATION[pid];
-    const prov = R ? M.provocation(S, pid) : 0, rt = (S.retal || []).filter(x => x.power === pid);
-    const offers = D.TRADE_DEALS.filter(d => d.power === pid);
-    const fxBits = d => Object.entries(d.ind).map(([k, v]) => `<span class="${v > 0 ? 'good' : 'bad'}">${esc(M.IND[k].name)} ${v > 0 ? '↑' : '↓'}</span>`).join('') + Object.entries(d.grp).sort((a, b) => a[1] - b[1]).map(([g, v]) => `<span class="${v > 0 ? 'good' : 'bad'}">${esc(M.GRP[g].name)} ${v > 0 ? '+' : '−'}</span>`).join('');
-    const offer = d => { const st = (S.deals || []).find(x => x.id === d.id), sup = M.dealSupport(S, d.id);
-      return `<article class="deal ${st ? 'on' : ''}"><div class="deal-head"><b>${esc(d.name)}</b>${st ? `<span class="pill sm ${st.state === 'actif' ? 'good' : 'accent'}">${st.state === 'actif' ? 'En vigueur' : 'En négociation'}</span>` : ''}</div>
-        <div class="deal-x"><div><span class="label">Vous cédez</span><p class="bad-soft">${esc(d.give.label)}</p></div><div><span class="label">Vous obtenez</span><p class="good-soft">${esc(d.get.label)}</p></div></div>
-        <div class="deal-fx small">${fxBits(d)}</div>
-        <div class="deal-foot"><span class="small muted">${st ? (st.state === 'actif' ? 'Effets montés en charge sur un an.' : 'Vote de ratification au Parlement à l’issue des négociations (deux trimestres).') : `Ratification estimée : <b class="${sup.prob > 0.6 ? 'good' : sup.prob > 0.35 ? 'warn' : 'bad'}">${pct(sup.prob)}</b>`}</span>
-          ${st ? `<button class="btn sm" data-action="deal-stop" data-id="${d.id}">${st.state === 'actif' ? 'Dénoncer l’accord' : 'Quitter la table'}</button>` : `<button class="btn sm primary" data-action="deal-start" data-id="${d.id}" ${S.capital < 6 || rt.length || S.rel[pid] < 0.35 ? 'disabled' : ''}>Négocier <span class="cost">${I('capital')}6</span></button>`}</div></article>`; };
-    return `<div class="sheet-head"><span class="sheet-icon">${I('globe')}</span><div><div class="label">Commerce</div><h2>${esc(P.name)}</h2><p class="small muted">${esc(P.desc)}</p></div></div>
-      ${R ? `<div class="facts"><div><span class="label">Irritation commerciale</span><b class="${prov > 0.12 ? 'bad' : prov > 0.06 ? 'warn' : 'good'}">${prov > 0.12 ? 'Forte' : prov > 0.06 ? 'Montante' : 'Faible'}</b><small>${esc(R.why)}</small></div>
-        <div><span class="label">Relations</span><b>${Math.round(S.rel[pid] * 100)}</b><small>sous 35, plus de négociation possible</small></div>
-        <div><span class="label">Ses cibles en cas de riposte</span><b>${R.sectors.length} filières</b><small>${R.sectors.map(x => esc(M.TS_NAME[x])).join(', ')}</small></div></div>` : ''}
-      ${rt.length ? `<div class="nuance on">${I('alert')}<span><b>Représailles en cours</b> : 25 % de droits de douane sur votre ${rt.map(x => esc(M.TS_NAME[x.sector])).join(' et ')}. Elles tombent quand vos droits de douane et vos taxes qui la visent redescendent.</span></div>` : ''}
-      <div><div class="label">Accords possibles</div><p class="small muted">Un accord ouvre une de vos filières en échange de débouchés pour une autre. Les gagnants et les perdants ne sont pas les mêmes, ni dans les mêmes régions.</p><div class="deals">${offers.map(offer).join('')}</div></div>`;
-  }
-
   // ------------------------------------------------------------------ vue : monde
   function viewMonde() {
     const trade = M.tradeRel(S);
@@ -1604,7 +1621,7 @@
           <div class="pw-head"><span class="pw-ic">${I('globe')}</span><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></div></div>
           <div class="pw-gauge"><span class="meter ${lvlClass(v)}"><i style="width:${v * 100}%"></i></span><b class="num">${Math.round(v * 100)}</b></div>
           ${powerTradeLine(p.id)}
-          <div class="pw-foot"><span class="small muted">Poids commercial ${pct(p.trade)}</span><span class="pw-btns"><button class="btn sm" data-action="open-power" data-id="${p.id}">${I('exportations')} Commerce</button><button class="btn sm" data-action="visit" data-id="${p.id}" ${S.capital < 3 || S.visited === S.turn ? 'disabled' : ''}>${I('plane')} Visite · 3</button></span></div>
+          <div class="pw-foot"><span class="small muted">Poids commercial ${pct(p.trade)}</span><button class="btn sm" data-action="visit" data-id="${p.id}" ${S.capital < 3 || S.visited === S.turn ? 'disabled' : ''}>${I('plane')} Visite d’État · 3</button></div>
         </article>`; }).join('')}</div>
         <p class="small muted">Indice commercial pondéré : <b>${nf0.format(trade * 100)}</b>. Les crises internationales arrivent comme des arbitrages au fil des trimestres.</p>
       </section>
@@ -2140,12 +2157,11 @@
       case 'visit': { const r = M.stateVisit(S, id); if (r && r.error) toast(r.error); else toast('Visite d’État effectuée.'); save(); break; }
       case 'regplan': { const r = M.regionalPlan(S, id); if (r && r.error) toast(r.error); else toast('Plan régional lancé.'); save(); break; }
       case 'explain-reg': ui.sheet = { type: 'reg', id }; break;
-      case 'open-power': ui.sheet = { type: 'power', id }; break;
       case 'open-concerns': ui.sheet = { type: 'concerns', id: 'x' }; break;
       case 'ondam': ui.ondam = +id; break;
+      case 'map-mode': ui.mapMode = id; break;
+      case 'open-sector': ui.sheet = { type: 'sector', id }; break;
       case 'ss-vote': { const r = M.ssVote(S, ui.ondam ?? 0.025, el.dataset.mode); if (r.error) toast(r.error); else toast(r.passed ? 'Loi de financement de la Sécurité sociale adoptée.' : 'Loi de financement rejetée.'); ui.ondam = 0.025; save(); break; }
-      case 'deal-start': { const r = M.negotiateDeal(S, id); toast(r.ok ? 'Négociations ouvertes : vote de ratification dans deux trimestres.' : r.error); save(); break; }
-      case 'deal-stop': { M.denounceDeal(S, id); save(); break; }
       case 'camp': { const r = M.campaignSet(S, id, +el.dataset.d); if (r && r.error) toast(r.error); save(); break; }
       case 'camp-theme': M.campaignTheme(S, id); save(); break;
       case 'camp-fund': { const r = M.campaignFund(S); if (r && r.error) toast(r.error); save(); break; }
