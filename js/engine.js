@@ -330,6 +330,7 @@
       parts.egalite.push({ kind: 'macro', label: 'Écart propriétaires / locataires', value: -0.1 * hr });
       parts.pouvoir_achat.push({ kind: 'macro', label: 'Loyers et prix des logements', value: -0.15 * hr });
     }
+    if (s.calibrated && s.legacyIn) LEGACY.forEach(L => { const v = legacyValue(s, L); if (Math.abs(v) > 1e-4) Object.entries(L.fx).forEach(([k, w]) => parts[k] && parts[k].push({ kind: 'macro', label: L.label, value: w * v })); });
     if (s.calibrated) {
       activeDeals(s).forEach(d => { const D_ = DEAL[d.id], r = dealRamp(d); Object.entries(D_.ind).forEach(([k, w]) => parts[k] && parts[k].push({ kind: 'macro', label: D_.name, value: w * r })); });
       (s.retal || []).forEach(x => { const k = TS_IND[x.sector]; if (parts[k]) parts[k].push({ kind: 'macro', label: 'Représailles : ' + POW[x.power].name, value: -0.6 * powerShare(x.power) * x.level }); });
@@ -1488,6 +1489,10 @@
       if (s.rival) s.rival.infl = clamp(s.rival.infl + 0.03, 0, 1);
       log(s, 'crise', `Volte-face sur « ${p.name} » : vous défaites ce que vous veniez de voter. La presse ironise.`);
     }
+    if (!s.forecast && (Math.abs(to - b.from) > 1e-9 || levCh.length)) {
+      const g = grpImpact(s, b.id, to, v.levers), m2 = { ...s.mood }; Object.entries(g).forEach(([k, d]) => { m2[k] = clamp(m2[k] + d, -1, 1); });
+      (s.reforms = s.reforms || []).push({ pid: b.id, from: b.from, to, levers: levCh.map(x => ({ id: x.id, from: x.from, to: x.to })), turn: s.turn, pop: poll(s, m2).value - poll(s).value });
+    }
     levCh.forEach(x => {
       const l = LEV[x.id];
       if (levReversal(s, x.id, x.to)) { s.ind.confiance = clamp(s.ind.confiance - 0.02, 0, 1); if (s.rival) s.rival.infl = clamp(s.rival.infl + 0.03, 0, 1); }
@@ -1757,6 +1762,7 @@
     worldTurn(s, report);
     projectsTurn(s, report);
     concernsTurn(s, report);
+    s.legacyIn = [...(s.legacyIn || []), Object.fromEntries(LEGACY.map(L => [L.id, L.input(s)]))].slice(-32);
     // capital et fidélité
     const coh = coherence(s), hw = honeymoon(s);
     let gain = 4 + 10 * (s.poll - 0.4) + 6 * (s.ind.confiance - 0.5) + DIFFICULTY[s.difficulty].capital + 3 * (coh - 0.5) * hw + 7 * (s.crisis ? s.crisis.rally : 0);
@@ -2614,6 +2620,45 @@
   }
 
 
+
+  // --------------------------------------------------------------------------- le temps long : ce qui n'arrive qu'au mandat suivant
+  const LEGACY = [
+    { id: 'edu', label: 'Générations mieux formées (choix d’il y a trois à sept ans)', from: 12, to: 28, input: s => pe(s, 'ecoles') + 0.8 * pe(s, 'universites') + 0.5 * pe(s, 'creches'), fx: { competitivite: 0.12, innovation: 0.1, emploi: 0.05, mobilite: 0.08 } },
+    { id: 'rd', label: 'Découvertes issues de la recherche d’il y a deux à cinq ans', from: 8, to: 20, input: s => pe(s, 'recherche') + 0.5 * pe(s, 'startups'), fx: { innovation: 0.12, tech: 0.08, medicaments: 0.06 } },
+    { id: 'adapt', label: 'Ouvrages d’adaptation au climat entrés en service', from: 6, to: 16, input: s => pe(s, 'adaptation'), fx: { climat: 0.15, agriculture: 0.03 } }
+  ];
+  function legacyValue(s, L) {
+    const h = s.legacyIn || []; let sum = 0;
+    for (let k = L.from; k <= L.to; k++) { const x = h[h.length - k]; if (x) sum += x[L.id] || 0; }
+    return sum / (L.to - L.from + 1);
+  }
+  // le regard des historiens : chaque réforme jugée sur ses effets durables, pas sur sa popularité du moment
+  function reformEffect(s, r) {
+    const p = POL[r.pid], d = r.to - r.from, sc = s.gdp / GDP0;
+    let v = Object.entries(p.fx).reduce((a, [k, w]) => a + w * d, 0);
+    (r.levers || []).forEach(x => { const l = LEV[x.id]; if (!l || l.opts) return; v += Object.values(l.fx || {}).reduce((a, w) => a + w * (x.to - x.from), 0); v += 0.003 * (l.money || 0) * (x.to - x.from) * sc; });
+    v += 0.003 * (p.cost ? -p.cost * d * sc : p.revenue ? p.revenue * d * sc : 0);
+    // ce qui ne se voit qu'après des années : écoles, recherche, adaptation
+    const LW = { ecoles: ['edu', 1], universites: ['edu', 0.8], creches: ['edu', 0.5], recherche: ['rd', 1], startups: ['rd', 0.5], adaptation: ['adapt', 1] }[r.pid];
+    if (LW) { const L = LEGACY.find(x => x.id === LW[0]); v += 1.5 * LW[1] * d * Object.values(L.fx).reduce((a, b) => a + b, 0); }
+    return v;
+  }
+  function historyVerdict(s) {
+    const merged = {};
+    (s.reforms || []).forEach(r => { const k = r.pid; if (!merged[k]) merged[k] = { ...r, levers: [...(r.levers || [])] }; else { merged[k].to = r.to; merged[k].pop += r.pop; merged[k].levers.push(...(r.levers || [])); } });
+    const list = Object.values(merged).map(r => ({ pid: r.pid, name: POL[r.pid].name, from: r.from, to: r.to, pop: r.pop, effect: reformEffect(s, r), turn: r.turn })).filter(r => Math.abs(r.effect) > 0.004 || Math.abs(r.pop) > 0.002);
+    const brave = list.filter(r => r.pop < -0.001 && r.effect > 0.01).sort((a, b) => b.effect - a.effect).slice(0, 3);
+    const bill = list.filter(r => r.pop > 0.001 && r.effect < -0.01).sort((a, b) => a.effect - b.effect).slice(0, 2);
+    const fc = forecast(s, 20), a = fc[0], z = fc[fc.length - 1];
+    const indD = INDICATORS.reduce((x, i) => x + s.ind[i.id] - (s.indStart ? s.indStart[i.id] : i.start), 0) / INDICATORS.length;
+    const debtD = s.debt / s.gdp - (s.debtRatio0 ?? s.debt / s.gdp);
+    const score = indD * 10 - debtD * 2 + (z.growth - 1.2) * 0.3 - (z.unemp - 7.5) * 0.15 + brave.length * 0.15 - bill.length * 0.15;
+    const text = score > 0.6 ? 'Les historiens retiennent un mandat qui a transformé le pays : beaucoup de ses choix ne se sont révélés payants qu’après son départ.'
+      : score > 0.15 ? 'Un bilan honorable : le pays sort plus solide qu’il n’était, même si tout n’a pas été réglé.'
+      : score > -0.3 ? 'Un mandat de gestion : peu de ruptures, peu de dégâts, et des problèmes de fond transmis aux successeurs.'
+      : 'Les historiens sont sévères : le pays a reculé, et l’ardoise laissée pèse encore des années plus tard.';
+    return { brave, bill, now: a, later: z, years: (fc.length - 1) / 4, text, score };
+  }
   // --------------------------------------------------------------------------- préoccupations des électeurs
   // plus un sujet préoccupe, plus il pèse dans le jugement des électeurs
   function issueFactor(s, id) { if (!id || !s.sal || !s.sal0) return 1; return clamp(1 + 3.5 * (s.sal[id] - s.sal0[id]), 0.6, 2.2); }
@@ -3774,7 +3819,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, negotiateDeal, denounceDeal, dealSupport, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, negotiateDeal, denounceDeal, dealSupport, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

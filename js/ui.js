@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v24';
+  const SAVE_KEY = 'mandat-save-v25';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -1704,6 +1704,21 @@
   // ------------------------------------------------------------------ la une de fin de partie
   function grade(sc) { return sc >= 1800 ? 'A' : sc >= 1300 ? 'B' : sc >= 900 ? 'C' : sc >= 600 ? 'D' : 'E'; }
   function duration(turns) { const y = Math.floor(turns / 4), m = (turns % 4) * 3; return [y ? `${y} an${y > 1 ? 's' : ''}` : '', m ? `${m} mois` : ''].filter(Boolean).join(' et ') || 'quelques semaines'; }
+  // le jugement de l'histoire : le pays cinq ans après, et les réformes vues avec le recul
+  function historyBlock() {
+    if (!ui.verdict || ui.verdict.turn !== S.turn || ui.verdict.seed !== S.seed) { try { ui.verdict = { turn: S.turn, seed: S.seed, v: M.historyVerdict(S) }; } catch (e) { return ''; } }
+    const v = ui.verdict.v, a = v.now, z = v.later;
+    const row = (lab, x, y, f, good) => `<li><span>${lab}</span><b>${f(x)} → <span class="${(y - x) * good > 0.05 ? 'good' : (y - x) * good < -0.05 ? 'bad' : ''}">${f(y)}</span></b></li>`;
+    const p1 = x => nf1.format(x) + ' %', p0 = x => nf0.format(x) + ' %';
+    const ref = r => `<li><span><b>${esc(r.name)}</b> ${esc(M.fmtPol(r.pid, r.from))} → ${esc(M.fmtPol(r.pid, r.to))}</span></li>`;
+    return `<div class="np-history"><h4>Le jugement de l’histoire</h4><p class="np-verdict">${esc(v.text)}</p>
+      <div class="np-cols two"><div class="np-col"><h5>Le pays ${nf0.format(v.years)} ans après votre départ</h5><p class="small">Si vos successeurs ne changent rien.</p>
+        <ul class="clean np-list">${row('Croissance', a.growth, z.growth, p1, 1)}${row('Chômage', a.unemp, z.unemp, p1, -1)}${row('Déficit', a.deficit, z.deficit, p1, -1)}${row('Dette', a.debt, z.debt, p0, -1)}</ul></div>
+        <div class="np-col"><h5>Vos réformes, avec le recul</h5>
+          ${v.brave.length ? `<p class="small">Impopulaires en leur temps, saluées depuis :</p><ul class="clean np-list">${v.brave.map(ref).join('')}</ul>` : ''}
+          ${v.bill.length ? `<p class="small">Populaires, mais une lourde ardoise :</p><ul class="clean np-list">${v.bill.map(ref).join('')}</ul>` : ''}
+          ${!v.brave.length && !v.bill.length ? '<p class="small">Aucune réforme ne se détache vraiment : ni coup d’audace, ni facilité coûteuse.</p>' : ''}</div></div></div>`;
+  }
   function frontPage() {
     const g = S.gameOver, party = M.party(S, S.partyId);
     const h0 = S.history[0], wins = S.elections.filter(e => e.won).length;
@@ -1741,6 +1756,7 @@
           <div class="np-grade"><span>Note des éditorialistes</span><b>${grade(sc)}</b><small>Score ${nf0.format(sc)}</small></div>
         </div>
       </div>
+      ${historyBlock()}
       <div class="actions"><button class="btn primary big" data-action="new-game">Nouvelle partie</button><button class="btn" data-action="close-modal">Revoir le pays</button></div>
     </div>`;
   }

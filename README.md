@@ -181,6 +181,20 @@ influence ; cliquer ouvre une fiche pour agir.
   allégeant les procédures (plus de favoritisme possible) ; une alerte prévient quand les chantiers saturent.
 - **Comptes lisibles** : ce qui rapporte et ce qui coûte depuis le début du mandat, et les échanges avec l’étranger
   filière par filière (aéronautique, automobile, énergie, tourisme…).
+- **Qui gagne, qui perd** : le niveau de vie de chaque dixième de la population, de l’effet d’une réforme en euros
+  par mois jusqu’à la pauvreté et aux inégalités ; chaque groupe réagit aussi à son porte-monnaie.
+- **Filières et régions vivantes** : emplois par filière cohérents avec le chômage, pénuries de main-d’œuvre en
+  plein emploi, chômage, prix des logements et services publics propres à chaque région, qui votent en conséquence.
+- **Guerres commerciales et accords** : vos droits de douane provoquent des représailles ciblées sur vos filières ;
+  des accords s’échangent filière contre filière et doivent être ratifiés.
+- **Sécurité sociale** : trois caisses aux comptes séparés, dette sociale, CRDS qui monte d’office, alertes à
+  trancher et loi de financement votée chaque année.
+- **Ce qui préoccupe les électeurs** : dix sujets qui montent avec la situation et l’actualité relayée par les
+  médias ; on est jugé d’abord sur ce qui inquiète.
+- **Une opposition qui propose** : un programme chiffré, jugé par la Cour des comptes, de plus en plus attractif
+  à l’approche de l’élection, et qu’on peut désamorcer en reprenant ses mesures.
+- **Le temps long** : écoles, recherche et adaptation ne paient qu’au mandat suivant ; en fin de partie, les
+  historiens jugent le pays cinq ans après votre départ et vos réformes avec le recul.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure

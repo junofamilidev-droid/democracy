@@ -1181,3 +1181,12 @@ button.tt-row:hover { background: var(--soft, rgba(127, 127, 127, .08)); }
 .opp-items li small { text-align: right; font-weight: 600; }
 .opp-items li small.good { color: var(--good); } .opp-items li small.warn { color: var(--warn); }
 .opp-items li.taken .link { text-decoration: line-through; opacity: .7; }
+
+/* jugement de l'histoire */
+.np-history { border-top: 3px double #1A1712; padding-top: 10px; display: grid; gap: 8px; }
+.np-history h4 { font-family: var(--font-display); font-stretch: 70%; text-transform: uppercase; font-size: 1.3rem; letter-spacing: .04em; text-align: center; }
+.np-verdict { text-align: center; font-style: italic; max-width: 70ch; margin: 0 auto; }
+.np-cols.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.np-col h5 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid #1A1712; padding-bottom: 3px; }
+.np-history .np-list li span { min-width: 0; }
+@media (max-width: 760px) { .np-cols.two { grid-template-columns: minmax(0, 1fr); } }
