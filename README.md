@@ -195,6 +195,11 @@ influence ; cliquer ouvre une fiche pour agir.
   à l’approche de l’élection, et qu’on peut désamorcer en reprenant ses mesures.
 - **Le temps long** : écoles, recherche et adaptation ne paient qu’au mandat suivant ; en fin de partie, les
   historiens jugent le pays cinq ans après votre départ et vos réformes avec le recul.
+- **Société civile** : syndicats, patronat, syndicat agricole, ONG et élus locaux jugent vos réglages, pèsent sur
+  les votes et agissent seuls (grèves, grève de l’investissement, blocages, fronde des maires, procès climatique).
+- **Grand dessein** : une ambition choisie au départ, jugée étape par étape à chaque élection.
+- **Grandes entreprises** : cinq groupes nationaux dont la santé suit vos choix ; plans sociaux, délocalisations,
+  rachats étrangers ou contrats géants.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure

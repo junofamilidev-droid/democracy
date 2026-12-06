@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v26';
+  const SAVE_KEY = 'mandat-save-v27';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -228,11 +228,12 @@
     const use = M.investExtra(S) / M.investCapacity(S);
     return `<div class="board">
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length || S.court || M.actorStats(S).some(a => a.act && a.act.kind === 'low') ? `<div class="board-strip">
+      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length || S.court || M.actorStats(S).some(a => a.act && a.act.kind === 'low') || M.champStats(S).some(c => c.ev) ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
         ${(S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="protectionnisme">${I('exportations')}<span>Guerre commerciale : ${esc(D.POWERS.find(p => p.id === x.power).name)}</span></button>`).join('')}
         ${M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').map(a => `<button class="sit-chip bad" data-action="view" data-id="opinion">${I(a.icon)}<span>${esc(a.act.name)}</span></button>`).join('')}
+        ${M.champStats(S).filter(c => c.ev).map(c => `<button class="sit-chip bad" data-action="open-sector" data-id="${c.sector}">${I('industrie')}<span>${esc(c.name)} : ${EV_NAME[c.ev.kind].toLowerCase()}</span></button>`).join('')}
         ${S.court ? `<button class="sit-chip ${S.court.stage === 'condamne' ? 'bad' : 'warn'}" data-action="view" data-id="opinion">${I('justice')}<span>${S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours'}</span></button>` : ''}
         ${use >= 0.9 ? `<button class="sit-chip ${use > 1 ? 'bad' : 'warn'}" data-action="open-stat" data-id="secteurs.absorption" title="Part de la capacité du bâtiment et des travaux publics prise par vos investissements">${I('infrastructures')}<span>${use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins'} : ${pct(use)}</span></button>` : ''}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
@@ -371,7 +372,7 @@
       return `<button class="kpi" data-action="open-fig" data-id="${f.id}"><small>${esc(f.label)}</small><b class="num">${figFmt(f, f.value)}</b>${figSpark(f.id, tone)}<span class="small ${tone || 'muted'}">${d != null && tone ? figDeltaFmt(f, d) + ' en un an' : f.target != null && Math.abs(f.target - f.value) >= Math.pow(10, -(f.dec || 0)) ? 'tend vers ' + figFmt(f, f.target) : 'stable'}</span></button>`; };
     return `<div class="sheet-head z-${cat}"><span class="sheet-icon">${I('gauge')}</span><div><div class="label">Tous les chiffres</div><h2>${esc(M.THEME_NAMES[cat])}</h2><p class="small muted">Cliquez sur un chiffre pour voir ce qui le fait bouger, chiffré, et les mesures qui agissent dessus.</p></div></div>
       <div class="kpi-grid">${figs.sort((a, b) => (b.primary ? 10 - b.primary : 0) - (a.primary ? 10 - a.primary : 0)).map(card).join('')}</div>
-      ${cat === 'economie' ? sectorBlock() : ''}
+      ${cat === 'economie' ? champBlock() + sectorBlock() : ''}
       ${risks.length ? `<div><div class="label">Risques à surveiller</div><div class="kpi-grid">${risks.map(r => `<button class="kpi" data-action="open-stat" data-id="risques.${r.id}"><small>${esc(r.name)}</small><b class="num ${r.level === 'alerte' ? 'bad' : r.level === 'signal' ? 'warn' : ''}">${pct(r.risk)}</b><span class="small ${r.level === 'alerte' ? 'bad' : 'muted'}">${r.level === 'alerte' ? 'Alerte : ' + esc(r.warn.toLowerCase()) : r.level === 'signal' ? 'Signal : ' + esc(r.warn.toLowerCase()) : 'Calme'}</span></button>`).join('')}</div></div>` : ''}
       ${movs.length ? `<div><div class="label">Tensions sociales</div><div class="kpi-grid">${movs.map(m => `<button class="kpi" data-action="open-stat" data-id="mouvements.${m.id}"><small>${esc(m.name)}</small><b class="num ${m.strike ? 'bad' : m.tension > 0.5 ? 'warn' : ''}">${pct(Math.min(1, m.tension))}</b><span class="small muted">${m.strike ? 'en grève' : m.tension > 0.5 ? 'mobilisation possible' : 'calme'}</span></button>`).join('')}</div></div>` : ''}
       ${soc.length ? `<div><div class="label">Choix de société</div><div class="kpi-grid">${soc.map(l => `<button class="kpi" data-action="open-policy" data-id="${l.host}"><small>${esc(l.name)}</small><b class="soc">${esc(M.fmtLev(l.id, S.lev[l.id]))}</b></button>`).join('')}</div></div>` : ''}`;
@@ -387,6 +388,22 @@
       <div class="sec-table">${ss.rows.slice().sort((a, b) => b.jobs - a.jobs).map(r => `<button class="sec-row" data-action="open-sector" data-id="${r.id}" title="Salaire net moyen : ${nf0.format(r.wage)} €/mois">
         <span>${esc(r.short)}</span><span class="num">${jobsFmt(r.jobs)}</span><span class="num small ${toneOf(r.jobs - r.jobs0)}">${deltaJobs(r.jobs - r.jobs0)}</span>${r.level === 'facile' ? '<span></span>' : `<span class="pill sm ${LEVEL[r.level][1]}">${LEVEL[r.level][0]}</span>`}</button>`).join('')}</div>
       <p class="small muted">Depuis le début du mandat. Quand le chômage est bas, les filières qui grandissent manquent de bras : leur croissance ralentit et les salaires montent. Former (apprentissage, universités), ouvrir des titres de séjour ou sélectionner l’immigration desserre l’étau.</p></div>`;
+  }
+  // grandes entreprises : santé, emplois, sites, ce qui leur arrive
+  const healthWord = h => h > 0.65 ? ['Florissant', 'good'] : h > 0.48 ? ['Solide', ''] : h > 0.33 ? ['Fragile', 'warn'] : ['En difficulté', 'bad'];
+  const EV_NAME = { plan_social: 'Plan social annoncé', delocalisation: 'Menace de délocaliser' };
+  const OWNER = { etat: 'contrôlé par l’État', atlantique: 'passé sous contrôle atlantique', orient: 'passé sous contrôle oriental' };
+  function champCard(c, full) {
+    const w = healthWord(c.h);
+    return `<div class="champ"><div class="ch-head"><b>${esc(c.name)}</b><span class="pill sm ${w[1]}">${w[0]}</span></div>
+      <p class="small muted">${esc(c.desc)}${c.owner ? ` · ${OWNER[c.owner]}` : ''}</p>
+      <div class="ch-row small"><span>${nf0.format(c.jobsNow)} 000 salariés</span><span class="meter ${c.h > 0.48 ? 'lv-good' : c.h > 0.33 ? 'lv-mid' : 'lv-bad'}"><i style="width:${c.h * 100}%"></i></span></div>
+      ${c.ev ? `<p class="small bad">${I('alert')} ${EV_NAME[c.ev.kind]} : décision dans ${c.ev.until - S.turn} trimestre${c.ev.until - S.turn > 1 ? 's' : ''}. Redressez sa santé pour l’en dissuader.</p>` : ''}
+      ${full && c.parts.length ? `<p class="small muted">Ce qui fait sa santé, en points :</p><div class="why">${c.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))}</b></div>`).join('')}</div><p class="small muted">Sites : ${c.regs.map(esc).join(', ')}.</p>` : ''}</div>`;
+  }
+  function champBlock() {
+    const cs = M.champStats(S); if (!cs.length) return '';
+    return `<div><div class="label">Grandes entreprises</div><div class="champs">${cs.map(c => `<button class="champ-btn" data-action="open-sector" data-id="${c.sector}">${champCard(c, false)}</button>`).join('')}</div></div>`;
   }
   // une filière en détail : emplois, salaires, recrutement, commerce, régions, et ce qui la fait bouger
   const SEC_TRADE = { agriculture: 'agri', industrie: 'industrie', automobile: 'automobile', aeronautique: 'aeronautique', pharma: 'pharma', energie: 'energie', numerique: 'numerique', tourisme: 'tourisme', finance: 'finance' };
@@ -407,6 +424,7 @@
         ${tr ? `<div><span class="label">Commerce extérieur</span><b class="${toneOf(tr.bal)}">${sign(tr.bal, v => nf0.format(v))} Md€</b><small>${nf0.format(tr.exp)} vendus, ${nf0.format(tr.imp)} achetés par an</small></div>` : ''}</div>
       ${en ? `<div class="nuance">${I('energie')}<span><b>D’où vient le déficit énergétique</b> : gaz ${nf0.format(en.gas)} Md€ (chauffage, industrie, centrales : il baisse quand vous produisez plus d’électricité que le pays n’en consomme), pétrole ${nf0.format(en.oil)} Md€ (voitures et camions : il ne baisse qu’avec les voitures électriques, les transports publics et la taxe carbone). Électricité vendue aux voisins : ${nf0.format(el.revenue)} Md€${el.surplus > 0 && el.vol < el.surplus ? ', limitée par ce que les voisins peuvent acheter' : ''}.</span></div>` : ''}
       ${tr && (tr.taxed.length || tr.deals.length) ? `<div class="nuance ${tr.taxed.length ? 'on' : ''}">${I('globe')}<span>${tr.taxed.length ? `<b>Représailles</b> : ${tr.taxed.map(p => esc(D.POWERS.find(x => x.id === p).name)).join(', ')} taxe ses exportations. ` : ''}${tr.deals.length ? `<b>Accords en vigueur</b> : ${tr.deals.map(d => esc(M.DEAL[d].name)).join(', ')}.` : ''}</span></div>` : ''}
+      ${(() => { const c = M.champStats(S).find(x => x.sector === id); return c ? `<div><div class="label">Son grand groupe</div>${champCard(c, true)}</div>` : ''; })()}
       <div><div class="label">Les régions qui en vivent</div><div class="why">${regs.map(x => `<button class="why-row as-btn" data-action="explain-reg" data-id="${x.rg.id}"><span class="why-l">${esc(x.rg.name)}</span><b class="num">${pct(x.here)} de la filière</b><span class="why-sub"><span>${pct(x.share)} des emplois de la région</span><span>chômage régional <b class="${x.u > uNat + 1.5 ? 'bad' : x.u < uNat - 1 ? 'good' : ''}">${nf1.format(x.u)} %</b></span></span></button>`).join('')}</div></div>
       ${parts.length ? `<div><div class="label">Ce qui la fait bouger depuis le début du mandat</div><div class="why">${parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value * (fig.good || 1))}">${figDeltaFmt(fig, p.value)}</b></div>`).join('')}</div><p class="small muted">Effet sur « ${esc(fig.label.toLowerCase())} ». <button class="link" data-action="open-fig" data-id="${fig.id}">Voir le détail</button></p></div>` : ''}
       ${id === 'btp' ? `<p class="small"><button class="link" data-action="open-stat" data-id="secteurs.capacite">Capacité des chantiers et comment l’augmenter</button></p>` : ''}

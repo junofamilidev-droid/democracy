@@ -1214,3 +1214,11 @@ button.pw-trade { border: 0; background: none; padding: 0; cursor: pointer; font
 .ds-bar i { display: block; height: 100%; background: var(--accent); } .ds-bar i.ok { background: var(--good); }
 .ds-steps li { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: .86rem; }
 @media (max-width: 560px) { .dessein { grid-template-columns: 22px 1fr; } .ds-bar, .ds-val { grid-column: 1 / -1; } }
+
+/* grandes entreprises */
+.champs { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.champ-btn { border: 0; padding: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.champ { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 4px; background: var(--surface-2); }
+.champ p { margin: 0; }
+.ch-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.ch-row { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }

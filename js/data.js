@@ -819,6 +819,18 @@
         { label: 'L’État renfloue la caisse', hint: '−6 Md€', fx: { money: -6, grp: { entrepreneurs: -0.02 } } },
         { label: 'Reprendre la main par décret', hint: 'Les syndicats se braquent', fx: { lev: { duree_chomage: -6 }, capital: -4, grp: { precaires: -0.06, ouvriers: -0.06, entrepreneurs: 0.04 } } }
       ] },
+    { id: 'rachat_numeris', forced: true, title: 'Numéris convoitée', text: 'Un géant du numérique de la Fédération atlantique propose de racheter Numéris, la pépite nationale de l’intelligence artificielle. Ses dirigeants sont tentés, les ingénieurs inquiets.',
+      options: [
+        { label: 'Bloquer au nom de la souveraineté', hint: 'Relations atlantiques −', fx: { rel: { atlantique: -0.06 }, champ: { id: 'numeris', h: -0.05 }, grp: { conservateurs: 0.05, entrepreneurs: -0.04 } } },
+        { label: 'Laisser faire', hint: 'Capitaux frais, savoir-faire qui part', fx: { champ: { id: 'numeris', h: 0.15, owner: 'atlantique' }, ind: { tech: -0.02, innovation: -0.01 }, grp: { entrepreneurs: 0.04, conservateurs: -0.05 } } },
+        { label: 'Entrer au capital avec un fonds public', hint: '−3 Md€', fx: { money: -3, champ: { id: 'numeris', h: 0.15, owner: 'etat' }, grp: { entrepreneurs: -0.02, ouvriers: 0.02 } } }
+      ] },
+    { id: 'rachat_aerostral', forced: true, title: 'OPA sur Aérostral', text: 'Affaibli, Aérostral fait l’objet d’une offre d’un consortium de l’Empire d’Orient. Les syndicats du Midi redoutent des transferts de production.',
+      options: [
+        { label: 'Bloquer l’offre', hint: 'Relations avec l’Orient −', fx: { rel: { orient: -0.08 }, grp: { conservateurs: 0.05, ouvriers: 0.03 } } },
+        { label: 'Laisser faire', hint: 'L’entreprise est sauvée, sa technologie part', fx: { champ: { id: 'aerostral', h: 0.2, owner: 'orient' }, rel: { orient: 0.05, atlantique: -0.05 }, ind: { aeronautique: -0.02 }, grp: { conservateurs: -0.06, ouvriers: -0.03 } } },
+        { label: 'Recapitaliser par l’État', hint: '−5 Md€', fx: { money: -5, champ: { id: 'aerostral', h: 0.2, owner: 'etat' }, grp: { ouvriers: 0.04, entrepreneurs: -0.03 } } }
+      ] },
     { id: 'plan_urgence', forced: true, title: 'Les marchés ferment la porte', text: 'L’adjudication de dette d’hier a échoué : les investisseurs exigent des garanties immédiates. Sans plan d’urgence, l’État ne pourra plus payer ses fonctionnaires dans trois mois.',
       options: [
         { label: 'Plan de rigueur sur les dépenses', hint: 'Pensions, fonction publique, hôpital −', fx: { pol: { pensions: -0.1, fonction_publique: -0.1, hopital: -0.05 }, grp: { retraites: -0.15, fonctionnaires: -0.2 }, ind: { confiance: -0.02 }, rate: { value: -0.01, turns: 6 } } },
