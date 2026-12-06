@@ -1330,7 +1330,16 @@
     return `<section class="panel"><div class="panel-head"><h3>Chef de l’opposition</h3><span class="pill">Crédibilité ${pct(o.credibility)}</span></div>
       <div class="who-line"><span class="avatar" style="background:${p.color}">${esc(o.leader.split(' ').map(x => x[0]).join(''))}</span><div><b>${esc(o.leader)}</b><small>${esc(p.name)} · ${S.seats[o.party]} sièges</small></div></div>
       ${o.attacks.length ? `<ul class="clean attacks">${o.attacks.slice(0, 3).map(a => `<li><small>${esc(M.quarterLabel(a.turn))}</small> « ${esc(a.text)} »</li>`).join('')}</ul>` : ''}
+      ${oppProgramBlock(o)}
       <p class="small muted">Chaque trimestre, l’opposition attaque votre point le plus faible. Une conférence de presse (onglet Opinion) atténue le coup.</p></section>`;
+  }
+  function oppProgramBlock(o) {
+    const pr = o.program; if (!pr || !pr.items.length) return '';
+    const ap = M.oppAppeal(S), attracted = Object.entries(ap).filter(([, v]) => v > 0.005).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    return `<div class="opp-prog"><div class="label">Son programme</div>
+      <ul class="clean opp-items">${pr.items.map(x => { const taken = M.oppTaken(S, x); return `<li class="${taken ? 'taken' : ''}"><button class="link" data-action="open-policy" data-id="${x.pid}">${esc(M.POL[x.pid].name)}</button><span class="num">${esc(M.fmtPol(x.pid, x.from))} → ${esc(M.fmtPol(x.pid, x.to))}</span>${taken ? '<small class="good">repris par vous</small>' : x.topical ? '<small class="warn">sujet qui monte</small>' : '<small></small>'}</li>`; }).join('')}</ul>
+      <p class="small"><b class="${pr.cred > 0.85 ? 'good' : pr.cred > 0.5 ? 'warn' : 'bad'}">Cour des comptes</b> : ${esc(pr.verdict)}.${attracted.length ? ` Séduit surtout : ${attracted.map(([g]) => esc(M.GRP[g].name.toLowerCase())).join(', ')}.` : ''}</p>
+      <p class="small muted">Plus l’élection approche, plus ce programme pèse. Reprendre une de ses mesures lui coupe l’herbe sous le pied.</p></div>`;
   }
 
   function futurePanel() {

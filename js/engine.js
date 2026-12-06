@@ -490,10 +490,12 @@
     const coh = coherence(s);
     const w = honeymoon(s);
     const mob = 0.10 * (coh - 0.5) * w * (hasTrait(s, 'base') ? 2 : 1);
+    const opp = oppAppeal(s);
     return Object.fromEntries(GROUPS.map(g => {
       const label = similarity(g.ideo, party.ideo);
       let a = (wide ? 0.05 : 0.10) * label + (wide ? 0.15 : 0.10) * similarity(g.ideo, pos);
       if (label > 0.12) a += mob;
+      a -= Math.max(0, opp[g.id] || 0);
       return [g.id, a];
     }));
   }
@@ -507,6 +509,7 @@
       { kind: 'position', label: 'Proximité avec votre politique réelle', value: (wide ? 0.15 : 0.10) * similarity(GRP[gid].ideo, pos) }
     ];
     if (label > 0.12) out.push({ kind: 'base', label: 'Mobilisation de la base (cohérence)', value: 0.10 * (coherence(s) - 0.5) * honeymoon(s) * (hasTrait(s, 'base') ? 2 : 1) });
+    const oa = oppAppeal(s)[gid] || 0; if (oa > 0.001) out.push({ kind: 'opp', label: 'Programme de l’opposition', value: -oa });
     return out;
   }
 
@@ -845,6 +848,40 @@
     o.attacks.unshift({ turn: s.turn, topic: worst.id, text }); o.attacks = o.attacks.slice(0, 6);
     report.attack = { leader: o.leader, party: o.party, topic: worst.ind || 'stats', text, fig: worst.id };
   }
+
+  // programme chiffré de l'opposition : refait chaque année, selon sa ligne et ce qui préoccupe les électeurs
+  function oppProgram(s) {
+    const o = s.opposition, oppId = o.party, sc = s.gdp / GDP0;
+    const top = s.sal ? Object.entries(s.sal).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]) : [];
+    const hot = new Set(ISSUES.filter(i => top.includes(i.id)).flatMap(i => i.inds));
+    const pollNow = poll(s).value, cands = [];
+    POLICIES.forEach(p => {
+      const id = partyIdeal(s, p.id, oppId);
+      if (!id || Math.abs(id.level - s.pol[p.id]) < 0.15) return;
+      const to = clamp(Math.round((s.pol[p.id] + clamp(id.level - s.pol[p.id], -0.3, 0.3)) * 10) / 10, 0, 1);
+      if (Math.abs(to - s.pol[p.id]) < 0.05) return;
+      const g = grpImpact(s, p.id, to);
+      const m2 = { ...s.mood }; Object.entries(g).forEach(([k, v]) => { m2[k] = clamp(m2[k] + v, -1, 1); });
+      const gain = poll(s, m2).value - pollNow;
+      const topical = Object.entries(p.fx).some(([k, w]) => hot.has(k) && w * (to - s.pol[p.id]) > 0) ? 0.004 : 0;
+      const money = p.cost ? -p.cost * (to - s.pol[p.id]) * sc : p.revenue ? p.revenue * (to - s.pol[p.id]) * Math.pow(sc, 1.15) : 0;
+      cands.push({ pid: p.id, from: s.pol[p.id], to, grp: g, score: gain + topical, money, topical: !!topical });
+    });
+    const items = cands.sort((a, b) => b.score - a.score).slice(0, 5);
+    const cost = -items.reduce((a, x) => a + x.money, 0);
+    const cred = clamp(1 - Math.max(0, cost - 20) / 60, 0.2, 1);
+    return { party: oppId, turn: s.turn, items, cost, cred, verdict: cred > 0.85 ? 'Chiffrage jugé crédible' : cred > 0.5 ? `Financement flou : ${Math.round(cost - 20)} Md€ par an sans recettes en face` : `Programme jugé irréaliste : ${Math.round(cost)} Md€ par an de dépenses non financées` };
+  }
+  // ce qui attire chaque groupe vers l'opposition ; les mesures que vous reprenez ne lui rapportent plus rien
+  function oppAppeal(s) {
+    const pr = s.opposition && s.opposition.program; if (!pr) return {};
+    const w = clamp((s.turn - (s.termStart || 0)) / TERM, 0.25, 1) * (0.4 + 0.6 * pr.cred) * 0.45;
+    const out = {};
+    pr.items.forEach(x => { if (oppTaken(s, x)) return; Object.entries(x.grp).forEach(([g, v]) => { out[g] = (out[g] || 0) + v * w; }); });
+    Object.keys(out).forEach(g => { out[g] = clamp(out[g], -0.06, 0.06); });
+    return out;
+  }
+  function oppTaken(s, x) { return Math.abs(s.pol[x.pid] - x.to) <= Math.abs(x.from - x.to) / 2 + 1e-9; }
   function makeOppBill(s) {
     const oppId = s.opposition.party;
     let best = null;
@@ -1704,6 +1741,7 @@
     DYN.forEach(g => { s.memberShift[g] = (s.memberShift[g] || 0) + (mt[g] - (s.memberShift[g] || 0)) * 0.15; });
     relTurn(s);
     oppTurn(s, report);
+    if (s.opposition && (!s.opposition.program || s.opposition.program.party !== s.opposition.party || s.turn % 4 === 1)) { s.opposition.program = oppProgram(s); }
     s.ratePremiums = s.ratePremiums.map(p => ({ ...p, turns: p.turns - 1 })).filter(p => p.turns > 0);
 
     s.mood = moods(s).m;
@@ -3736,7 +3774,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, negotiateDeal, denounceDeal, dealSupport, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, negotiateDeal, denounceDeal, dealSupport, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;
