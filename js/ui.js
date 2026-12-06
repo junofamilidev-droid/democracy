@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v30';
+  const SAVE_KEY = 'mandat-save-v31';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -394,7 +394,7 @@
   const EV_NAME = { plan_social: 'Plan social annoncé', delocalisation: 'Menace de délocaliser' };
   const ORIGIN = { atlantique: 'Fédération atlantique', orient: 'Empire d’Orient', union: 'Union continentale', sud: 'Alliance du Sud' };
   const secShort = id => { const x = D.SECTORS.find(y => y.id === id); return x ? (x.short || x.name) : id; };
-  const kJobs = k => k >= 1 ? nf0.format(Math.round(k)) + ' 000' : nf0.format(Math.round(k * 1000));
+  const kJobs = k => k >= 10 ? nf0.format(Math.round(k)) + ' 000' : nf0.format(Math.round(k * 100) * 10);
   function firmCard(f) {
     const w = healthWord(f.h), old = f.hist.length >= 5 ? f.hist[f.hist.length - 5] : null, tr = old == null ? '' : f.h > old + 0.04 ? '↗' : f.h < old - 0.04 ? '↘' : '';
     return `<button class="firm ${f.dead ? 'dead' : ''} ${f.ev ? 'alert' : ''}" data-action="open-firm" data-id="${f.id}"><span class="fm-top"><b>${esc(f.name)}</b><i class="dot ${f.dead ? '' : w[1] || 'mid'}"></i></span>
@@ -488,9 +488,11 @@
         <div><span class="label">Résultat</span><b class="${toneOf(f.acc.res)}">${f.acc.res >= 0 ? '+' : '−'}${mdf(Math.abs(f.acc.res))}</b><small>marge ${nf1.format(f.acc.margin * 100)} %</small></div>
         <div><span class="label">Investit</span><b>${mdf(f.acc.inv)}</b><small>par an</small></div>
         ${f.acc.valo != null ? `<div><span class="label">Valeur</span><b>${mdf(f.acc.valo)}</b><small>${f.acc.licorne ? 'licorne' : 'licorne au-delà de 1 Md€'}</small></div>` : f.acc.state ? `<div><span class="label">Part de l’État</span><b>${pct(f.acc.state)}</b><small>dividendes ou pertes pour l’État</small></div>` : ''}</div>
-      ${f.hist.length > 1 ? lineChart([{ values: f.hist, color: 'var(--accent)', area: true }], { min: 0, max: 1, ref: 0.5, ticks: [0, 0.5, 1], fmt: v => Math.round(v * 100), h: 90 }) : ''}
+      ${(f.hj || []).length > 1 ? (() => { const mini = (title, vals, color, ref) => { const sc = niceScale(vals.concat(ref != null ? [ref] : [])); const dg = sc.step >= 1 ? 0 : sc.step >= 0.1 ? 1 : sc.step >= 0.01 ? 2 : 3; const fmt = v => v.toLocaleString('fr-FR', { minimumFractionDigits: dg, maximumFractionDigits: dg }); return `<div><div class="label">${title}</div>${lineChart([{ values: vals, color, area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, fmt, h: 100, ref })}</div>`; };
+        return `<div class="firm-charts">${mini('Emplois', f.hj.map(x => Math.round(x * 1000)), 'var(--accent)')}${mini('Chiffre d’affaires (Md€/an)', f.hc, 'var(--c-economie)')}${mini('Résultat (Md€/an)', f.hr, f.acc.res >= 0 ? 'var(--good)' : 'var(--bad)', 0)}${mini('Santé (sur 100)', f.hist.map(x => x * 100), 'var(--muted)', 50)}</div>
+          <p class="small muted">Depuis ${esc(M.quarterLabel(f.ht[0]))}, trimestre par trimestre.</p>`; })() : `<p class="small muted">${I('stats')} Les courbes apparaîtront dès la fin du premier trimestre.</p>`}
       ${f.ev ? `<div class="nuance on">${I('alert')}<span><b>${EV_NAME[f.ev.kind]}</b> : décision dans ${f.ev.until - S.turn} trimestre${f.ev.until - S.turn > 1 ? 's' : ''}. Si sa santé repasse au-dessus de 45, elle y renonce.</span></div>` : ''}
-      <div><div class="label">Ce qui fait sa santé, en points</div><div class="why">${f.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))}</b></div>`).join('') || '<p class="small muted">Rien de particulier.</p>'}</div></div>
+      <div><div class="label">Ce qui fait sa santé, en points</div><div class="why">${f.parts.filter(p => Math.abs(p.value) >= 0.005).map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))}</b></div>`).join('') || '<p class="small muted">Rien de particulier.</p>'}</div></div>
       <div><div class="label">Ce qui l’attend</div><p class="small">${esc(next)}</p></div>
       <p class="small"><button class="link" data-action="open-sector" data-id="${f.sector}">Voir sa filière</button></p>`;
   }
@@ -1652,7 +1654,8 @@
       <section class="panel"><div class="panel-head"><h3>Démographie</h3><p>Barres : aujourd’hui. Traits : au début de votre mandat. La population évolue chaque année.</p></div>
         ${pyramid(d.ages, c0.demo.ages)}
         <div class="kpis">
-          <div class="kpi"><div class="label">Population</div><div class="v">${d.pop.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M</div></div>
+          <button class="kpi" data-action="open-fig" data-id="population"><div class="label">Population</div><div class="v">${d.pop.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} M</div><div class="small ${toneOf(d.pop - (d.pop0 || d.pop))}">${Math.abs(d.pop - (d.pop0 || d.pop)) < 0.05 ? 'stable' : sign((d.pop - (d.pop0 || d.pop)) * 1000, x => nf0.format(x)) + ' 000 depuis le début'}</div>${hist.length > 1 ? `<div class="small muted">${nf0.format(hist[hist.length - 1].births * 1000)} 000 naissances, ${nf0.format((hist[hist.length - 1].deaths || 0) * 1000)} 000 décès l’an dernier</div>` : ''}</button>
+          <button class="kpi" data-action="open-fig" data-id="actifs"><div class="label">En âge de travailler</div><div class="v ${M.laborFactor(S) < 0.99 ? 'bad' : M.laborFactor(S) > 1.01 ? 'good' : ''}">${nf1.format(M.laborFactor(S) * 100)}</div><div class="small muted">100 au début : moins d’actifs, plus de pénuries de bras</div></button>
           <div class="kpi"><div class="label">Enfants par femme</div><div class="v ${tfr >= 2.05 ? 'good' : tfr < 1.6 ? 'bad' : ''}">${tfr.toLocaleString('fr-FR', { maximumFractionDigits: 2 })}</div><div class="small muted">2,05 pour renouveler les générations</div></div>
           <div class="kpi"><div class="label">Plus de 60 ans</div><div class="v">${pct(old)}</div></div>
           <div class="kpi"><div class="label">Retraités pour 100 actifs</div><div class="v ${dep > d.dep0 + 0.02 ? 'bad' : ''}">${nf0.format(dep * 100)}</div></div>
@@ -1730,7 +1733,7 @@
         ${a.act ? `<p class="small ${a.act.kind === 'low' ? 'bad' : 'good'}">${I(a.act.kind === 'low' ? 'alert' : 'star')} ${esc(a.act.name)}</p>` : ''}
         ${a.grief.length ? `<p class="small"><span class="muted">Leur reprochent :</span> ${a.grief.map(g => g.id && M.POL[g.id] ? `<button class="link" data-action="open-policy" data-id="${g.id}">${esc(g.label.toLowerCase())}</button>` : esc(g.label.toLowerCase())).join(', ')}</p>` : ''}
         ${a.likes.length ? `<p class="small"><span class="muted">Apprécient :</span> ${a.likes.map(g => esc(g.label.toLowerCase())).join(', ')}</p>` : ''}</article>`; }).join('')}</div>
-      ${S.court ? `<p class="small bad">${I('justice')} Procès climatique : ${S.court.stage === 'instruction' ? 'l’affaire est en cours d’instruction, jugement dans quelques trimestres' : `l’État est condamné, astreinte de ${nf0.format(S.court.fine * 4)} Md€ par an tant que les émissions dépassent la trajectoire`}.</p>` : ''}</section>`;
+      ${S.court ? `<p class="small bad">${I('justice')} Procès climatique : ${S.court.stage === 'instruction' ? 'l’affaire est en cours d’instruction, jugement dans quelques trimestres' : `l’État est condamné : astreinte de ${nf0.format(S.court.fine * 4)} Md€ par an tant que les émissions (${nf0.format(M.emissions(S).value)} Mt) dépassent la trajectoire fixée par le juge (${nf0.format(S.court.path || 0)} Mt, −5 % par an). Deux trimestres sous la trajectoire et la condamnation est levée`}. <button class="link" data-action="open-fig" data-id="climat_emissions">Voir les émissions</button></p>` : ''}</section>`;
   }
   function actorNote(id, to, levDraft) {
     const changed = Math.abs(to - S.pol[id]) > 1e-9 || Object.keys(levDraft || {}).length;

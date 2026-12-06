@@ -1345,6 +1345,19 @@
       desc: 'Le filet de dernier recours. Plus haut, il réduit la pauvreté ; trop proche du salaire minimum, il décourage la reprise d’emploi.',
       money: -0.025, fx: { egalite: 0.0002, emploi: -0.00005, pouvoir_achat: 0.00005 }, grp: { precaires: 0.0004, conservateurs: -0.0001 } },
     // Santé
+    // Natalité : des leviers directs, qui mettent vingt ans à donner des actifs, mais qui soutiennent tout de suite la confiance des familles
+    { id: 'prime_naissance', host: 'allocations_familiales', name: 'Prime à la naissance', min: 0, max: 4, step: 0.5, start: 0.5, unit: ' Md€/an', span: 2, pc: 4, lag: 0.4, axis: { social: 0.2 },
+      desc: 'Une somme versée à chaque naissance, plus forte à partir du deuxième enfant : un coup de pouce aux projets d’enfant, surtout chez les ménages modestes.',
+      money: -1, fx: { natalite: 0.014, pouvoir_achat: 0.002 }, grp: { familles: 0.012, conservateurs: 0.004, jeunes: 0.003 } },
+    { id: 'avantage_enfant', host: 'allocations_familiales', name: 'Avantage fiscal par enfant', min: 0, max: 6, step: 0.5, start: 2, unit: ' Md€/an', span: 2, pc: 5, lag: 0.4, axis: { econ: 0.2, social: 0.3 },
+      desc: 'Moins d’impôt sur le revenu pour chaque enfant à charge : il profite surtout aux familles aisées et moyennes.',
+      money: -1, fx: { natalite: 0.008, egalite: -0.003 }, grp: { familles: 0.01, classeMoyenne: 0.005, progressistes: -0.003 } },
+    { id: 'fertilite', host: 'prevention', name: 'Aide à la fertilité (PMA, préservation)', min: 0, max: 1.5, step: 0.25, start: 0.25, unit: ' Md€/an', span: 0.5, pc: 5, lag: 0.3, axis: { social: -0.2 },
+      desc: 'Remboursement des parcours de procréation assistée et de la préservation de la fertilité : des naissances qui n’auraient pas eu lieu.',
+      money: -1, fx: { natalite: 0.03, sante: 0.004 }, grp: { familles: 0.01, progressistes: 0.008, conservateurs: -0.004 } },
+    { id: 'logement_familles', host: 'logement_social', name: 'Grands logements pour les familles', min: 0, max: 3, step: 0.5, start: 0, unit: ' Md€/an', span: 1, pc: 4, lag: 0.25, axis: { econ: -0.1 },
+      desc: 'Des logements sociaux de quatre pièces et plus : sans chambre pour un enfant de plus, le projet attend.',
+      money: -1, fx: { natalite: 0.01, logement: 0.006 }, grp: { familles: 0.012, precaires: 0.004 } },
     { id: 'tabac', host: 'prevention', name: 'Prix du paquet de cigarettes', min: 8, max: 20, step: 0.5, start: 12, unit: ' €', span: 4, pc: 4, lag: 0.6, axis: { social: -0.1 },
       desc: 'Chaque euro de plus fait arrêter des fumeurs… et prospérer la contrebande.',
       money: 0.5, fx: { sante: 0.003, securite: -0.0008 }, grp: { precaires: -0.003, ouvriers: -0.002 } },
@@ -1620,7 +1633,7 @@
     attentat: { securite: 0.35 }, emeutes: { securite: 0.25, immigration: 0.1 }, flambee_alim: { pouvoir_achat: 0.2 }, faillites: { emploi: 0.2 }, fermetures: { emploi: 0.25 },
     exode_soignants: { sante: 0.2 }, blackout: { pouvoir_achat: 0.1, environnement: 0.05 }, banque: { dette: 0.15, emploi: 0.1 }, fuite_capitaux: { dette: 0.2 }, fuite_cerveaux: { education: 0.1 },
     canicule: { environnement: 0.15, sante: 0.05 }, secheresse: { environnement: 0.15 }, inondation: { environnement: 0.15 }, incendies: { environnement: 0.15 }, pandemie: { sante: 0.4 },
-    crds: { dette: 0.1 }, trade_war: { emploi: 0.1 }, mvt_soignants: { sante: 0.15 }, mvt_enseignants: { education: 0.15 }, mvt_carburant: { pouvoir_achat: 0.15 }, mvt_agents: { dette: 0.05 },
+    crds: { dette: 0.1 }, big_krach: { emploi: 0.3, dette: 0.1 }, big_energie_guerre: { pouvoir_achat: 0.3, securite: 0.1 }, big_dette_crise: { dette: 0.4 }, big_migrations: { immigration: 0.4 }, big_rupture_ia: { emploi: 0.35, inegalites: 0.1 }, trade_war: { emploi: 0.1 }, mvt_soignants: { sante: 0.15 }, mvt_enseignants: { education: 0.15 }, mvt_carburant: { pouvoir_achat: 0.15 }, mvt_agents: { dette: 0.05 },
     sit_inflation: { pouvoir_achat: 0.15 }, sit_crise_logement: { logement: 0.2 }, sit_insecurite: { securite: 0.15 }, sit_chomage_masse: { emploi: 0.2 }, sit_crise_dette: { dette: 0.25 }, sit_tensions: { immigration: 0.15 }, sit_pollution: { environnement: 0.15 }
   };
   const ISSUE_MEDIA = { tele: ['securite', 'immigration'], reseaux: ['environnement', 'inegalites'], echo: ['dette', 'emploi'], quotidien: ['sante', 'inegalites'] };

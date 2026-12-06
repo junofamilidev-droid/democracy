@@ -201,6 +201,9 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Onglet Entreprises** : un tissu vivant de jeunes pousses, d’entreprises en croissance, de champions nationaux,
   de multinationales et de groupes étrangers. Elles naissent, grandissent, deviennent des champions, conquièrent le
   monde, ou font faillite, délocalisent, se font racheter, selon l’attractivité du pays, le financement et vos choix.
+- **Le temps qui use** : les électeurs s’habituent aux progrès et ne pardonnent pas les reculs ; une grande
+  crise (krach, guerre et choc énergétique, crise de la dette, exode, rupture de l’IA) frappe tous les trois à
+  quatre ans, là où le pays est fragile, et l’opposition se renouvelle après chaque élection.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure
