@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v32';
+  const SAVE_KEY = 'mandat-save-v33';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -125,7 +125,7 @@
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
     { id: 'pays', name: 'Pays', icon: 'map' },
-    { id: 'monde', name: 'Monde', icon: 'globe' }
+    { id: 'monde', name: 'Europe et monde', icon: 'globe' }
   ];
   function header() {
     const fin = M.finances(S);
@@ -138,7 +138,7 @@
       <div class="ticker">
         <div class="tick"><span class="k">Note</span><span class="v ${S.macro.rating >= 4 ? 'down' : S.macro.rating <= 1 ? 'up' : ''}">${D.RATINGS[S.macro.rating]}</span></div>
         <div class="tick"><span class="k">Inflation</span><span class="v ${S.macro.infl > 0.04 ? 'down' : ''}">${nf1.format(S.macro.infl * 100)}<small>%</small></span></div>
-        <div class="tick"><span class="k">Solde</span><span class="v ${fin.balance < 0 ? 'down' : 'up'}">${sign(fin.balance, md)}</span></div>
+        <div class="tick"><span class="k">Solde${S.eu && S.eu.edp ? ` <em class="edp-tag ${S.eu.edp.strikes >= 2 ? 'bad' : ''}" title="Procédure européenne pour déficit excessif${S.eu.edp.strikes ? ' : ' + (S.eu.edp.strikes >= 2 ? 'sanctions en cours' : 'mise en demeure') : ''}">UE</em>` : ''}</span><span class="v ${fin.balance < 0 ? 'down' : 'up'}">${sign(fin.balance, md)}</span></div>
         <div class="tick"><span class="k">Dette</span><span class="v ${ratio > 1.3 ? 'down' : ''}">${pct(ratio)}<small>du PIB</small></span></div>
         <div class="tick cap"><span class="k">${I('capital')} Capital politique</span><span class="v">${nf0.format(S.capital)}</span></div>
       </div>
@@ -264,17 +264,39 @@
 
   // ------------------------------------------------------------------ Conseil de l'Union
   function euModal() {
-    const P = M.EUP[S.euCouncil.pid];
-    const stance = ui.euStance || 'pour', lobby = !!ui.euLobby;
-    const f = M.euForecast(S, stance, lobby);
+    const C = S.euCouncil;
+    if (!C.pid) {
+      return `<div class="paper-top"><span class="kicker">Présidence du Conseil de l’Union</span><span class="pill good">Vous présidez</span></div>
+        <h2>Quel texte mettre aux voix ?</h2><p>Votre pays préside le Conseil : vous fixez l’ordre du jour parmi les propositions de la Commission. Choisissez un texte qui peut réunir une majorité, un échec affaiblirait votre stature.</p>
+        <div class="eu-pick">${C.pick.map(id => { const P = M.EUP[id]; return `<button class="opt" data-action="eu-pick" data-id="${id}"><b>${esc(P.name)}</b><small>${esc(P.desc)}</small></button>`; }).join('')}</div>`;
+    }
+    const P = M.EUP[C.pid];
+    const stance = ui.euStance || 'pour', lobby = !!ui.euLobby, pacts = ui.euPacts || [];
+    const f = M.euForecast(S, stance, lobby, pacts), e = M.euStats(S);
+    const cost = M.euPresiding(S) ? 2 : 4;
     const fx = [...Object.entries(P.fx || {}).map(([k, v]) => `${M.IND[k].name} ${v > 0 ? '+' : '−'}${Math.round(Math.abs(v) * 100)}`), ...(P.money ? [`${sign(P.money, md)} par an`] : []), ...(P.rate ? [`taux d’emprunt ${P.rate > 0 ? '+' : '−'}${nf1.format(Math.abs(P.rate) * 100)} pt`] : []), ...(P.ratingEase ? ['notation plus clémente'] : [])].join(' · ');
-    return `<div class="paper-top"><span class="kicker">Conseil de l’Union</span><span class="pill">Relation avec l’Union ${Math.round(S.rel.union * 100)}</span></div>
+    const due = e ? e.partners.filter(p => p.pact) : [];
+    const dueTxt = due.length ? `<div class="edp-state warn">${I('handshake')}<div><b>Promesse à tenir</b><small>${due.map(p => { const r = f.rows.find(x => x.id === p.id); return `${esc(p.name)} vous a soutenu : il attend que vous votiez <b>${r && r.lean > 0.5 ? 'pour' : 'contre'}</b>.`; }).join(' ')}</small></div></div>` : '';
+    const dir = stance === 'pour' ? 1 : stance === 'contre' ? -1 : 0;
+    const row = r => {
+      if (r.me) return `<div class="eu-row me"><span>${esc(r.name)}</span><small class="muted">${nf1.format(r.pop / 4.49)} % de la population</small><b class="num">${stance === 'pour' ? 'pour' : stance === 'contre' ? 'contre' : 'abstention'}</b><span></span></div>`;
+      const canAsk = dir && M.euPactOk(S, r) && (dir > 0 ? r.lean < 0.75 : r.lean > 0.25);
+      const asked = pacts.includes(r.id);
+      return `<div class="eu-row"><span>${esc(r.name)}</span><small class="muted">${esc(r.gov)} · ${r.states > 1 ? r.states + ' États · ' : ''}${nf1.format(r.pop / 4.49)} %</small><b class="num ${r.p > 0.6 ? 'good' : r.p < 0.4 ? 'bad' : 'warn'}">${pct(r.p)} pour</b>
+        <span>${canAsk || asked ? `<button class="chip ${asked ? 'on' : ''}" data-action="eu-pact" data-id="${r.id}" title="Il vote avec vous ; vous voterez comme lui au prochain Conseil">${I('handshake')} ${asked ? 'Soutien échangé' : 'Échanger nos soutiens'}</button>` : r.pact ? '<small class="muted">promesse en cours</small>' : ''}</span></div>`;
+    };
+    return `<div class="paper-top"><span class="kicker">Conseil de l’Union${C.pres ? ' · sous votre présidence' : ''}</span><span class="pill">Relation avec l’Union ${Math.round(S.rel.union * 100)}</span></div>
       <h2>${esc(P.name)}</h2><p>${esc(P.desc)}</p>
       <p class="small"><b>Si elle est adoptée</b>, elle s’imposera à votre pays : ${esc(fx || 'effets politiques')}${Object.keys(P.grp || {}).length ? ' · ' + Object.entries(P.grp).map(([g, v]) => `${M.GRP[g].name} ${v > 0 ? 'satisfaits' : 'mécontents'}`).join(', ') : ''}.</p>
+      ${dueTxt}
       <div class="cmp-choice">${[['pour', 'Voter pour'], ['contre', 'Voter contre'], ['abstention', 'S’abstenir']].map(([k, l]) => `<button class="opt ${stance === k ? 'on' : ''}" data-action="eu-stance" data-id="${k}"><b>${l}</b></button>`).join('')}</div>
-      <label class="small"><input type="checkbox" data-action="eu-lobby" ${lobby ? 'checked' : ''} ${S.capital < 4 ? 'disabled' : ''}> Faire campagne auprès des autres capitales (−4 capital) pour rallier les hésitants</label>
-      <div class="eu-rows">${f.rows.map(r => `<div class="eu-row"><span>${esc(r.name)}</span><small class="muted">${r.me ? 'votre vote' : esc(r.id === 'autres' ? 'divers gouvernements' : 'gouvernement ' + (S.nb[r.id] ? S.nb[r.id].gov : ''))} · poids ${pct(r.euw)}</small><b class="num ${r.p > 0.6 ? 'good' : r.p < 0.4 ? 'bad' : 'warn'}">${r.me ? (stance === 'pour' ? 'pour' : stance === 'contre' ? 'contre' : 'abstention') : pct(r.p) + ' pour'}</b></div>`).join('')}</div>
-      <p class="small">Majorité qualifiée requise : 55 % des voix pondérées. Probabilité d’adoption : <b>${pct(f.prob)}</b>. Voter avec la majorité améliore votre relation avec l’Union, voter contre elle la dégrade.</p>
+      <label class="small"><input type="checkbox" data-action="eu-lobby" ${lobby ? 'checked' : ''} ${S.capital < cost ? 'disabled' : ''}> Faire campagne auprès des autres capitales (−${cost} capital) pour rallier les hésitants</label>
+      <div class="eu-rows">${f.rows.map(row).join('')}</div>
+      <div class="eu-odds">
+        <div><small>Conseil</small><b class="num">${pct(f.prob)}</b><small>15 États et 65 % de la population · attendu : ${nf0.format(f.yesSt)} États, ${pct(f.yes)}</small></div>
+        <div><small>Parlement européen</small><b class="num">${pct(f.ep)}</b><small>majorité simple des 720 députés</small></div>
+        <div class="tot"><small>Adoption</small><b class="num">${pct(f.total)}</b><small>Voter avec la majorité du Conseil améliore votre relation avec l’Union.</small></div>
+      </div>
       <div class="actions"><button class="btn primary big" data-action="eu-vote">Voter</button></div>`;
   }
   // ------------------------------------------------------------------ grands projets
@@ -337,7 +359,6 @@
           <div class="fx-row"><span>Arrivées détournées par les frontières voisines</span><b class="num ${mig > 0.02 ? 'bad' : ''}">${mig >= 0 ? '+' : '−'}${pct(Math.abs(mig))}</b></div>
           <div class="fx-row"><span>Impôt sur les sociétés comparé aux voisins</span><b class="num ${tg > 0.02 ? 'bad' : tg < -0.02 ? 'good' : ''}">${tg >= 0 ? '+' : '−'}${nf1.format(Math.abs(tg) * 100)} pt</b></div>
         </div></div>
-        <div><div class="label">Lois de l’Union en vigueur</div>${M.euLawsActive(S).length ? `<ul class="clean mech-list">${M.euLawsActive(S).map(P => `<li>${I('check')}<span><b>${esc(P.name)}</b> (adoptée en ${M.quarterLabel(S.euLaws[P.id])})</span></li>`).join('')}</ul>` : '<p class="small muted">Aucune pour l’instant. Le Conseil de l’Union se réunit chaque année.</p>'}</div>
       </div>
     </section>`;
   }
@@ -1768,11 +1789,18 @@
       ...ds.map(d => `<button class="pw-trade good link" data-action="open-policy" data-id="${d.host}">${I('link')} ${esc(M.DEAL[d.id].name)}</button>`)];
     return bits.length ? `<div class="pw-trades">${bits.join('')}</div>` : '';
   }
-  // ------------------------------------------------------------------ vue : monde
+  // ------------------------------------------------------------------ vue : Europe et monde
   function viewMonde() {
-    const trade = M.tradeRel(S);
+    const tab = ui.mondeTab || 'europe';
+    const tabs = [['europe', 'Union européenne'], ['monde', 'Reste du monde']];
     return `<div class="page">
-      <section class="panel"><div class="panel-head"><h3>Scène internationale</h3><p>De bonnes relations soutiennent le commerce et la croissance ; une Union fâchée renchérit vos emprunts. Votre position politique et certaines mesures (droits de douane, taxe carbone) pèsent sur elles.</p></div>
+      <div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="monde-tab" data-id="${k}">${l}</button>`).join('')}</div>
+      ${tab === 'europe' ? viewEurope() : viewWorld()}
+    </div>`;
+  }
+  function viewWorld() {
+    const trade = M.tradeRel(S);
+    return `<section class="panel"><div class="panel-head"><h3>Scène internationale</h3><p>De bonnes relations soutiennent le commerce et la croissance ; une Union fâchée renchérit vos emprunts. Votre position politique et certaines mesures (droits de douane, taxe carbone) pèsent sur elles.</p></div>
         <div class="powers">${D.POWERS.map(p => { const v = S.rel[p.id]; return `<article class="power">
           <div class="pw-head"><span class="pw-ic">${I('globe')}</span><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></div></div>
           <div class="pw-gauge"><span class="meter ${lvlClass(v)}"><i style="width:${v * 100}%"></i></span><b class="num">${Math.round(v * 100)}</b></div>
@@ -1782,8 +1810,113 @@
         <p class="small muted">Indice commercial pondéré : <b>${nf0.format(trade * 100)}</b>. Les crises internationales arrivent comme des arbitrages au fil des trimestres.</p>
       </section>
       ${rankingPanel()}
-      ${neighborsPanel()}
-    </div>`;
+      ${neighborsPanel()}`;
+  }
+  const pt1 = v => nf1.format(v * 100) + ' %';
+  function euHemi(seats, coal, my) {
+    const order = ['gue', 'verts', 'sd', 'renew', 'ppe', 'cre', 'pfe', 'ni'], tot = order.reduce((a, id) => a + seats[id], 0);
+    const cx = 130, cy = 124, R = 116, r = 62;
+    let a0 = Math.PI, g = '';
+    const pt = (a, rad) => `${(cx + rad * Math.cos(a)).toFixed(1)},${(cy - rad * Math.sin(a)).toFixed(1)}`;
+    order.forEach(id => {
+      const a1 = a0 - Math.PI * seats[id] / tot, G = M.EPG[id], on = coal.includes(id);
+      g += `<path d="M${pt(a0, R)} A${R},${R} 0 0 1 ${pt(a1, R)} L${pt(a1, r)} A${r},${r} 0 0 0 ${pt(a0, r)} Z" fill="${G.color}" opacity="${on ? 1 : 0.35}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(G.name)} : ${seats[id]} sièges${on ? ' (majorité de la Commission)' : ''}</title></path>`;
+      if (id === my) { const am = (a0 + a1) / 2; g += `<circle cx="${(cx + (R + 9) * Math.cos(am)).toFixed(1)}" cy="${(cy - (R + 9) * Math.sin(am)).toFixed(1)}" r="4" fill="var(--ink)"/>`; }
+      a0 = a1;
+    });
+    g += `<line x1="${cx}" x2="${cx}" y1="${cy - R - 4}" y2="${cy - r + 6}" stroke="var(--ink)" stroke-dasharray="3 3" opacity=".5"/>`;
+    g += `<text x="${cx}" y="${cy - 14}" text-anchor="middle" class="hemi-n">${tot}</text><text x="${cx}" y="${cy + 2}" text-anchor="middle" class="hemi-l">sièges · majorité 361</text>`;
+    return `<svg class="eu-hemi" viewBox="0 0 260 132" role="img" aria-label="Parlement européen">${g}</svg>
+      <div class="legend eu-legend">${order.filter(id => seats[id]).map(id => `<span class="${coal.includes(id) ? 'on' : ''}"><i style="background:${M.EPG[id].color}"></i>${esc(M.EPG[id].short)} <b class="num">${seats[id]}</b>${id === my ? ' · vous' : ''}</span>`).join('')}</div>`;
+  }
+  function ideoWords(o) {
+    const w = [];
+    w.push(o.econ < -0.2 ? 'à gauche sur l’économie' : o.econ > 0.2 ? 'à droite sur l’économie' : 'au centre sur l’économie');
+    if (o.eco > 0.4) w.push('très engagée pour le climat'); else if (o.eco < 0.1) w.push('prudente sur le climat');
+    if (o.social > 0.3) w.push('ferme sur l’immigration'); else if (o.social < -0.2) w.push('libérale sur les mœurs');
+    return w.join(', ');
+  }
+  function viewEurope() {
+    const e = M.euStats(S); if (!e) return '<section class="panel"><p class="small muted">Institutions européennes indisponibles dans cette partie.</p></section>';
+    const h = S.history.filter(x => x.ezi != null).slice(-20);
+    const presEnd = e.pres + 1, presState = e.presiding ? 'en cours' : S.turn > presEnd ? 'terminée' : 'à venir';
+    const com = e.com, epDone = e.E.epLast != null;
+    const fin = M.finances(S), line = id => (fin.lines.revenue.find(l => l.id === id) || fin.lines.spending.find(l => l.id === id) || { value: 0 }).value;
+    const pac = line('_eu_pac'), coh = line('_eu_coh'), contrib = line('_eu_contrib');
+    return `
+      <div class="eu-grid">
+        <section class="panel eu-card"><div class="eu-k">${I('budget')} Banque centrale européenne</div>
+          <div class="eu-big num">${pt1(e.ecb)}<small> taux directeur</small></div>
+          <div class="kv"><span>Inflation de la zone euro</span><b class="num">${pt1(e.ezInfl)}</b></div>
+          <div class="kv"><span>Inflation chez vous</span><b class="num ${e.myInfl > e.ezInfl + 0.005 ? 'bad' : ''}">${pt1(e.myInfl)}</b></div>
+          <div class="kv"><span>Vos prix comparés à la zone euro</span><b class="num ${e.relPrice > 0.01 ? 'bad' : e.relPrice < -0.01 ? 'good' : ''}">${Math.abs(e.relPrice) < 0.0005 ? 'identiques' : (e.relPrice >= 0 ? '+' : '−') + nf1.format(Math.abs(e.relPrice) * 100) + ' %'}</b></div>
+          ${h.length > 1 ? lineChart([{ values: h.map(x => x.cb), color: 'var(--accent)', w: 2.4 }, { values: h.map(x => x.ezi), color: 'var(--muted)', w: 1.6, dash: true, noDot: true }, { values: h.map(x => x.infl), color: 'var(--warn)', w: 1.6, noDot: true }], { min: 0, max: Math.max(0.06, ...h.map(x => Math.max(x.cb, x.ezi, x.infl))), ticks: [0, 0.03, 0.06], fmt: v => Math.round(v * 100) + ' %', h: 110, label: 'Taux de la BCE et inflation' }) + '<div class="legend"><span><i style="background:var(--accent)"></i>Taux BCE</span><span><i style="background:var(--muted)"></i>Inflation zone euro</span><span><i style="background:var(--warn)"></i>Chez vous</span></div>' : ''}
+          <p class="small muted">Un seul taux pour vingt et un pays : votre inflation n’y pèse que pour ${Math.round((D.EU_BIG[S.country] || D.EU_BIG.france).ez * 100)} %. Si vos prix montent plus vite que chez vos voisins, vous perdez en compétitivité sans pouvoir dévaluer.</p>
+        </section>
+        <section class="panel eu-card"><div class="eu-k">${I('parliament')} Parlement européen</div>
+          ${euHemi(e.ep, com.coal, e.myGroup)}
+          <p class="small">${epDone ? `Élu en ${M.quarterLabel(e.E.epLast)}.` : `Élu en 2024.`} Prochaines élections : <b>${M.quarterLabel(e.epNext)}</b>. Vos députés européens suivront votre score national.</p>
+        </section>
+        <section class="panel eu-card"><div class="eu-k">${I('cabinet')} Commission européenne</div>
+          <div class="eu-big">${esc(M.EPG[com.lead].short)}<small> à sa tête</small></div>
+          <div class="kv"><span>Majorité</span><b>${com.coal.map(id => esc(M.EPG[id].short)).join(' + ')}</b></div>
+          <div class="kv"><span>Sièges</span><b class="num">${com.seats} / 720</b></div>
+          <p class="small">Orientation : ${esc(ideoWords(com.ideo))}. Elle choisit les textes soumis au Conseil chaque année, de préférence ceux qui plaisent à sa majorité.</p>
+        </section>
+        <section class="panel eu-card ${e.presiding ? 'eu-on' : ''}"><div class="eu-k">${I('flag')} Présidence tournante</div>
+          <div class="eu-big">${M.quarterLabel(e.pres)}<small> – ${M.quarterLabel(presEnd)}</small></div>
+          <div class="kv"><span>Votre présidence</span><b class="${e.presiding ? 'good' : ''}">${presState}</b></div>
+          <p class="small">Pendant six mois, ${esc(M.countryName())} fixe l’ordre du jour du Conseil : vous choisissez le texte mis aux voix et votre campagne auprès des capitales coûte moitié moins. Un succès grandit votre stature, un échec l’entame.</p>
+        </section>
+      </div>
+      ${edpPanel(e, { pac, coh, contrib })}
+      ${alliancesPanel(e)}
+      <section class="panel"><div class="panel-head"><h3>Lois de l’Union en vigueur</h3><p>Adoptées par le Conseil et le Parlement européen, elles s’imposent à votre pays.</p></div>
+        ${M.euLawsActive(S).length ? `<ul class="clean mech-list">${M.euLawsActive(S).map(P => `<li>${I('check')}<span><b>${esc(P.name)}</b> (adoptée en ${M.quarterLabel(S.euLaws[P.id])}) : ${esc(P.desc)}</span></li>`).join('')}</ul>` : '<p class="small muted">Aucune pour l’instant. Le Conseil de l’Union vote un texte chaque année, au deuxième trimestre.</p>'}
+      </section>`;
+  }
+  function edpPanel(e, f) {
+    const P = e.edp, def = e.def, net = f.pac + f.coh - f.contrib;
+    const flexAll = [['réforme des retraites', 'Relever l’âge de départ'], ['réforme du marché du travail', 'Assouplir le droit du travail'], ['effort d’investissement public', 'Investir au-delà de la capacité de base'], ['hausse des dépenses de défense', 'Augmenter la défense (exclue du calcul jusqu’à 1,5 pt)']];
+    let status;
+    if (!P) status = `<div class="edp-state ok">${I('check')}<div><b>Pas de procédure en cours</b><small>${def > 0.03 ? 'Votre déficit dépasse 3 % : l’Union ouvrira une procédure au prochain semestre européen (T3).' : 'Votre déficit respecte la limite de 3 % du PIB.'}</small></div></div>`;
+    else {
+      const t = P.target ?? P.d0, lvl = P.strikes >= 2 ? 'bad' : P.strikes === 1 ? 'warn' : 'info';
+      status = `<div class="edp-state ${lvl}">${I(P.strikes ? 'alert' : 'info')}<div><b>Procédure pour déficit excessif ${P.inherited ? '(ouverte en 2024)' : `(ouverte en ${M.quarterLabel(P.since)})`}</b>
+        <small>Objectif cette année : déficit ≤ ${pt1(t)} ${e.defX > 0.0005 ? '(hors défense) ' : ''}· rythme imposé −${nf1.format(P.step * 100)} pt par an · ${P.strikes === 0 ? 'trajectoire respectée' : P.strikes === 1 ? 'mise en demeure : un nouvel écart entraînera des sanctions' : 'sanctions en cours : amende annuelle et fonds de cohésion à moitié suspendus'}</small></div></div>`;
+    }
+    const path = P && P.path.length > 1 ? `<div class="edp-path">${P.path.slice(1).map(p => `<div class="edp-y ${p.real <= p.target + 0.002 ? 'good' : 'bad'}"><small>Année ${p.y}</small><b class="num">${pt1(p.real)}</b><small>objectif ${pt1(p.target)}</small></div>`).join('')}</div>` : '';
+    return `<section class="panel"><div class="panel-head"><h3>Règles budgétaires européennes</h3><p>Le Semestre européen juge votre budget chaque année au troisième trimestre. Un déficit au-delà de 3 % ouvre une procédure : une trajectoire de réduction à tenir, sous peine d’amende et de fonds suspendus.</p></div>
+      <div class="cols2">
+        <div>${status}
+          <div class="kv"><span>Déficit public</span><b class="num ${def > 0.03 ? 'bad' : 'good'}">${pt1(def)} <small class="muted">(limite 3 %)</small></b></div>
+          <div class="kv"><span>Dette publique</span><b class="num ${e.debt > 0.9 ? 'bad' : e.debt > 0.6 ? 'warn' : 'good'}">${nf0.format(e.debt * 100)} % <small class="muted">(référence 60 %)</small></b></div>
+          ${e.defX > 0.0005 ? `<div class="kv"><span>Défense exclue du calcul</span><b class="num">${nf1.format(e.defX * 100)} pt</b></div>` : ''}
+          ${path}
+        </div>
+        <div><div class="label">Ce qui assouplit la trajectoire</div>
+          <ul class="clean flex-list">${flexAll.map(([k, l]) => `<li class="${e.flex.includes(k) ? 'on' : ''}">${I(e.flex.includes(k) ? 'check' : 'minus')}<span>${esc(l)}</span></li>`).join('')}</ul>
+          <p class="small muted">Avec au moins une de ces réformes, la Commission accorde un rythme de −0,4 pt par an au lieu de −0,6 pt. Une récession européenne suspend la trajectoire.</p>
+          <div class="label" style="margin-top:10px">Argent de l’Union</div>
+          <div class="kv"><span>Aides agricoles (PAC)</span><b class="num good">+${mdf(f.pac)}</b></div>
+          <div class="kv"><span>Fonds de cohésion${e.fundsSusp ? ' (moitié suspendue)' : ''}</span><b class="num ${e.fundsSusp ? 'bad' : 'good'}">+${mdf(f.coh)}</b></div>
+          <div class="kv"><span>Contribution au budget de l’Union</span><b class="num bad">−${mdf(f.contrib)}</b></div>
+          <div class="kv total"><span>Solde net par an</span><b class="num ${net >= 0 ? 'good' : ''}">${net >= 0 ? '+' : '−'}${mdf(Math.abs(net))}</b></div>
+        </div>
+      </div></section>`;
+  }
+  function favorTxt(v) { return v >= 2 ? 'vous doit beaucoup' : v === 1 ? 'vous doit un service' : v === 0 ? 'rien en suspens' : v === -1 ? 'vous en veut un peu' : 'vous en veut'; }
+  function alliancesPanel(e) {
+    const me = D.EU_BIG[S.country] || D.EU_BIG.france;
+    return `<section class="panel"><div class="panel-head"><h3>Alliances au Conseil</h3><p>Un texte passe avec 15 États sur 27 représentant 65 % de la population. Soutenir un partenaire sur un texte qui compte pour lui crée une dette de reconnaissance ; lors d’un vote, vous pouvez demander son soutien en échange du vôtre au Conseil suivant. Une promesse trahie se paie cher.</p></div>
+      <div class="ally-table">
+        <div class="ally-row head"><span>Partenaire</span><span>Poids</span><span>Relation</span><span>Mémoire des votes</span></div>
+        <div class="ally-row me"><span><b>${esc(M.countryName())} (vous)</b><small>votre gouvernement</small></span><span class="num">${nf1.format(me.pop / 4.49)} % · 1 État</span><span></span><span></span></div>
+        ${e.partners.map(p => `<div class="ally-row"><span><b>${esc(p.name)}</b><small>${esc(p.detail ? p.detail : 'gouvernement ' + p.gov)}${p.cares ? ' · tient à ' + esc(p.cares) : ''}</small></span>
+          <span class="num">${nf1.format(p.pop / 4.49)} % · ${p.states} État${p.states > 1 ? 's' : ''}</span>
+          <span class="ally-rel"><span class="meter ${lvlClass(p.rel)}"><i style="width:${p.rel * 100}%"></i></span><b class="num">${Math.round(p.rel * 100)}</b></span>
+          <span class="${p.favor > 0 ? 'good' : p.favor < 0 ? 'bad' : 'muted'}">${favorTxt(p.favor)}${p.pact ? `<small class="pact">${I('alert')} vous lui devez votre vote au prochain Conseil</small>` : ''}${p.frugal >= 1 && e.edp ? '<small class="bad">agacé par votre déficit</small>' : ''}</span></div>`).join('')}
+      </div></section>`;
   }
 
   // ------------------------------------------------------------------ vue : campagne
@@ -2273,7 +2406,9 @@
         const a = base[base.length - 1], b = w[w.length - 1]; ui.sim = { key: id + JSON.stringify([to, lv]), d: { growth: b.growth - a.growth, unemp: b.unemp - a.unemp, deficit: b.deficit - a.deficit, debt: b.debt - a.debt } }; break; }
       case 'eu-stance': ui.euStance = id; break;
       case 'eu-lobby': ui.euLobby = el.checked; break;
-      case 'eu-vote': { const r = M.euDecide(S, ui.euStance || 'pour', !!ui.euLobby); ui.euStance = null; ui.euLobby = false; if (!r.ok) toast(r.error || 'Impossible.'); else toast(`Conseil de l’Union : « ${r.name} » ${r.adopted ? 'adoptée' : 'rejetée'} (${Math.round(r.share * 100)} %).`); save(); break; }
+      case 'eu-pick': M.euPick(S, id); break;
+      case 'eu-pact': { ui.euPacts = ui.euPacts || []; if (ui.euPacts.includes(id)) ui.euPacts = ui.euPacts.filter(x => x !== id); else if (ui.euPacts.length < 2) ui.euPacts.push(id); else toast('Deux échanges de soutiens au plus par vote.'); break; }
+      case 'eu-vote': { const r = M.euDecide(S, ui.euStance || 'pour', !!ui.euLobby, ui.euPacts || []); ui.euPacts = []; ui.euStance = null; ui.euLobby = false; if (!r.ok) toast(r.error || 'Impossible.'); else toast(`Conseil de l’Union : « ${r.name} » ${r.adopted ? 'adoptée' : 'rejetée'} (${Math.round(r.share * 100)} %).`); save(); break; }
       case 'gp': { const r = M.projectAction(S, id, el.dataset.op, el.dataset.arg); if (!r.ok) toast(r.error); save(); break; }
       case 'restructure': { const r = M.restructureDebt(S); toast(r.ok ? `Dette restructurée : ${Math.round(r.cut)} Md€ effacés.` : r.error); save(); break; }
       case 'open-eco': ui.sheet = id.startsWith('ind:') ? { type: 'ind', id: id.slice(4) } : { type: 'eco', id }; break;
@@ -2323,6 +2458,7 @@
       case 'open-sector': ui.sheet = { type: 'sector', id }; break;
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
       case 'ent-tab': ui.entTab = id; break;
+      case 'monde-tab': ui.mondeTab = id; break;
       case 'ss-vote': { const r = M.ssVote(S, ui.ondam ?? 0.025, el.dataset.mode); if (r.error) toast(r.error); else toast(r.passed ? 'Loi de financement de la Sécurité sociale adoptée.' : 'Loi de financement rejetée.'); ui.ondam = 0.025; save(); break; }
       case 'camp': { const r = M.campaignSet(S, id, +el.dataset.d); if (r && r.error) toast(r.error); save(); break; }
       case 'camp-theme': M.campaignTheme(S, id); save(); break;

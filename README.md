@@ -100,9 +100,22 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Des pays voisins simulés** : Rhénanie, Ibérie, Transalpie et Albion ont leur économie, leurs récessions, leurs élections
   et leurs gouvernements. Flux réels : exportations, électricité vendue, migrants détournés par leurs frontières,
   concurrence fiscale.
-- **Le Conseil de l’Union** : chaque année, une proposition est mise aux voix (taxe carbone aux frontières, règles de
-  déficit, défense commune, répartition des réfugiés, emprunt commun…). Vous votez, faites campagne, et la loi
-  adoptée s’impose à vous.
+- **Les institutions européennes** (onglet « Europe et monde ») : la BCE fixe un seul taux pour toute la zone euro,
+  d’après l’inflation de tous les pays membres ; si vos prix montent plus vite que chez vos voisins, vous perdez en
+  compétitivité sans pouvoir dévaluer. Le Parlement européen (720 sièges) est élu en 2029, à mi-mandat : vos députés
+  européens suivent votre score national. La Commission naît de sa majorité et choisit chaque année le texte soumis au
+  Conseil. Pendant votre présidence tournante (premier semestre 2030), c’est vous qui fixez l’ordre du jour.
+- **Le Conseil de l’Union** : un texte passe avec 15 États sur 27 représentant 65 % de la population, puis doit être
+  approuvé par le Parlement européen. Vous votez face à l’Allemagne, l’Italie, l’Espagne (ou la France) et à trois blocs
+  d’États (pays frugaux, Europe centrale et orientale, Benelux et Méditerranée).
+- **Les alliances** : soutenir un partenaire sur un texte qui compte pour lui crée une dette de reconnaissance qu’il
+  rendra plus tard ; lors d’un vote, vous pouvez échanger vos soutiens : il vote avec vous, vous devrez voter comme lui
+  au Conseil suivant. Une promesse trahie ruine la relation.
+- **La procédure pour déficit excessif** : au-delà de 3 % du PIB, l’Union impose une trajectoire de réduction (−0,6 pt
+  par an, −0,4 pt avec des réformes des retraites ou du travail, un effort d’investissement ou de défense). Un écart
+  vaut une mise en demeure, deux une amende et la suspension de la moitié des fonds de cohésion. La France et l’Italie
+  commencent sous procédure, comme en réalité depuis 2024. La PAC, les fonds de cohésion et la contribution au budget
+  de l’Union apparaissent dans vos comptes.
 - **Budget défendu par les ministres** : chacun réclame son enveloppe, la Cour des comptes juge l’efficacité de chaque ministère.
 - **Une seule vérité : des chiffres réels**. Le plateau montre, pour chaque domaine, ses chiffres essentiels (déficit,
   chômage, croissance, pauvreté, espérance de vie, émissions, confiance…) juste au-dessus des mesures qui agissent dessus.

@@ -1836,6 +1836,34 @@
   const WORLD = [];
   const EU_OTHERS = { name: 'Autres membres', euw: 0.20, ideo: { econ: 0.1, social: 0.1, eco: 0.3 } };
   // ---------------------------------------------------------------------------
+  // Institutions de l'Union : blocs d'États au Conseil, poids des grands pays, groupes du Parlement européen
+  //  states : nombre d'États (majorité qualifiée : 15 États sur 27 et 65 % de la population) ; pop en millions ;
+  //  ez : part du PIB de la zone euro ; cares : sujets qui comptent pour eux ; frugal : sensibilité aux déficits des autres
+  // ---------------------------------------------------------------------------
+  const EU_BLOCS = [
+    { id: 'frugaux', name: 'Pays frugaux', detail: 'Pays-Bas, Autriche, Suède, Danemark, Finlande, Irlande, Luxembourg', states: 7, pop: 55, ideo: { econ: 0.45, social: -0.2, eco: 0.55 }, frugal: 1, cares: 'la discipline budgétaire et le climat' },
+    { id: 'est', name: 'Europe centrale et orientale', detail: 'Pologne, Tchéquie, Roumanie, Hongrie, Slovaquie, Bulgarie, pays baltes', states: 9, pop: 94, ideo: { econ: 0.15, social: 0.55, eco: -0.35 }, frugal: 0.3, cares: 'la défense face à la Russie et les fonds de cohésion' },
+    { id: 'sud', name: 'Benelux et Méditerranée', detail: 'Belgique, Portugal, Grèce, Croatie, Slovénie, Chypre, Malte', states: 7, pop: 40, ideo: { econ: -0.25, social: -0.1, eco: 0.3 }, frugal: 0, cares: 'la solidarité budgétaire et les migrations' }
+  ];
+  // grands pays : population (millions), part du PIB de la zone euro, députés européens, fonds reçus et contribution (Md€ par an)
+  const EU_BIG = {
+    france: { pop: 68.5, ez: 0.20, mep: 81, pac: 9, coh: 6, contrib: 24, frugal: 0 },
+    allemagne: { pop: 84, ez: 0.29, mep: 96, pac: 6, coh: 5, contrib: 33, frugal: 1 },
+    italie: { pop: 59, ez: 0.15, mep: 76, pac: 6, coh: 8, contrib: 18, frugal: 0 },
+    espagne: { pop: 48.5, ez: 0.11, mep: 61, pac: 6, coh: 8, contrib: 13, frugal: 0 }
+  };
+  // Parlement européen : 720 sièges, composition de départ
+  const EP_GROUPS = [
+    { id: 'gue', name: 'La Gauche', short: 'Gauche', seats: 46, color: '#b3261e', ideo: { econ: -0.8, social: -0.4, eco: 0.5 } },
+    { id: 'verts', name: 'Verts', short: 'Verts', seats: 53, color: '#3a8a3f', ideo: { econ: -0.4, social: -0.6, eco: 0.95 } },
+    { id: 'sd', name: 'Socialistes et démocrates', short: 'S&D', seats: 136, color: '#d9534f', ideo: { econ: -0.45, social: -0.3, eco: 0.4 } },
+    { id: 'renew', name: 'Libéraux et centristes', short: 'Renew', seats: 77, color: '#e3a21a', ideo: { econ: 0.3, social: -0.4, eco: 0.3 } },
+    { id: 'ppe', name: 'Parti populaire européen', short: 'PPE', seats: 188, color: '#3b6fb6', ideo: { econ: 0.35, social: 0.2, eco: 0.1 } },
+    { id: 'cre', name: 'Conservateurs et réformistes', short: 'CRE', seats: 78, color: '#2a4a7f', ideo: { econ: 0.45, social: 0.6, eco: -0.3 } },
+    { id: 'pfe', name: 'Patriotes et souverainistes', short: 'Patriotes', seats: 109, color: '#4b3a6b', ideo: { econ: 0.1, social: 0.85, eco: -0.5 } },
+    { id: 'ni', name: 'Non-inscrits', short: 'NI', seats: 33, color: '#8a8a8a', ideo: { econ: 0, social: 0.4, eco: -0.2 } }
+  ];
+  // ---------------------------------------------------------------------------
   // Conseil de l'Union : chaque année, une proposition est mise aux voix ; adoptée, elle s'impose à tous
   //  axis : orientation de la proposition (les gouvernements proches votent pour) ; fx/grp : effets permanents si adoptée
   // ---------------------------------------------------------------------------
@@ -1902,7 +1930,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { REG_KEYS, REAL_NB, REAL_WORLD, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { REG_KEYS, REAL_NB, REAL_WORLD, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_BLOCS, EU_BIG, EP_GROUPS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);
