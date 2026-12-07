@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v33';
+  const SAVE_KEY = 'mandat-save-v35';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -894,6 +894,7 @@
     if (id === 'integration') notes.push(`<div class="nuance">${I('info')}<span><b>Intégration</b> : ${pct(M.integrationRate(S))} des nouveaux arrivants s’intègrent chaque année (langue, emploi, logement). Plus ce rythme est élevé, plus vous pouvez accueillir sans tensions.</span></div>`);
     let body = controlsBox(id, to, levDraft);
     if (notes.length) body += `<div class="nuances">${notes.join('')}</div>`;
+    if (id === 'defense' && M.geoStats(S)) { const g = M.geoStats(S); body += `<div class="sheet-block"><div class="label">Objectif de l’OTAN</div>${natoBar(g)}<p class="small">${g.gap > 0.001 ? `Pour tenir la trajectoire commune, il faudrait ${nf1.format(g.gap * 100)} pt de PIB de plus. En dessous, Washington menace vos exportations.` : 'Vous tenez la trajectoire commune vers 3,5 % du PIB en 2035.'} Jusqu’à 1,5 pt de hausse ne compte pas dans le déficit jugé par l’Union.</p></div>`; }
     body += projectsBlock(id);
     if (p.reg) {
       const lvl = to;
@@ -1096,6 +1097,7 @@
         <div class="ph-pos"><div class="label">Vous gouvernez</div><b>${esc(positionLabel(pos))}</b>
           <button class="btn sm" data-action="congress" ${S.congressTerm === S.term ? 'disabled' : ''}>${I('compass')} Convoquer un congrès</button></div>
       </section>
+      ${mandatePanel()}
       <div class="cols">
         <section class="panel"><div class="panel-head"><h3>Boussole politique</h3><p>Chaque point est un électeur, vert s’il vous soutient. La ligne pointillée suit votre politique réelle depuis le début.</p></div>
           ${compass()}
@@ -1611,24 +1613,41 @@
     });
     return `<svg class="hexmap ${opt.small ? 'small' : ''}" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="Carte des régions : soutien au gouvernement">${g}</svg>`;
   }
+  const STANCE_TXT = { ami: ['cofinance vos plans et projets', 'good'], neutre: ['ni alliée ni hostile', ''], hostile: ['freine vos projets, refuse de cofinancer', 'bad'] };
+  function localPanel() {
+    const L = M.locStats(S); if (!L) return '';
+    const word = L.C.word === 'Land' ? 'Länder' : L.C.word === 'communauté autonome' ? 'communautés autonomes' : 'régions';
+    const dot = S.lev.dotations ?? 0;
+    return `<section class="panel"><div class="panel-head"><h3>Collectivités locales</h3><p>Votre camp dirige ${L.held.n} ${word} sur ${L.regions.length} (${pct(L.held.pop)} de la population).${L.C.upper >= 1 ? ' Leurs gouvernements forment la chambre haute : chaque élection régionale change la majorité du Bundesrat.' : L.C.upper > 0 ? ' Les élus locaux pèsent dans l’élection de la chambre haute.' : ''} Dotations de l’État : ${dot > 0 ? '+' : dot < 0 ? '−' : ''}${Math.abs(dot)} % par rapport au début du mandat.</p></div>
+      <div class="loc-grid">${L.regions.map(r => { const S_ = STANCE_TXT[r.stance]; return `<button class="loc-card" data-action="explain-reg" data-id="${r.id}" style="--pc:${r.partyObj.color}">
+        <span class="loc-top"><b>${esc(r.name)}</b><span class="pill" style="color:${r.partyObj.color}">${esc(r.partyObj.short)}${r.gov ? ' · votre camp' : ''}</span></span>
+        <span class="loc-pres">${I('user')} ${esc(r.pres)} <small>${esc(L.C.title.toLowerCase())}</small></span>
+        <span class="loc-rel"><span class="meter ${r.rel < 0.4 ? 'lv-bad' : r.rel < 0.6 ? 'lv-mid' : 'lv-good'}"><i style="width:${r.rel * 100}%"></i></span><b class="num">${Math.round(r.rel * 100)}</b></span>
+        <small class="${S_[1]}">${S_[0]}</small>
+        <span class="loc-foot"><small>Budget ${mdf(r.money.B)} · dont État ${mdf(r.money.transfers)}</small><small>Élection : ${M.quarterLabel(r.next)}</small></span></button>`; }).join('')}</div>
+      <p class="small muted">Les dotations se règlent sur le plateau, dans « Grands travaux ». Une région amie cofinance un tiers de vos plans régionaux et 15 % des grands projets qui la traversent ; une région hostile les retarde.</p></section>`;
+  }
   function viewPays() {
     const pl = M.poll(S);
     const V = M.voters(S.seed);
     const rows = D.REGIONS.map((rg, k) => ({ rg, k, v: pl.byRegion[k], pop: V.regionShare[k], boost: (S.regionTemp || {})[rg.id] || 0 })).sort((a, b) => b.v - a.v);
     const mode = ui.mapMode || 'vote', re = M.regionEco(S), uNat = M.econStats(S).unemployment * 100;
-    const MODES = { vote: ['Vote', 'part des électeurs prêts à voter pour vous'], chomage: ['Chômage', 'taux de chômage (vert : sous la moyenne nationale)'], logement: ['Logement', 'prix des logements, 100 au début du mandat'], services: ['Services publics', 'état des services publics, 100 % au départ'] };
-    const vals = mode === 'vote' ? pl.byRegion : re.map(x => mode === 'chomage' ? x.u : mode === 'logement' ? x.price : x.svc);
-    const mapOpt = mode === 'vote' ? {} : mode === 'chomage' ? { color: v => supportColor(0.5 - (v - uNat) / 12), fmt: v => nf1.format(v) + ' %' } : mode === 'logement' ? { color: v => supportColor(0.5 - (v - 100) / 60), fmt: v => nf0.format(v) } : { color: v => supportColor(0.5 + (v - 1) * 2), fmt: v => pct(v) };
+    const LS = M.locStats(S);
+    const MODES = { vote: ['Vote', 'part des électeurs prêts à voter pour vous'], ...(LS ? { pouvoir: ['Pouvoir local', `couleur politique du ${LS.C.title.toLowerCase()}`] } : {}), chomage: ['Chômage', 'taux de chômage (vert : sous la moyenne nationale)'], logement: ['Logement', 'prix des logements, 100 au début du mandat'], services: ['Services publics', 'état des services publics, 100 % au départ'] };
+    const vals = mode === 'pouvoir' ? D.REGIONS.map((_, k) => k) : mode === 'vote' ? pl.byRegion : re.map(x => mode === 'chomage' ? x.u : mode === 'logement' ? x.price : x.svc);
+    const mapOpt = mode === 'pouvoir' ? { color: k => LS.regions[k].partyObj.color, fmt: k => LS.regions[k].partyObj.short } : mode === 'vote' ? {} : mode === 'chomage' ? { color: v => supportColor(0.5 - (v - uNat) / 12), fmt: v => nf1.format(v) + ' %' } : mode === 'logement' ? { color: v => supportColor(0.5 - (v - 100) / 60), fmt: v => nf0.format(v) } : { color: v => supportColor(0.5 + (v - 1) * 2), fmt: v => pct(v) };
     return `<div class="page"><div class="cols">
       <section class="panel"><div class="panel-head"><h3>Le pays, région par région</h3><p>Couleur : ${MODES[mode][1]}. Cliquez sur une région.</p></div>
         <div class="seg-row">${Object.entries(MODES).map(([k, m]) => `<button class="seg-b ${k === mode ? 'on' : ''}" data-action="map-mode" data-id="${k}">${m[0]}</button>`).join('')}</div>
         ${hexMap(vals, mapOpt)}
-        <div class="legend">${(mode === 'vote' ? ['Hostile', 'Plutôt contre', 'Plutôt pour', 'Acquise'] : mode === 'chomage' ? ['Chômage très au-dessus', 'Au-dessus de la moyenne', 'En dessous', 'Très en dessous'] : mode === 'logement' ? ['Très chers', 'Plus chers', 'Moins chers', 'Bien moins chers'] : ['Très dégradés', 'Dégradés', 'Améliorés', 'Nettement améliorés']).map((l, i) => `<span><i style="background:${supportColor([0.3, 0.45, 0.55, 0.7][i])}"></i>${l}</span>`).join('')}</div>
+        ${mode === 'pouvoir' ? `<div class="legend">${[...new Set(LS.regions.map(x => x.party))].map(pid => `<span><i style="background:${M.party(S, pid).color}"></i>${esc(M.party(S, pid).short)}${pid === S.partyId ? ' (vous)' : (S.coalition || []).includes(pid) ? ' (allié)' : ''}</span>`).join('')}</div>` : ''}
+        <div class="legend" ${mode === 'pouvoir' ? 'hidden' : ''}>${(mode === 'vote' ? ['Hostile', 'Plutôt contre', 'Plutôt pour', 'Acquise'] : mode === 'chomage' ? ['Chômage très au-dessus', 'Au-dessus de la moyenne', 'En dessous', 'Très en dessous'] : mode === 'logement' ? ['Très chers', 'Plus chers', 'Moins chers', 'Bien moins chers'] : ['Très dégradés', 'Dégradés', 'Améliorés', 'Nettement améliorés']).map((l, i) => `<span><i style="background:${supportColor([0.3, 0.45, 0.55, 0.7][i])}"></i>${l}</span>`).join('')}</div>
       </section>
       <section class="panel"><div class="panel-head"><h3>Classement des régions</h3></div>
         <div class="reg-rows">${rows.map(x => `<button class="reg-row" data-action="explain-reg" data-id="${x.rg.id}"><span class="sw" style="background:${supportColor(x.v)}"></span><span><b>${esc(x.rg.name)}</b><small>${pct(x.pop)} des électeurs${x.boost > 0.005 ? ' · plan régional en cours' : ''}</small></span><span class="num ${x.v >= 0.5 ? 'good' : 'bad'}">${pct(x.v)}</span></button>`).join('')}</div>
       </section>
     </div>
+    ${localPanel()}
     ${demographyPanel()}</div>`;
   }
   function pyramid(ages, ages0) {
@@ -1718,12 +1737,13 @@
       <div class="facts"><div><span class="label">Chômage</span><b class="${re.u > uNat + 1.5 ? 'bad' : re.u < uNat - 1 ? 'good' : ''}">${nf1.format(re.u)} %</b><small class="${toneOf(re.u0 - re.u)}">${Math.abs(re.u - re.u0) < 0.05 ? 'stable' : sign(re.u - re.u0, v => nf1.format(v)) + ' pt'} depuis le début</small></div>
         <div><span class="label">Prix des logements</span><b class="${re.price > 115 ? 'bad' : ''}">${nf0.format(re.price)}</b><small>100 au début du mandat</small></div>
         <div><span class="label">Services publics</span><b class="${re.svc < 0.92 ? 'bad' : re.svc > 1.03 ? 'good' : ''}">${pct(re.svc)}</b><small>${D.REGION_ECO[id].rural > 0.5 ? 'territoire rural : chaque fermeture compte' : 'de leur niveau de départ'}</small></div></div>
+      ${(() => { const L = M.locStats(S); if (!L) return ''; const r = L.regions[k], T = M.regionalPlanTerms(S, id), S_ = STANCE_TXT[r.stance]; return `<div class="loc-sheet" style="--pc:${r.partyObj.color}"><div><span class="label">${esc(L.C.title)}</span><b>${esc(r.pres)}</b><small>${esc(r.partyObj.name)}${r.gov ? ' · votre camp' : ''}</small></div><div><span class="label">Relation avec vous</span><b class="${r.rel < 0.4 ? 'bad' : r.rel >= 0.6 ? 'good' : ''}">${Math.round(r.rel * 100)}</b><small class="${S_[1]}">${S_[0]}</small></div><div><span class="label">Budget</span><b>${mdf(r.money.B)}</b><small>dont ${mdf(r.money.transfers)} versés par l’État</small></div><div><span class="label">Prochaine élection</span><b>${M.quarterLabel(r.next)}</b></div></div>`; })()}
       <div><div class="label">Les filières qui la font vivre</div><div class="chips">${re.top.map(t => `<button class="mini-chip" data-action="open-sector" data-id="${t.id}">${esc(t.short)} · ${pct(t.w)} des emplois <b class="${toneOf(t.dr)}">${deltaJobs(t.dr)}</b></button>`).join('')}</div></div>
       ${(() => { const pj = M.projectsStats(S).filter(x => x.g.reg && x.g.reg[id]); return pj.length ? `<div><div class="label">Grands projets qui concernent la région</div><div class="chips">${pj.map(x => `<button class="mini-chip" data-action="open-policy" data-id="${x.g.host}">${I(x.g.icon)}${esc(x.g.name)} · ${x.p ? esc(STAGES[x.p.state] || 'abandonné') : x.prop ? 'proposé' : 'besoin ' + (x.need >= 0.6 ? 'fort' : x.need >= 0.35 ? 'réel' : 'faible')}</button>`).join('')}</div></div>` : ''; })()}
       ${hist.length > 1 ? lineChart([{ values: hist, color: 'var(--accent)', area: true }], { min: 0.2, max: 0.8, ref: 0.5, ticks: [0.2, 0.5, 0.8], fmt: v => Math.round(v * 100) + '%', h: 120 }) : ''}
       ${(() => { const fx = M.regionalPolicyFx(S, id).sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)); return fx.length ? `<div><div class="label">Les mesures qui comptent ici</div><div class="reg-pol">${fx.map(f => `<button class="mini-chip" data-action="open-policy" data-id="${f.id}">${I(f.id)}${esc(f.name)} <b class="${toneOf(f.value)}">${pts(f.value)}</b><small>${f.weight > 0 ? '↑ aide' : '↑ pénalise'}</small></button>`).join('')}</div></div>` : ''; })()}
       <div><div class="label">Groupes surreprésentés</div><div class="chips">${over.map(o => `<button class="mini-chip" data-action="explain-grp" data-id="${o.g}">${I(o.g)}${esc(M.GRP[o.g].name)} · ${pct(o.s)}</button>`).join('')}</div></div>
-      <div class="actions"><button class="btn primary" data-action="regplan" data-id="${rg.id}" ${S.capital < 4 ? 'disabled' : ''}>${I('coins')} Plan d’investissement régional <span class="cost">${I('capital')}4</span></button><span class="small muted">Coûte 6 Md€, améliore nettement votre image dans la région pendant quelques trimestres.</span></div>`;
+      <div class="actions"><button class="btn primary" data-action="regplan" data-id="${rg.id}" ${S.capital < 4 ? 'disabled' : ''}>${I('coins')} Plan d’investissement régional <span class="cost">${I('capital')}4</span></button><span class="small muted">${(T => `Coûte ${T.cost} Md€ à l’État${T.txt ? ' (' + T.txt + ')' : ''}, améliore votre image dans la région pendant quelques trimestres.`)(M.regionalPlanTerms(S, rg.id))}</span></div>`;
   }
 
   // ------------------------------------------------------------------ grand dessein
@@ -1798,9 +1818,50 @@
       ${tab === 'europe' ? viewEurope() : viewWorld()}
     </div>`;
   }
+  function natoBar(g) {
+    const max = 0.04, x = v => Math.min(100, v / max * 100);
+    return `<div class="nato-bar" role="img" aria-label="Défense ${pt1(g.def)} du PIB, objectif ${pt1(g.target)}">
+      <i class="fill ${g.gap > 0.004 ? 'bad' : g.gap > 0.001 ? 'warn' : 'good'}" style="width:${x(g.def)}%"></i>
+      <b class="mark" style="left:${x(g.target)}%" title="Objectif cette année"></b><b class="mark far" style="left:${x(0.035)}%" title="Objectif 2035"></b></div>
+      <div class="nato-scale"><span>0 %</span><span style="left:${x(g.target)}%">${pt1(g.target)} cette année</span><span style="left:${x(0.035)}%">3,5 % en 2035</span></div>`;
+  }
+  const GAS_TXT = { usa: 'gaz liquéfié des États-Unis', sud: 'Qatar et Algérie', spot: 'marché au jour le jour' };
+  function geoPanel() {
+    const g = M.geoStats(S); if (!g) return '';
+    const warLvl = g.phase === 'treve' ? 'Cessez-le-feu' : g.war > 0.8 ? 'Guerre de haute intensité' : g.war > 0.5 ? 'Guerre ouverte' : 'Front figé';
+    return `<section class="panel"><div class="panel-head"><h3>Géopolitique</h3><p>Le monde ne vous attend pas : l’OTAN, la guerre à l’Est, Washington et Pékin pèsent sur vos prix, vos usines et vos exportations.</p></div>
+      <div class="geo-grid">
+        <article class="geo-card"><div class="eu-k">${I('defense')} Objectif de l’OTAN</div>
+          <div class="eu-big num">${pt1(g.def)}<small> du PIB pour la défense</small></div>
+          ${natoBar(g)}
+          <p class="small ${g.gap > 0.004 ? 'bad' : ''}">${g.gap > 0.004 ? `Il manque ${nf1.format(g.gap * 100)} pt de PIB : Washington menace vos exportations de droits de douane.` : g.gap > 0.001 ? 'Légèrement sous la trajectoire commune.' : 'Vous tenez la trajectoire : Washington et l’Europe de l’Est apprécient.'} La défense compte hors des règles budgétaires européennes jusqu’à 1,5 pt.</p></article>
+        <article class="geo-card"><div class="eu-k">${I('swords')} Guerre aux portes de l’Union</div>
+          <div class="eu-big">${warLvl}</div>
+          <div class="pw-gauge"><span class="meter ${g.war > 0.7 ? 'lv-bad' : g.war > 0.4 ? 'lv-mid' : 'lv-good'}"><i style="width:${g.war * 100}%"></i></span><b class="num">${Math.round(g.war * 100)}</b></div>
+          <p class="small">${g.phase === 'treve' ? 'Les armes se taisent : le gaz se détend, la reconstruction ouvre des marchés.' : 'Chaque escalade renchérit le gaz et pousse les budgets de défense. Un cessez-le-feu peut survenir à tout moment.'}</p></article>
+        <article class="geo-card"><div class="eu-k">${I('protectionnisme')} États-Unis et Chine</div>
+          <div class="kv"><span>Droits de douane américains sur vous</span><b class="${g.usTariffs.length ? 'bad' : 'good'}">${g.usTariffs.length ? g.usTariffs.map(x => esc(M.TS_NAME[x.sector] || x.sector)).join(', ') : 'aucune surtaxe'}</b></div>
+          <div class="kv"><span>Représailles chinoises</span><b class="${g.cnTariffs.length ? 'bad' : 'good'}">${g.cnTariffs.length ? g.cnTariffs.map(x => esc(M.TS_NAME[x.sector] || x.sector)).join(', ') : 'aucune'}</b></div>
+          <div class="kv"><span>Vos droits sur les voitures importées</span><b class="num">${nf0.format(g.douaneVe)} %</b></div>
+          <div class="kv"><span>Terres rares</span><b class="${g.ree ? 'bad' : 'good'}">${g.ree ? `restreintes (${g.ree} trimestre${g.ree > 1 ? 's' : ''})` : 'livrées normalement'}</b></div>
+          <p class="small muted">Washington surveille votre défense et la taxe sur le numérique ; Pékin, vos droits sur ses voitures électriques et la relation avec la Chine.</p></article>
+        <article class="geo-card"><div class="eu-k">${I('energie')} Approvisionnement en gaz</div>
+          <div class="eu-big">${g.gas ? esc(GAS_TXT[g.gas]) : 'pas de contrat'}</div>
+          <p class="small">${g.gas === 'spot' ? 'Sans contrat de long terme, chaque choc énergétique frappe 30 % plus fort.' : g.gas ? `Un contrat de long terme amortit les chocs énergétiques (${Math.round((1 - g.gasMult) * 100)} % de moins).` : 'Les énergéticiens attendent que le gouvernement choisisse ses fournisseurs.'}</p></article>
+      </div></section>`;
+  }
+  const AG_IC = { eu: 'flag', nato: 'defense', cop: 'climat', big: 'trophy' };
+  function agendaPanel() {
+    const g = M.geoStats(S); if (!g) return '';
+    const ev = g.events.filter(E => E.state);
+    return `<section class="panel"><div class="panel-head"><h3>Agenda international</h3><p>Les rendez-vous des prochains trimestres. ${g.events.length ? 'Votre pays accueille : ' + g.events.map(E => esc(E.name) + ' (' + M.quarterLabel(E.turn) + ')').join(', ') + '.' : ''}</p></div>
+      <ol class="agenda">${g.agenda.map(a => `<li class="ag-${a.kind}${a.turn === S.turn ? ' now' : ''}"><span class="ag-q">${a.turn === S.turn ? 'Ce trimestre' : M.quarterLabel(a.turn)}</span><span class="ag-ic">${I(AG_IC[a.kind] || 'calendar')}</span><span><b>${esc(a.title)}</b><small>${esc(a.desc)}</small></span></li>`).join('')}</ol>
+      ${ev.length ? `<div class="ag-done">${ev.map(E => `<span class="pill ${E.state === 'succes' ? 'good' : E.state === 'fiasco' ? 'bad' : ''}">${esc(E.short)} : ${E.state === 'succes' ? 'réussite' : E.state === 'fiasco' ? 'fiasco' : E.state === 'tenu' ? 'sommet tenu' : 'bilan mitigé'}</span>`).join('')}</div>` : ''}
+    </section>`;
+  }
   function viewWorld() {
     const trade = M.tradeRel(S);
-    return `<section class="panel"><div class="panel-head"><h3>Scène internationale</h3><p>De bonnes relations soutiennent le commerce et la croissance ; une Union fâchée renchérit vos emprunts. Votre position politique et certaines mesures (droits de douane, taxe carbone) pèsent sur elles.</p></div>
+    return `${agendaPanel()}${geoPanel()}<section class="panel"><div class="panel-head"><h3>Scène internationale</h3><p>De bonnes relations soutiennent le commerce et la croissance ; une Union fâchée renchérit vos emprunts. Votre position politique et certaines mesures (droits de douane, taxe carbone) pèsent sur elles.</p></div>
         <div class="powers">${D.POWERS.map(p => { const v = S.rel[p.id]; return `<article class="power">
           <div class="pw-head"><span class="pw-ic">${I('globe')}</span><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></div></div>
           <div class="pw-gauge"><span class="meter ${lvlClass(v)}"><i style="width:${v * 100}%"></i></span><b class="num">${Math.round(v * 100)}</b></div>
@@ -1920,6 +1981,37 @@
   }
 
   // ------------------------------------------------------------------ vue : campagne
+  function programPanel() {
+    const cands = M.programCands(S), st = M.programStats(S), opp = S.opposition && S.opposition.program;
+    const on = new Set(st.items.map(i => i.pid));
+    const list = [...st.items.filter(i => !cands.some(c => c.pid === i.pid)), ...cands];
+    const grpTxt = g => Object.entries(g).filter(([, v]) => Math.abs(v) > 0.01).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `<span class="${v > 0 ? 'good' : 'bad'}">${esc(M.GRP[k].name)} ${v > 0 ? '+' : '−'}</span>`).join(' ');
+    const credCls = c => c > 0.85 ? 'good' : c > 0.5 ? 'warn' : 'bad';
+    return `<section class="panel"><div class="panel-head"><h3>Votre programme</h3><p>Retenez jusqu’à ${st.max} mesures : elles attirent des électeurs dès maintenant, nourrissent le débat télévisé et deviendront votre mandat si vous êtes réélu. La ${esc(M.inst().cdc)} juge leur financement.</p></div>
+      <div class="prog-grid">
+        <div class="prog-list">${list.length ? list.map(c => { const sel = on.has(c.pid); const iss = c.issue && M.ISSUE[c.issue]; return `<button class="prog-item ${sel ? 'on' : ''}" data-action="prog-toggle" data-id="${c.pid}" aria-pressed="${sel}">
+            <span class="pi-check">${I(sel ? 'check' : 'plus')}</span>
+            <span class="pi-main"><b>${esc(M.POL[c.pid].name)}</b><small>${esc(M.fmtPol(c.pid, c.from))} → ${esc(M.fmtPol(c.pid, c.to))}${iss ? ' · ' + esc(iss.name) : ''}</small><small class="pi-grp">${grpTxt(c.grp)}</small></span>
+            <span class="pi-num"><b class="num ${c.gain > 0.002 ? 'good' : c.gain < -0.002 ? 'bad' : 'muted'}">${Math.abs(c.gain) < 0.0005 ? '≈ 0 pt' : (c.gain >= 0 ? '+' : '−') + nf1.format(Math.abs(c.gain) * 100) + ' pt'}</b><small class="num ${c.money < -0.05 ? 'bad' : c.money > 0.05 ? 'good' : 'muted'}">${Math.abs(c.money) < 0.05 ? 'sans coût' : (c.money < 0 ? 'coûte ' : 'rapporte ') + mdf(Math.abs(c.money)) + '/an'}</small></span></button>`; }).join('') : '<p class="small muted">Votre politique est déjà proche de la ligne de votre parti : peu de mesures nouvelles à proposer.</p>'}</div>
+        <div class="prog-side">
+          <div class="prog-judge ${st.items.length ? credCls(st.cred) : ''}"><div class="label">Votre programme</div>
+            <div class="eu-big num">${st.items.length}<small> / ${st.max} mesures</small></div>
+            <div class="kv"><span>Coût net par an</span><b class="num ${st.cost > st.room ? 'bad' : ''}">${st.cost >= 0 ? '' : '−'}${mdf(Math.abs(st.cost))}</b></div>
+            <div class="kv"><span>Marge budgétaire jugée réaliste</span><b class="num">${mdf(Math.max(0, st.room))}</b></div>
+            <p class="small"><b>${esc(st.verdict)}</b></p></div>
+          ${opp ? `<div class="prog-judge opp ${credCls(opp.cred)}"><div class="label">Programme de ${esc(M.party(S, opp.party).short)}</div>
+            <ul class="clean opp-items">${opp.items.map(x => `<li>${esc(M.POL[x.pid].name)} <small>${esc(M.fmtPol(x.pid, x.from))} → ${esc(M.fmtPol(x.pid, x.to))}</small></li>`).join('')}</ul>
+            <p class="small"><b>${esc(opp.verdict)}</b></p></div>` : ''}
+        </div>
+      </div></section>`;
+  }
+  function mandatePanel() {
+    const m = M.mandateStatus(S); if (!m.length) return '';
+    const kept = m.filter(x => x.kept).length;
+    return `<section class="panel"><div class="panel-head"><h3>Le programme de votre mandat</h3><p>Les électeurs vous ont réélu sur ces mesures. Faites-les voter : chaque mesure tenue rassure ceux qu’elle visait à la prochaine élection, chaque mesure oubliée les déçoit.</p></div>
+      <div class="mandate-list">${m.map(x => `<div class="mandate-item ${x.kept ? 'kept' : ''}">${I(x.kept ? 'check' : 'hourglass')}<span><b>${esc(M.POL[x.pid].name)}</b><small>${esc(M.fmtPol(x.pid, x.from))} → ${esc(M.fmtPol(x.pid, x.to))} · aujourd’hui ${esc(M.fmtPol(x.pid, S.pol[x.pid]))}</small></span><span class="pill ${x.kept ? 'good' : ''}">${x.kept ? 'tenue' : 'à faire'}</span></div>`).join('')}</div>
+      <p class="small muted">${kept} mesure${kept > 1 ? 's' : ''} tenue${kept > 1 ? 's' : ''} sur ${m.length}.</p></section>`;
+  }
   function viewCampagne() {
     if (!M.inCampaign(S) || !S.campaign) return `<div class="page"><section class="panel"><h3>Pas de campagne en cours</h3><p class="small muted">La campagne s’ouvre deux trimestres avant l’élection.</p></section></div>`;
     const c = S.campaign, left = c.pts - M.campaignUsed(S);
@@ -1928,6 +2020,7 @@
     return `<div class="page">
       <section class="camp-hero"><div><div class="label">Campagne électorale</div><h2>Élection dans ${remaining()} trimestre${remaining() > 1 ? 's' : ''}</h2><p class="small">Répartissez vos jours de campagne entre groupes d’électeurs et régions, puis choisissez le thème que vous martèlerez. Les effets s’appliquent à la fin du trimestre.</p></div>
         <div class="camp-pts"><span class="num">${left}</span><small>points restants sur ${c.pts}</small><button class="btn sm" data-action="camp-fund" ${S.capital < 5 ? 'disabled' : ''}>+4 points · ${I('capital')}5</button></div></section>
+      ${programPanel()}
       <div class="cols">
         <section class="panel"><div class="panel-head"><h3>Cibler des électeurs</h3><p>Chaque point renforce un peu le groupe ciblé.</p></div>
           <div class="steppers">${D.GROUPS.map(g => stepper('grp:' + g.id, g.name, `${pct(pl.byGroup[g.id])} pour vous`)).join('')}</div>
@@ -1970,15 +2063,18 @@
       </article>`; }).join('')}</div>
       <div class="actions"><button class="btn" data-action="coalition" data-i="-1">${alone ? 'Gouverner seul' : 'Tenter un gouvernement minoritaire'}</button>${alone ? '' : '<span class="small bad">Risqué : chaque loi devra trouver des voix dans l’opposition, et une motion de censure peut tomber vite.</span>'}</div>`;
   }
+  const DEB_KIND = { bilan: ['stats', 'Bilan'], mesure: ['laws', 'Programme'], attaque: ['swords', 'Attaque'], ideo: ['mic', 'Conviction'] };
   function debateModal() {
     const d = S.debate;
-    const q = M.DEB[d.qs[d.i]];
     const opp = S.opposition;
-    return `<div class="tv-top"><span class="tv-live">${I('tv')} En direct</span><span>Grand débat télévisé · question ${d.i + 1} / ${d.qs.length}</span></div>
-      <div class="tv-duel"><span class="tv-c" style="--pc:${M.party(S, S.partyId).color}"><span class="avatar">VOUS</span><b>Vous</b></span><span class="tv-vs">face à</span><span class="tv-c" style="--pc:${M.party(S, opp.party).color}"><span class="avatar" style="background:${M.party(S, opp.party).color}">${esc(opp.leader.split(' ').map(x => x[0]).join(''))}</span><b>${esc(opp.leader)}</b></span></div>
+    const head = `<div class="tv-top"><span class="tv-live">${I('tv')} En direct</span><span>Grand débat télévisé · question ${d.i + 1} / ${d.qs.length}</span></div>
+      <div class="tv-duel"><span class="tv-c" style="--pc:${M.party(S, S.partyId).color}"><span class="avatar">VOUS</span><b>Vous</b></span><span class="tv-vs">face à</span><span class="tv-c" style="--pc:${M.party(S, opp.party).color}"><span class="avatar" style="background:${M.party(S, opp.party).color}">${esc(initials(opp.leader))}</span><b>${esc(opp.leader)}</b></span></div>`;
+    if (!d.themed) { const q = M.DEB[d.qs[d.i]]; return head + `<h2 class="tv-q">${esc(q.q)}</h2><div class="options">${q.answers.map((a, i) => `<button class="option" data-action="debate" data-i="${i}"><span class="opt-n">${I('mic')}</span><span><b>${esc(a.label)}</b></span></button>`).join('')}</div>`; }
+    const q = d.qs[d.i], iss = M.ISSUE[q.issue];
+    return head + `<div class="tv-theme">${I(iss.icon)} ${esc(iss.name)} <small>une des premières préoccupations des électeurs</small></div>
       <h2 class="tv-q">${esc(q.q)}</h2>
-      <div class="options">${q.answers.map((a, i) => `<button class="option" data-action="debate" data-i="${i}"><span class="opt-n">${I('mic')}</span><span><b>${esc(a.label)}</b></span></button>`).join('')}</div>
-      <p class="small muted">Une réponse fidèle à votre ligne mobilise votre camp ; une réponse en accord avec votre politique réelle paraît crédible. Chaque réponse attire certains groupes et en éloigne d’autres.</p>`;
+      <div class="options">${q.answers.map((a, i) => { const K = DEB_KIND[a.kind]; return `<button class="option" data-action="debate" data-i="${i}"><span class="opt-n">${I(K[0])}</span><span><b>${esc(a.label)}</b><span><em class="tv-kind">${K[1]}</em> ${esc(a.hint)}</span></span></button>`; }).join('')}</div>
+      <p class="small muted">Votre bilan pèse si les chiffres ont progressé depuis le début du mandat ; une mesure du programme convainc si elle est populaire et bien financée ; attaquer paie quand le programme adverse est mal chiffré.</p>`;
   }
   function debateResultModal(r) {
     const txt = r.verdict === 'won' ? 'Les sondages vous donnent vainqueur du débat.' : r.verdict === 'lost' ? 'Votre adversaire a dominé l’échange.' : 'Match nul selon les commentateurs.';
@@ -2459,6 +2555,7 @@
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
       case 'ent-tab': ui.entTab = id; break;
       case 'monde-tab': ui.mondeTab = id; break;
+      case 'prog-toggle': { const r = M.programToggle(S, id); if (r && !r.ok && r.error) toast(r.error); save(); break; }
       case 'ss-vote': { const r = M.ssVote(S, ui.ondam ?? 0.025, el.dataset.mode); if (r.error) toast(r.error); else toast(r.passed ? 'Loi de financement de la Sécurité sociale adoptée.' : 'Loi de financement rejetée.'); ui.ondam = 0.025; save(); break; }
       case 'camp': { const r = M.campaignSet(S, id, +el.dataset.d); if (r && r.error) toast(r.error); save(); break; }
       case 'camp-theme': M.campaignTheme(S, id); save(); break;

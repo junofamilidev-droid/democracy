@@ -785,6 +785,33 @@
   // Arbitrages internationaux (s'ajoutent aux dilemmes). Effet « rel » : relations diplomatiques.
   // ---------------------------------------------------------------------------
   const INTL_DILEMMAS = [
+    // géopolitique : déclenchés par la situation (terres rares, gaz, cessez-le-feu) ou par le calendrier (grands rendez-vous)
+    { id: 'terres_rares', forced: true, intl: true, title: 'Pékin restreint ses terres rares', text: 'La Chine soumet à licence ses exportations de terres rares et d’aimants. Vos usines automobiles, aéronautiques et électroniques n’ont que quelques semaines de stocks.',
+      options: [
+        { label: 'Négocier avec Pékin', hint: 'Chine +, États-Unis −, droits sur les voitures électriques abaissés', fx: { rel: { orient: 0.08, atlantique: -0.04 }, lev: { douane_ve: -10 }, geo: { ree: 2 }, grp: { ouvriers: 0.02, conservateurs: -0.04 } } },
+        { label: 'Stocks stratégiques et recyclage', hint: '−3 Md€, pénurie courte', fx: { money: -3, geo: { ree: 2, reeStock: true }, grp: { entrepreneurs: 0.03 } } },
+        { label: 'Riposte européenne commune', hint: 'Union +, Chine −, pénurie longue', fx: { rel: { orient: -0.08, union: 0.05 }, geo: { ree: 6 }, grp: { conservateurs: 0.04, ouvriers: -0.03 } } }] },
+    { id: 'contrat_gaz', forced: true, intl: true, title: 'Contrat gazier de long terme', text: 'Le gaz russe ne reviendra pas. Vos énergéticiens doivent sécuriser l’approvisionnement des dix prochaines années : le gouvernement doit choisir ses fournisseurs.',
+      options: [
+        { label: 'Gaz naturel liquéfié des États-Unis', hint: 'États-Unis +, prix stable, écologistes −', fx: { rel: { atlantique: 0.06 }, geo: { gas: 'usa' }, grp: { ecologistes: -0.05 } } },
+        { label: 'Qatar et Algérie', hint: 'Pays émergents +, moins cher', fx: { rel: { sud: 0.06 }, geo: { gas: 'sud' }, money: 1, grp: { progressistes: -0.03 } } },
+        { label: 'Rester sur le marché au jour le jour', hint: 'Aucun engagement, chocs plus violents', fx: { geo: { gas: 'spot' }, grp: { ecologistes: 0.03 } } }] },
+    { id: 'cessez_le_feu', forced: true, intl: true, title: 'Cessez-le-feu à l’Est', text: 'Après des années de guerre, un cessez-le-feu est signé aux portes de l’Union. Il faut décider de votre rôle dans la reconstruction et dans les garanties de sécurité.',
+      options: [
+        { label: 'Envoyer des troupes de réassurance', hint: 'Défense, Europe de l’Est +, conservateurs partagés', fx: { money: -2, rel: { union: 0.06 }, geo: { bloc: { est: 0.08 }, war: -0.05 }, grp: { progressistes: 0.03, conservateurs: 0.02, jeunes: -0.03 } } },
+        { label: 'Miser sur les contrats de reconstruction', hint: 'Bâtiment et industrie +', fx: { geo: { recon: 8 }, ind: { industrie: 0.01 }, grp: { entrepreneurs: 0.05, ouvriers: 0.02 } } },
+        { label: 'Rester en retrait', hint: 'Économies, Europe de l’Est −', fx: { geo: { bloc: { est: -0.08 } }, grp: { conservateurs: 0.02, progressistes: -0.04 } } }] },
+    { id: 'prep_jeux', forced: true, intl: true, title: 'Préparer les grands rendez-vous', text: 'Dans un an, les regards du monde entier seront tournés vers le pays. Sites, transports, sécurité : il faut décider de l’ampleur de la préparation.',
+      options: [
+        { label: 'Une préparation ambitieuse', hint: '−6 Md€, réussite plus probable', fx: { money: -6, geo: { ready: 0.35 }, ind: { infrastructures: 0.01 }, grp: { ecologistes: -0.04 } } },
+        { label: 'Sobre, sur des sites existants', hint: '−2 Md€, écologistes +', fx: { money: -2, geo: { ready: 0.2 }, grp: { ecologistes: 0.04 } } },
+        { label: 'Le strict minimum', hint: 'Aucun coût, risque de fiasco', fx: { geo: { ready: 0 }, grp: { entrepreneurs: -0.02 } } }] },
+    { id: 'sommet_g7', forced: true, intl: true, title: 'Vous accueillez le sommet du G7', text: 'Les dirigeants des sept grandes démocraties industrielles se retrouvent chez vous. En tant qu’hôte, vous fixez la priorité du sommet.',
+      options: [
+        { label: 'Défense et soutien à l’Est', hint: 'États-Unis +, Europe de l’Est +, Chine −', fx: { capital: 3, rel: { atlantique: 0.08, union: 0.04, orient: -0.03 }, geo: { bloc: { est: 0.05 } }, grp: { conservateurs: 0.03 } } },
+        { label: 'Désamorcer la guerre commerciale', hint: 'Droits de douane américains levés', fx: { capital: 3, rel: { atlantique: 0.05 }, geo: { untariff: 'atlantique' }, grp: { entrepreneurs: 0.05 } } },
+        { label: 'Climat et pays du Sud', hint: 'Pays émergents +, écologistes +', fx: { capital: 3, rel: { sud: 0.1, atlantique: -0.03 }, grp: { ecologistes: 0.06, jeunes: 0.03 } } },
+        { label: 'Encadrer l’intelligence artificielle', hint: 'Innovation +, tous partenaires +', fx: { capital: 3, rel: { atlantique: 0.02, union: 0.02, orient: 0.02, sud: 0.02 }, ind: { tech: 0.01 }, grp: { progressistes: 0.03 } } }] },
     { id: 'pacte_budgetaire', intl: true, title: 'Pacte budgétaire continental', text: 'L’Union européenne demande à chaque membre de s’engager à réduire son déficit sous 3 % du PIB.',
       options: [
         { label: 'Signer le pacte', hint: 'Union +, rigueur', fx: { rel: { union: 0.15 }, money: 10, grp: { fonctionnaires: -0.12, entrepreneurs: 0.08 } } },
@@ -1332,6 +1359,9 @@
     { id: 'fibre', host: 'tech', name: 'Couverture en fibre optique', min: 60, max: 100, step: 5, start: 80, unit: ' %', span: 15, pc: 5, lag: 0.15, axis: { econ: -0.1 },
       desc: 'Jusqu’au dernier hameau : télétravail, entreprises et services publics en ligne partout.',
       money: -0.15, fx: { tech: 0.002, cohesion: 0.0004 }, grp: { ruraux: 0.0015 } },
+    { id: 'dotations', host: 'infrastructures', name: 'Dotations aux collectivités', min: -20, max: 20, step: 2, start: 0, unit: ' %', span: 10, pc: 5, lag: 0.5, axis: { econ: -0.2 },
+      desc: 'L’argent que l’État verse chaque année aux régions et aux communes. Le couper soulage votre budget, mais les présidents de région le font payer : services locaux, cofinancements et relations en pâtissent.',
+      money: -0.45, fx: { infrastructures: 0.0012, cohesion: 0.0006 }, grp: { ruraux: 0.003, fonctionnaires: 0.002 } },
     { id: 'taxe_gafa', host: 'tech', name: 'Taxe sur les géants du numérique', min: 0, max: 10, step: 0.5, start: 3, unit: ' %', span: 4, pc: 6, lag: 0.6, axis: { econ: -0.5 },
       desc: 'Taxer le chiffre d’affaires des plateformes étrangères. Les États-Unis menacent de représailles commerciales.',
       money: 0.25, rel: { atlantique: -0.012 }, fx: { tech: -0.001 }, grp: { progressistes: 0.004, ouvriers: 0.002 } },
@@ -1852,6 +1882,13 @@
     italie: { pop: 59, ez: 0.15, mep: 76, pac: 6, coh: 8, contrib: 18, frugal: 0 },
     espagne: { pop: 48.5, ez: 0.11, mep: 61, pac: 6, coh: 8, contrib: 13, frugal: 0 }
   };
+  // grands rendez-vous propres à chaque pays (trimestre du jeu, 0 = T1 2027)
+  const BIG_EVENTS = {
+    france: [{ id: 'jo', turn: 12, name: 'Jeux olympiques d’hiver dans les Alpes', short: 'JO d’hiver', kind: 'sport', desc: 'Les Jeux d’hiver de 2030 dans les Alpes françaises et à Nice.' }],
+    allemagne: [{ id: 'g7', turn: 9, name: 'Sommet du G7 sous présidence allemande', short: 'G7', kind: 'g7', desc: 'L’Allemagne préside le G7 en 2029 et accueille ses dirigeants.' }],
+    italie: [{ id: 'g7', turn: 17, name: 'Sommet du G7 sous présidence italienne', short: 'G7', kind: 'g7', desc: 'L’Italie préside le G7 en 2031 et accueille ses dirigeants.' }],
+    espagne: [{ id: 'mondial', turn: 14, name: 'Coupe du monde de football 2030', short: 'Mondial', kind: 'sport', desc: 'L’Espagne co-organise la Coupe du monde 2030 avec le Portugal et le Maroc.' }]
+  };
   // Parlement européen : 720 sièges, composition de départ
   const EP_GROUPS = [
     { id: 'gue', name: 'La Gauche', short: 'Gauche', seats: 46, color: '#b3261e', ideo: { econ: -0.8, social: -0.4, eco: 0.5 } },
@@ -1930,7 +1967,7 @@
     { name: 'Services publics', ids: ['sante', 'education', 'infrastructures', 'natalite'] },
     { name: 'Société', ids: ['logement', 'securite', 'cohesion', 'egalite', 'mobilite', 'confiance', 'libertes'] }
   ];
-  const DATA = { REG_KEYS, REAL_NB, REAL_WORLD, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_BLOCS, EU_BIG, EP_GROUPS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
+  const DATA = { REG_KEYS, REAL_NB, REAL_WORLD, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, RETALIATION, TRADE_DEALS, SECTORS, REGION_ECO, WORLD, NEIGHBORS, EU_OTHERS, EU_BLOCS, EU_BIG, EP_GROUPS, BIG_EVENTS, EU_PROPOSALS, GRAND_PROJECTS, SVC, INVEST, MOVEMENTS, IND_GROUPS, LEVERS, SYNERGIES, EXTRA_FX3, UNITS, CRISIS_MEASURES, REG_IND, MECHANISMS, BUDGET_GROUPS, RATINGS, ORIGINS, CHANNELS, COUNTRIES, MAP_ROWS, REGIONS, MEDIA, POLLSTERS, POWERS, DEBATE, INTL_DILEMMAS, ACHIEVEMENTS, MINISTRIES, FIRST_NAMES, LAST_NAMES, INDICATORS, LINKS, CATEGORIES, POLICIES, GROUPS, PARTIES, PROMISES, SITUATIONS, DILEMMAS };
   if (typeof module !== 'undefined' && module.exports) module.exports = DATA;
   else root.MANDAT_DATA = DATA;
 })(typeof window !== 'undefined' ? window : globalThis);

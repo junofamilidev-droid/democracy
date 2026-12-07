@@ -116,6 +116,28 @@ influence ; cliquer ouvre une fiche pour agir.
   vaut une mise en demeure, deux une amende et la suspension de la moitié des fonds de cohésion. La France et l’Italie
   commencent sous procédure, comme en réalité depuis 2024. La PAC, les fonds de cohésion et la contribution au budget
   de l’Union apparaissent dans vos comptes.
+- **La géopolitique** : l’objectif de l’OTAN (2 % du PIB en 2027, 3,5 % en 2035) est jugé à chaque sommet ;
+  en dessous, Washington menace vos exportations de droits de douane, comme pour la taxe sur le numérique. La guerre
+  à l’Est renchérit le gaz, connaît des escalades et peut s’achever par un cessez-le-feu (troupes de réassurance ou
+  contrats de reconstruction). Pékin restreint ses terres rares quand la relation se dégrade ou quand vous taxez ses
+  voitures électriques : usines automobiles et aéronautiques à l’arrêt. Le contrat gazier choisi (gaz américain,
+  Qatar et Algérie, ou marché au jour le jour) amortit ou amplifie les chocs énergétiques.
+- **Les grands rendez-vous** : Jeux olympiques d’hiver 2030 dans les Alpes (France), sommet du G7 sous présidence
+  allemande (2029) ou italienne (2031), Coupe du monde 2030 (Espagne). On décide un an avant de l’ampleur de la
+  préparation ; sécurité, infrastructures, grèves et chantiers saturés font la réussite ou le fiasco. Un agenda
+  international annonce les échéances.
+- **Votre programme, chiffré et jugé** : pendant la campagne, retenez jusqu’à cinq mesures. Elles attirent des
+  électeurs, privent l’opposition des thèmes que vous lui prenez, et la Cour des comptes juge leur financement face à
+  celui du programme adverse. Réélu, le programme devient votre mandat : chaque mesure tenue rassure ceux qu’elle
+  visait, chaque mesure oubliée les déçoit à l’élection suivante.
+- **Des débats télévisés thématiques** : les questions portent sur les trois premières préoccupations des
+  électeurs. Défendre son bilan paie si les chiffres ont progressé, présenter une mesure du programme convainc si elle
+  est populaire et bien financée, attaquer réussit quand le programme d’en face est mal chiffré.
+- **Les collectivités locales** : chaque région (Land, communauté autonome) a son président, sa couleur politique,
+  son budget et ses élections (régionales de 2028 en France, autonomiques de 2027 et 2031 en Espagne, échelonnées en
+  Allemagne et en Italie). Une région amie cofinance vos plans régionaux et vos grands projets, une région hostile
+  les retarde. Les dotations aux collectivités se règlent sur le plateau. En Allemagne, les gouvernements des
+  Länder forment le Bundesrat ; en France, les élus locaux pèsent sur le Sénat.
 - **Budget défendu par les ministres** : chacun réclame son enveloppe, la Cour des comptes juge l’efficacité de chaque ministère.
 - **Une seule vérité : des chiffres réels**. Le plateau montre, pour chaque domaine, ses chiffres essentiels (déficit,
   chômage, croissance, pauvreté, espérance de vie, émissions, confiance…) juste au-dessus des mesures qui agissent dessus.
