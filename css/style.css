@@ -1493,7 +1493,7 @@ button.kpi:hover { border-color: var(--accent); }
 .terr-firm { stroke: var(--surface); stroke-width: 1.2; cursor: pointer; opacity: .9; } .terr-firm:hover { opacity: 1; stroke: var(--ink); }
 .terr-firm.alert { stroke: var(--bad); stroke-width: 2.4; }
 .terr-ev circle { fill: var(--good); } .terr-ev.bad circle { fill: var(--bad); }
-.terr-ev .pulse { opacity: .35; animation: terrpulse 1.8s ease-out infinite; transform-origin: center; }
+.terr-ev .pulse, .terr-cand .pulse { opacity: .35; animation: terrpulse 1.8s ease-out infinite; transform-box: fill-box; transform-origin: center; }
 @keyframes terrpulse { from { transform: scale(.4); opacity: .55; } to { transform: scale(1.8); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .terr-flow, .terr-ev .pulse { animation: none; } }
 .terr-legend i { display: inline-block; width: 16px; height: 4px; border-radius: 2px; margin-right: 5px; vertical-align: 2px; }
@@ -1510,3 +1510,14 @@ button.kpi:hover { border-color: var(--accent); }
 .terr-pj > span:first-child:has(.sw) { display: flex; align-items: center; }
 .terr-evs { display: grid; gap: 6px; } .terr-evs li { display: grid; gap: 2px; padding: 7px 9px; border-radius: 9px; background: var(--surface-2); font-size: .82rem; border-left: 3px solid var(--good); }
 .terr-evs li.bad { border-left-color: var(--bad); } .terr-evs li small { color: var(--muted); font-size: .72rem; } .terr-evs li.new { box-shadow: 0 0 0 1px var(--line); }
+
+.terr-road.worn { stroke: #d59a3c; } .terr-road.bad { stroke: var(--bad); stroke-dasharray: 4 3; }
+.terr-inc circle { fill: var(--bad); stroke: var(--surface); stroke-width: 1.5; } .terr-inc path { stroke: #fff; stroke-width: 1.8; }
+.terr-freight { stroke: #2f7fd1; opacity: .6; stroke-linecap: round; } .terr-freight.sat { stroke: var(--bad); }
+.terr-mig { fill: none; stroke: var(--accent); opacity: .7; stroke-linecap: round; }
+.terr-site { fill: var(--gold); stroke: var(--surface); stroke-width: 1.2; }
+.terr-cand { cursor: pointer; } .terr-cand circle { fill: none; stroke: var(--gold); stroke-width: 3; } .terr-cand .pulse { stroke-width: 2; animation: terrpulse 1.8s ease-out infinite; }
+.terr-cand.on circle:not(.pulse) { fill: var(--gold); fill-opacity: .35; }
+.invest { border-color: var(--gold); } .invest h3 { display: flex; align-items: center; gap: 6px; }
+.inv-cands { display: grid; gap: 4px; margin-bottom: 8px; } .inv-parts { display: grid; gap: 4px; margin: 6px 0 10px; }
+.inv-parts .fam-m { grid-template-columns: 150px 1fr 32px; }

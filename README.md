@@ -29,6 +29,16 @@ L’onglet **Pays** ouvre sur une **carte vivante** : le contour réel du pays, 
   voisins, mix électrique et projets énergétiques.
 - **Entreprises** : chaque entreprise dans son bassin d’emploi, cliquable.
 - **Situation** : vote, pouvoir local, chômage, logement, médecins, région par région.
+- **Fret et ports** : les ports écoulent l’essentiel des exportations ; saturés, ils freinent les exportations
+  (un nouveau port ou un canal les désaturent).
+- **Entretien des réseaux** : routes, rails et ponts s’usent ; l’enveloppe d’entretien (plateau, Grands travaux) fixe
+  leur état. Mal entretenus, ponts fermés et lignes coupées apparaissent sur la carte.
+- **Migrations internes** (couche Situation) : on quitte les régions sans emploi ou trop chères pour celles qui
+  embauchent ; les flux sont tracés entre régions.
+- **Implantations** : régulièrement, un investisseur (gigafactory de batteries, usine de puces, centre de données,
+  hydrogène vert…) cherche un site. Trois villes sont en lice, jugées sur la main-d’œuvre, les qualifications,
+  l’énergie, le port et le soutien de la région ; vous choisissez le site et le niveau d’aides. Gagnée, l’usine
+  apparaît sur la carte, crée des emplois dans la région et renforce sa filière ; ignorée, elle part chez un voisin.
 Les événements du trimestre qui ont un lieu (usine qui ferme, chantier en retard, élection régionale, centrale
 arrêtée…) s’allument sur la carte et dans la colonne de droite.
 
