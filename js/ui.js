@@ -119,11 +119,11 @@
     { id: 'plateau', name: 'Plateau', icon: 'dashboard', main: 1 },
     { id: 'entreprises', name: 'Entreprises', icon: 'industrie', main: 1 },
     { id: 'pays', name: 'Pays', icon: 'map', main: 1 },
+    { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
     { id: 'budget', name: 'Budget', icon: 'budget' },
-    { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
     { id: 'monde', name: 'Europe et monde', icon: 'globe' }
   ];
@@ -150,7 +150,7 @@
     </div>
     <nav class="toolbar gutter" aria-label="Sections">
       ${M.inCampaign(S) ? `<button class="tool hot" data-action="view" data-id="campagne" aria-current="${ui.view === 'campagne' ? 'page' : 'false'}">${I('megaphone')}<span>Campagne</span></button>` : ''}
-      ${NAV.filter(n => n.main).map(n => { const pend = n.id === 'pays' ? M.paysPending(S).length : 0; return `<button class="tool tool-main" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}" ${pend ? `title="${pend} décision${pend > 1 ? 's' : ''} en attente"` : ''}>${I(n.icon)}<span>${n.name}</span>${pend ? `<b class="tool-badge">${pend}</b>` : ''}</button>`; }).join('')}
+      ${NAV.filter(n => n.main).map(n => { const pend = n.id === 'pays' ? M.pendingUnseen(S) : 0; return `<button class="tool tool-main" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}" ${pend ? `title="${pend} décision${pend > 1 ? 's' : ''} en attente"` : ''}>${I(n.icon)}<span>${n.name}</span>${pend ? `<b class="tool-badge">${pend}</b>` : ''}</button>`; }).join('')}
       <span class="tool-sep" aria-hidden="true"></span>
       ${NAV.filter(n => !n.main).map(n => `<button class="tool minor" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
       <button class="tool compact" data-action="view" data-id="succes" title="Succès" aria-current="${ui.view === 'succes' ? 'page' : 'false'}">${I('trophy')}<span>Succès</span></button>
@@ -237,7 +237,7 @@
     const sits = Object.keys(S.situations).map(id => M.SIT[id]);
     const figs = M.figures(S);
     const use = M.investExtra(S) / M.investCapacity(S);
-    const pend = M.paysPending(S);
+    const pend = M.paysPending(S).filter(x => !x.seen);
     return `<div class="board">
       ${guideCard()}
       ${pend.length ? `<button class="todo-bar" data-action="view" data-id="pays">${I('map')}<span><b>${pend.length} décision${pend.length > 1 ? 's' : ''} vous attend${pend.length > 1 ? 'ent' : ''} dans l’onglet Pays</b><small>${esc(pend.slice(0, 2).map(x => x.text).join(' · '))}${pend.length > 2 ? '…' : ''}</small></span><em>Ouvrir la carte →</em></button>` : ''}
@@ -303,7 +303,7 @@
       return `<div class="eu-row"><span>${esc(r.name)}</span><small class="muted">${esc(r.gov)} · ${r.states > 1 ? r.states + ' États · ' : ''}${nf1.format(r.pop / 4.49)} %</small><b class="num ${r.p > 0.6 ? 'good' : r.p < 0.4 ? 'bad' : 'warn'}">${pct(r.p)} pour</b>
         <span>${canAsk || asked ? `<button class="chip ${asked ? 'on' : ''}" data-action="eu-pact" data-id="${r.id}" title="Il vote avec vous ; vous voterez comme lui au prochain Conseil">${I('handshake')} ${asked ? 'Soutien échangé' : 'Échanger nos soutiens'}</button>` : r.pact ? '<small class="muted">promesse en cours</small>' : ''}</span></div>`;
     };
-    return `<div class="paper-top"><span class="kicker">Conseil de l’Union${C.pres ? ' · sous votre présidence' : ''}</span><span class="pill">Relation avec l’Union ${Math.round(S.rel.union * 100)}</span></div>
+    return `<div class="paper-top"><span class="kicker">Conseil de l’Union${C.pres ? ' · sous votre présidence' : ''}${C.mine ? ' · texte porté par votre pays' : ''}</span><span class="pill">Relation avec l’Union ${Math.round(S.rel.union * 100)}</span></div>
       <h2>${esc(P.name)}</h2><p>${esc(P.desc)}</p>
       <p class="small"><b>Si elle est adoptée</b>, elle s’imposera à votre pays : ${esc(fx || 'effets politiques')}${Object.keys(P.grp || {}).length ? ' · ' + Object.entries(P.grp).map(([g, v]) => `${M.GRP[g].name} ${v > 0 ? 'satisfaits' : 'mécontents'}`).join(', ') : ''}.</p>
       ${dueTxt}
@@ -1188,6 +1188,31 @@
         ${lev.map(([k, wt]) => `<li>${I(M.LEV[k].host)}<span><b>${wt > 0 ? 'Augmenter' : 'Réduire'} : ${esc(M.LEV[k].name)}</b></span><button class="btn sm" data-action="open-policy" data-id="${M.LEV[k].host}">Régler</button></li>`).join('')}${extra}</ul>
       <div class="cols2"><div class="act-cons bad"><b>${I('alert')} À bout : ${esc(A.low.name)}</b><small>${esc(A.low.text)}</small></div><div class="act-cons good"><b>${I('star')} Satisfaits : ${esc(A.high.name)}</b><small>${esc(A.high.text)}</small></div></div>`;
   }
+  // ------------------------------------------------------------------ ports et fret : capacité, charge, comment l'augmenter
+  function portsPanel(wrap) {
+    const P = M.portStats(S); if (!P) return '';
+    const st = P.load > 1 ? ['pt-bad', 'Saturés'] : P.load > 0.95 ? ['pt-warn', 'Presque pleins'] : P.load > 0.85 ? ['pt-mid', 'Bien remplis'] : ['pt-good', 'De la marge'];
+    const capTot = P.parts.reduce((a, p) => a + p.value, 0);
+    const mx = Math.max(...P.rows.map(r => Math.max(r.cap, r.traffic)));
+    return wrap('Ports et fret', 'Transports · vos portes sur le monde', `
+      <div class="pt-gauge ${st[0]}"><div><small>Charge des ports</small><b>${nf0.format(P.load * 100)} %</b><em>${st[1]}</em></div>
+        <span class="pt-track"><i style="width:${Math.min(100, P.load / 1.2 * 100).toFixed(1)}%"></i><span class="pt-mark" style="left:${(100 / 1.2).toFixed(1)}%"></span></span>
+        <p class="small">${mdf(P.traffic)} d’exportations passent chaque année par la mer (55 % du total), pour ${mdf(P.capMd)} de capacité. ${P.load > 1 ? `<b class="bad">Les navires attendent : vos exportations perdent ${mdf(P.lossNow)} par an.</b>` : P.yrs != null && P.yrs < 15 ? `Au rythme actuel des exportations (${P.growth >= 0 ? '+' : '−'}${nf1.format(Math.abs(P.growth) * 100)} % par an), saturation dans <b>${P.yrs < 1 ? 'moins d’un an' : 'environ ' + nf0.format(P.yrs) + ' an' + (P.yrs >= 1.5 ? 's' : '')}</b>.` : 'Pas de saturation en vue au rythme actuel.'}</p></div>
+      <div class="label">Port par port</div>
+      <div class="pt-rows">${P.rows.map(r => `<div class="pt-row"><button class="pt-name" data-action="map-focus-city" data-id="${r.id}"><b>${esc(r.name)}</b><small>${mdf(r.traffic)} / ${mdf(r.cap)} par an${r.done ? ` · ${r.done} extension${r.done > 1 ? 's' : ''}` : ''}${r.run.length ? ` · chantier, ${r.run[0].left} trim.` : ''}</small></button>
+        <span class="pt-bar" title="Trafic sur capacité"><span class="cap" style="width:${(r.cap / mx * 100).toFixed(1)}%"></span><i class="${r.load > 1 ? 'bad' : r.load > 0.95 ? 'warn' : ''}" style="width:${(Math.min(r.traffic, r.cap) / mx * 100).toFixed(1)}%"></i>${r.traffic > r.cap ? `<i class="over" style="left:${(r.cap / mx * 100).toFixed(1)}%;width:${((r.traffic - r.cap) / mx * 100).toFixed(1)}%"></i>` : ''}</span>
+        <b class="num ${r.load > 1 ? 'bad' : r.load > 0.95 ? 'warn' : ''}">${nf0.format(r.load * 100)} %</b>
+        <button class="btn sm" data-action="build-here" data-id="port" data-c="${r.id}" ${P.ext.slots <= 0 || r.run.length ? 'disabled' : ''}>Agrandir</button></div>`).join('')}</div>
+      <div class="label">D’où vient la capacité</div>
+      <div class="pt-parts">${P.parts.map(p => `<div><span>${esc(p.label)}</span><b class="num ${p.value < 0 ? 'bad' : p.label.startsWith('Capacité') ? '' : 'good'}">${p.label.startsWith('Capacité') ? '100' : (p.value >= 0 ? '+' : '−') + nf0.format(Math.abs(p.value) * 100)}</b></div>`).join('')}<div class="tot"><span>Capacité totale</span><b class="num">${nf0.format(capTot * 100)}</b></div></div>
+      <div class="label">Comment l’augmenter</div>
+      <div class="en-acts">
+        <button class="en-a" data-action="build-here" data-id="port" data-c="${P.rows[0].id}" ${P.ext.slots <= 0 ? 'disabled' : ''}><span class="ic">${I('exportations')}</span><span><b>Agrandir un port : +8 points de capacité</b><small>${mdf(P.ext.cost)} · ${nf0.format(P.ext.years)} ans de travaux · environ ${mdf(P.ext.gainMd)} d’exportations en plus possibles. Choisissez le port avec « Agrandir » ci-dessus.${P.ext.slots <= 0 ? ' Trop de chantiers en cours.' : ''}</small></span></button>
+        <button class="en-a" data-action="open-policy" data-id="infrastructures"><span class="ic">${I('infrastructures')}</span><span><b>${P.gpDone ? 'Grand port à conteneurs : en service (+18)' : P.gp ? 'Grand port à conteneurs : en cours' : 'Lancer le grand port à conteneurs : +18 points'}</b><small>Grand projet de quatre ans dans Grands travaux. Il booste aussi l’export et l’industrie.</small></span></button>
+        <button class="en-a" data-action="open-policy" data-id="infrastructures"><span class="ic">${I('transports')}</span><span><b>Mieux entretenir les réseaux</b><small>Dragage, grues, accès ferroviaires : chaque point de l’indicateur « Infrastructures » ajoute de la capacité, chaque point perdu en retire.</small></span></button>
+      </div>
+      <p class="small muted">Le fret ferroviaire écoule aussi ${mdf(P.rail)} par an ; il dépend de l’état des réseaux.</p>`);
+  }
   // ------------------------------------------------------------------ tableau de bord de l'énergie (couche Énergie de la carte)
   function energyPanel(wrap) {
     const P = M.physStats(S); if (!P) return '';
@@ -1579,6 +1604,65 @@
     if (M.POL[k]) return M.POL[k].cat;
     return { _interets: 'dette', _base: 'etat', _autres: 'autres', _accueil: 'social', _projets: 'economie', _surcout: 'economie', _elec: 'autres', _mutation: 'autres', _immig: 'autres' }[id] || 'autres';
   }
+  // ------------------------------------------------------------------ vue : budget, organisée autour d'une question : pourquoi ce solde ?
+  const BUD_COL = { fiscalite: 'var(--c-fiscalite)', economie: 'var(--c-economie)', social: 'var(--c-social)', services: 'var(--c-services)', securite: 'var(--c-securite)', ecologie: 'var(--c-ecologie)', institutions: 'var(--c-institutions)', dette: 'var(--bud-dette)', etat: 'var(--bud-etat)', autres: 'var(--bud-autres)' };
+  function budgetHero(fin) {
+    const h = S.history, yAgo = h.length > 4 ? h[h.length - 5] : null, h0 = h[0];
+    const pctB = fin.balance / S.gdp, rule = -0.03;
+    const dx = yAgo ? M.deficitExplain(S, 4) : null;
+    const main = dx ? [...dx.parts].filter(p => !/^Croissance/.test(p.label)).sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0] : null;
+    const verdict = !dx ? 'La comparaison sur un an sera disponible au bout de quatre trimestres.'
+      : Math.abs(dx.delta) < 2 ? 'Le solde est stable sur un an.'
+        : `En un an, le déficit s’est ${dx.delta < 0 ? 'creusé' : 'réduit'} de ${md(Math.abs(dx.delta))}${main && Math.abs(main.value) > 2 ? `, d’abord ${main.value < 0 ? 'à cause de' : 'grâce à'} : ${main.label.charAt(0).toLowerCase() + main.label.slice(1)} (${sign(main.value, md)})` : ''}.`;
+    const per100 = fin.spending > 0 ? Math.round(fin.revenue / fin.spending * 100) : 100;
+    const sc = Math.max(0.08, Math.abs(pctB) * 1.25), X = v => (Math.min(1, Math.abs(v) / sc) * 100).toFixed(1);
+    return `<section class="panel bud-hero">
+      <div class="bh-main"><span class="label">Solde public</span><b class="${fin.balance < 0 ? 'bad' : 'good'}">${sign(fin.balance, md)}<small> par an</small></b>
+        <span class="bh-sub">${pctB >= 0 ? '+' : '−'}${nf1.format(Math.abs(pctB) * 100)} % du PIB${yAgo ? ` · il y a un an ${sign(yAgo.balance, md)}` : ''}${h0 && h.length > 1 ? ` · au début du mandat ${sign(h0.balance, md)}` : ''}</span>
+        <p class="tr-verdict ${dx && dx.delta < -2 ? 'bad' : dx && dx.delta > 2 ? 'good' : ''}">${esc(verdict)}</p></div>
+      <div class="bh-side">
+        <div class="bh-rule"><div class="bh-rl"><span>Déficit</span><b class="num ${pctB < rule ? 'bad' : 'good'}">${nf1.format(Math.max(0, -pctB) * 100)} % du PIB</b></div>
+          <span class="bh-track"><i class="${pctB < rule ? 'bad' : 'good'}" style="width:${X(Math.min(0, pctB))}%"></i><span class="bh-mark" style="left:${X(rule)}%"><em>3 % : règle européenne</em></span></span></div>
+        <div class="bh-rule"><div class="bh-rl"><span>Dette</span><b class="num">${nf0.format(S.debt / S.gdp * 100)} % du PIB · ${md(S.debt)}</b></div>
+          <span class="bh-track"><i class="debt" style="width:${Math.min(100, S.debt / S.gdp / 1.6 * 100).toFixed(1)}%"></i><span class="bh-mark" style="left:${(0.6 / 1.6 * 100).toFixed(1)}%"><em>60 %</em></span></span></div>
+        <p class="small">Pour <b>100 €</b> dépensés, l’État lève <b>${per100} €</b> d’impôts et de cotisations, et emprunte <b>${Math.max(0, 100 - per100)} €</b>. Les intérêts de la dette coûtent déjà ${md((fin.lines.spending.find(l => l.id === '_interets') || { value: 0 }).value)} par an.</p>
+      </div></section>`;
+  }
+  // recettes et dépenses côte à côte, à la même échelle : l'écart, c'est le déficit
+  function budgetBars(fin) {
+    const groupNames = { ...M.THEME_NAMES, dette: 'Intérêts de la dette', etat: 'Fonctionnement de l’État', autres: 'Autres dépenses' };
+    const sp = {}; fin.lines.spending.forEach(l => { const c = lineCat(l.id); sp[c] = (sp[c] || 0) + l.value; });
+    const spG = Object.entries(sp).map(([c, v]) => ({ c, v, name: groupNames[c] || c, col: BUD_COL[c] || 'var(--bud-autres)' })).sort((a, b) => b.v - a.v);
+    const rv = [...fin.lines.revenue].sort((a, b) => b.value - a.value), top = rv.slice(0, 4), rest = rv.slice(4).reduce((a, l) => a + l.value, 0);
+    const RCOL = ['var(--bud-r1)', 'var(--bud-r2)', 'var(--bud-r3)', 'var(--bud-r4)', 'var(--bud-r5)'];
+    const rvG = [...top.map((l, i) => ({ v: l.value, name: l.name, col: RCOL[i] })), { v: rest, name: 'Autres recettes', col: RCOL[4] }];
+    const gap = Math.max(0, fin.spending - fin.revenue), mx = Math.max(fin.spending, fin.revenue);
+    const seg = (x, tot) => `<i style="width:${(x.v / mx * 100).toFixed(2)}%;background:${x.col}" title="${esc(x.name)} : ${md(x.v)} (${nf0.format(x.v / tot * 100)} %)">${x.v / mx > 0.075 ? `<span>${esc(x.name.length > 22 ? x.name.split(/[ &:,]/)[0] : x.name)}</span>` : ''}</i>`;
+    return `<section class="panel"><div class="panel-head"><h3>Ce qui entre, ce qui sort</h3><p>Recettes et dépenses de l’année, à la même échelle. La partie hachurée est ce qu’il faut emprunter : le déficit.</p></div>
+      <div class="bb"><div class="bb-row"><span class="bb-l"><b>Recettes</b><small class="num">${md(fin.revenue)}</small></span><span class="bb-bar">${rvG.map(x => seg(x, fin.revenue)).join('')}${gap > 0 ? `<i class="bb-gap" style="width:${(gap / mx * 100).toFixed(2)}%" title="Emprunt : ${md(gap)}"><span>Emprunt ${md(gap)}</span></i>` : ''}</span></div>
+        <div class="bb-row"><span class="bb-l"><b>Dépenses</b><small class="num">${md(fin.spending)}</small></span><span class="bb-bar">${spG.map(x => seg(x, fin.spending)).join('')}</span></div></div>
+      <div class="bb-leg"><div><div class="label">D’où vient l’argent</div>${rvG.map(x => `<div class="bb-li"><i style="background:${x.col}"></i><span>${esc(x.name)}</span><b class="num">${md(x.v)}</b></div>`).join('')}${gap > 0 ? `<div class="bb-li"><i class="bb-gap"></i><span>Emprunt (déficit)</span><b class="num bad">${md(gap)}</b></div>` : ''}</div>
+        <div><div class="label">Où il va</div>${spG.map(x => `<div class="bb-li"><i style="background:${x.col}"></i><span>${esc(x.name)}</span><b class="num">${md(x.v)}</b></div>`).join('')}</div></div></section>`;
+  }
+  // de l'ancien solde au solde d'aujourd'hui : chaque cause, en cascade
+  function budgetWhy() {
+    const span = ui.budSpan || 'an', back = span === 'an' ? 4 : S.history.length - 1;
+    const tabs = `<div class="seg-row sm">${[['an', 'En un an'], ['mandat', 'Depuis le début du mandat']].map(([k, l]) => `<button class="seg-b ${k === span ? 'on' : ''}" data-action="bud-span" data-id="${k}">${l}</button>`).join('')}</div>`;
+    const head = `<div class="panel-head"><h3>Pourquoi le solde a bougé</h3>${tabs}</div>`;
+    if (S.history.length <= back || back < 1) return `<section class="panel">${head}<p class="small muted">Disponible ${span === 'an' ? 'au bout de quatre trimestres' : 'après le premier trimestre'}.</p></section>`;
+    const dx = M.deficitExplain(S, back), now = M.finances(S).balance, start = now - dx.delta;
+    const HOW = { 'Vos mesures': 'Lois et réglages votés : impôts, prestations, budgets des ministères.', 'Intérêts de la dette': 'Plus de dette et des taux plus hauts : la charge grimpe toute seule.', 'Chômage et vieillissement': 'Plus de chômeurs et de retraités : les dépenses sociales suivent.', 'Autres': 'Évolution des recettes au-delà de la croissance, grands projets, Union européenne.' };
+    let cum = start; const steps = dx.parts.slice().sort((a, b) => b.value - a.value).map(p => { const a = cum; cum += p.value; return { ...p, a, b: cum }; });
+    const vals = [start, now, 0, ...steps.flatMap(s => [s.a, s.b])], lo = Math.min(...vals), hi = Math.max(...vals), sp = Math.max(1, hi - lo), X = v => ((v - lo) / sp * 100).toFixed(2);
+    const bar = (a, b, cls) => `<span class="wf-track"><span class="wf-zero" style="left:${X(0)}%"></span><i class="${cls}" style="left:${X(Math.min(a, b))}%;width:${Math.max(0.6, Math.abs(b - a) / sp * 100).toFixed(2)}%"></i></span>`;
+    return `<section class="panel">${head}
+      <div class="wf">
+        <div class="wf-row total"><span class="wf-l">Solde ${span === 'an' ? 'il y a un an' : 'au début du mandat'}</span>${bar(0, start, 'tot')}<b class="num">${sign(start, md)}</b><span></span></div>
+        ${steps.map(s => `<div class="wf-row"><span class="wf-l">${esc(s.label)}${HOW[s.label] ? `<small>${esc(HOW[s.label])}</small>` : ''}</span>${bar(s.a, s.b, s.value >= 0 ? 'up' : 'down')}<b class="num ${toneOf(s.value)}">${sign(s.value, md)}</b><span></span></div>`).join('')}
+        <div class="wf-row total"><span class="wf-l">Solde aujourd’hui</span>${bar(0, now, 'tot')}<b class="num ${toneOf(now)}">${sign(now, md)}</b><span></span></div>
+      </div>
+      <p class="small muted">La croissance et l’inflation gonflent à la fois les recettes et les dépenses ; leur effet net est isolé sur la première ligne. Le détail de vos mesures est juste en dessous.</p></section>`;
+  }
   function viewBudget() {
     const fin = M.finances(S);
     const dx = M.deficitExplain(S, 4), dl = Object.fromEntries(dx.lines.map(l => [l.id, l]));
@@ -1587,7 +1671,7 @@
     const cause = l => { if (!l) return ''; const c = [['vos mesures', l.policy], ['PIB et inflation', l.growth], [/chomage|pensions/.test(l.id) ? 'chômage, vieillissement' : 'autres', l.other]].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]; return Math.abs(c[1]) > 0.3 ? c[0] : ''; };
     const groupNames = { ...M.THEME_NAMES, dette: 'Dette', etat: 'Fonctionnement de l’État et Sécurité sociale', autres: 'Autres' };
     const groups = (lines, sgn) => { const g = {}; lines.forEach(l => { const c = lineCat(l.id); (g[c] = g[c] || { c, total: 0, d: 0, items: [] }).total += l.value; const x = dl[l.id]; g[c].d += x ? sgn * x.d : 0; g[c].items.push({ ...l, d: x ? sgn * x.d : 0, why: cause(x) }); }); return Object.values(g).sort((a, b) => b.total - a.total); };
-    const table = (lines, sgn, title) => `<div><div class="label">${title}</div><div class="bud-table">${groups(lines, sgn).map(g => `<details><summary><span>${esc(groupNames[g.c] || g.c)}</span><b class="num">${md(g.total)}</b><span class="num small ${Math.abs(g.d) < 0.5 ? 'muted' : (g.d * sgn > 0) === (sgn > 0) ? 'good' : 'bad'}">${Math.abs(g.d) < 0.5 ? '=' : sign(g.d, md)}</span></summary>
+    const table = (lines, sgn, title) => `<div><div class="label">${title}</div><div class="bud-table">${groups(lines, sgn).map(g => `<details><summary><span><i class="bud-dot" style="background:${sgn < 0 ? BUD_COL[g.c] || 'var(--bud-autres)' : 'var(--bud-r1)'}"></i>${esc(groupNames[g.c] || g.c)}</span><b class="num">${md(g.total)}</b><span class="num small ${Math.abs(g.d) < 0.5 ? 'muted' : (g.d * sgn > 0) === (sgn > 0) ? 'good' : 'bad'}">${Math.abs(g.d) < 0.5 ? '=' : sign(g.d, md)}</span></summary>
       ${g.items.sort((a, b) => b.value - a.value).map(l => `<div class="bt-row"><span>${esc(l.name)}</span><span class="num">${md(l.value)}</span><span class="num small ${Math.abs(l.d) < 0.3 ? 'muted' : ''}">${Math.abs(l.d) < 0.3 ? '=' : sign(l.d, md)}</span><span class="small muted">${esc(l.why)}</span></div>`).join('')}</details>`).join('')}</div></div>`;
     const fcPanel = (key, label, fmtv, color) => {
       const hist = h.map(x => key === 'deficit' ? -x.balance / x.gdp * 100 : key === 'debt' ? x.debtRatio * 100 : (x.fg ? (key === 'growth' ? x.fg.croissance : x.fg.chomage) : null)).filter(v => v != null);
@@ -1597,30 +1681,26 @@
         <p class="small muted">Aujourd’hui ${fmtv(fut[0])} · dans un an ${fmtv(fut[4] ?? fut[fut.length - 1])} · dans deux ans ${fmtv(fut[fut.length - 1])}</p></div>`;
     };
     const pc = v => nf1.format(v) + ' %';
+    const t = M.tradeStats(S);
     return `<div class="page">
-      <div class="kpis">
-        <div class="kpi"><div class="label">Recettes / an</div><div class="v">${md(fin.revenue)}</div></div>
-        <div class="kpi"><div class="label">Dépenses / an</div><div class="v">${md(fin.spending)}</div></div>
-        <div class="kpi"><div class="label">Solde</div><div class="v ${fin.balance < 0 ? 'bad' : 'good'}">${sign(fin.balance, md)}</div><div class="small muted">${pct(fin.balance / S.gdp, 1)} du PIB</div></div>
-        <div class="kpi"><div class="label">Dette publique</div><div class="v">${md(S.debt)}</div><div class="small muted">${pct(S.debt / S.gdp)} du PIB</div></div>
-        <div class="kpi"><div class="label">PIB</div><div class="v">${md(S.gdp)}</div><div class="small muted">${sign((S.macro.growth || 0) * 100, v => nf1.format(v))} % par an</div></div>
-      </div>
+      ${budgetHero(fin)}
+      <div class="cols even">${budgetBars(fin)}${budgetWhy()}</div>
+      ${gainsPanel(fin)}
       <div class="cols">
         <section class="panel"><div class="panel-head"><h3>Note de conjoncture</h3></div>
           <div class="conj">${M.conjoncture(S).map(t => `<p>${esc(t)}</p>`).join('')}</div>
-          ${dx.parts.length ? `<div class="label">Pourquoi le solde a bougé en un an (${sign(dx.delta, md)})</div><div class="why">${dx.parts.sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value, md)}</b></div>`).join('')}</div>` : '<p class="small muted">La comparaison sur un an sera disponible après quelques trimestres.</p>'}
           <p class="small"><button class="link" data-action="open-fig" data-id="croissance">${I('stats')} Comprendre la croissance</button> · <button class="link" data-action="open-fig" data-id="deficit">Le déficit</button> · <button class="link" data-action="open-fig" data-id="taux">Le taux d’emprunt</button></p>
+          <button class="bud-trade" data-action="go-trade">${I('exportations')}<span><b>Commerce extérieur : ${sign(t.balance, md)} par an</b><small>Causes, filières et partenaires dans Entreprises</small></span><em>›</em></button>
         </section>
         <section class="panel"><div class="panel-head"><h3>Prévisions du ministère des Finances</h3><p>Le pays projeté sur deux ans si rien ne change (textes déjà votés et à l’ordre du jour compris, sans crise imprévue).</p></div>
           <div class="fc-grid">${fcPanel('deficit', 'Déficit (% du PIB)', pc, 'var(--bad)')}${fcPanel('debt', 'Dette (% du PIB)', v => nf0.format(v) + ' %', 'var(--c-fiscalite)')}${fcPanel('growth', 'Croissance (%/an)', pc, 'var(--c-economie)')}${fcPanel('unemp', 'Chômage (%)', pc, 'var(--c-social)')}</div>
         </section>
       </div>
-      <div class="cols even">${gainsPanel(fin)}${tradePanel()}</div>
-      ${ssPanel()}
+      ${macroPanel()}
       <section class="panel"><div class="panel-head"><h3>Le budget ligne par ligne</h3><p>Montants annuels au rythme actuel, et ce qui a changé en un an. Ouvrez un domaine pour le détail.</p></div>
         <div class="cols2">${table(fin.lines.spending, -1, 'Dépenses')}${table(fin.lines.revenue, 1, 'Recettes')}</div>
       </section>
-      ${macroPanel()}
+      ${ssPanel()}
     </div>`;
   }
 
@@ -1656,27 +1736,93 @@
   }
 
   // ------------------------------------------------------------------ vue : parlement
+  // ------------------------------------------------------------------ vue : les parlements, national et européen
+  const FX_NAME = id => (M.IND && M.IND[id] ? M.IND[id].name : id);
+  const GRP_NAME = id => (D.GROUPS.find(g => g.id === id) || { name: id }).name;
+  function lawEffects(L, money) {
+    const fx = Object.entries(L.fx || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 4).map(([k, v]) => `<span class="lw-fx ${v >= 0 ? 'good' : 'bad'}">${v >= 0 ? '▲' : '▼'} ${esc(FX_NAME(k))}</span>`);
+    const gr = Object.entries(L.grp || {}).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 3).map(([k, v]) => `<span class="lw-gr ${v >= 0 ? 'good' : 'bad'}">${v >= 0 ? '☺' : '☹'} ${esc(GRP_NAME(k))}</span>`);
+    const m = money != null && Math.abs(money) >= 0.5 ? `<span class="lw-fx ${money >= 0 ? 'good' : 'bad'}">${money >= 0 ? '+' : '−'}${nf0.format(Math.abs(money))} Md€/an</span>` : '';
+    return `<div class="lw-effects">${fx.join('')}${m}</div><div class="lw-effects">${gr.join('')}</div>`;
+  }
+  function oddsBar(p) { return `<span class="lw-odds ${p >= 0.66 ? 'good' : p >= 0.4 ? 'warn' : 'bad'}"><span><i style="width:${(p * 100).toFixed(0)}%"></i></span><b class="num">${nf0.format(p * 100)} %</b></span>`; }
   function viewParlement() {
-    const fs = M.factions(S);
-    const roleName = { gouvernement: 'Votre parti', coalition: 'Partenaire de coalition', opposition: 'Opposition' };
-    const loy = S.loyalty;
-    return `<div class="page"><div class="cols">
-      <section class="panel"><div class="panel-head"><h3>Assemblée nationale</h3><span class="small muted">${M.SEATS} sièges</span></div>
-        ${hemicycle(fs)}
-        <div class="factions">${fs.map(f => `<div class="faction"><span class="sw" style="background:${f.color}"></span><span><b>${esc(f.name)}</b><br><span class="small muted">${roleName[f.role]}</span></span><span class="num">${f.seats}</span><span class="pill ${f.role === 'opposition' ? '' : 'accent'}">${f.role === 'opposition' ? 'contre' : 'majorité'}</span></div>`).join('')}</div>
+    const tab = ui.parlTab || 'national';
+    const tabs = [['national', M.inst().low], ...(S.eu ? [['europe', 'Parlement européen']] : [])];
+    return `<div class="page"><div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="parl-tab" data-id="${k}">${esc(l)}</button>`).join('')}</div>
+      ${tab === 'europe' && S.eu ? parlEurope() : parlNational()}</div>`;
+  }
+  function parlNational() {
+    const fs = M.factions(S), roleName = { gouvernement: 'Votre parti', coalition: 'Coalition', opposition: 'Opposition' };
+    const maj = fs.filter(f => f.role !== 'opposition').reduce((a, f) => a + f.seats, 0), loy = S.loyalty;
+    const laws = M.natLawStats(S), avail = laws.filter(l => !l.done), done = laws.filter(l => l.done), used = laws[0] && laws[0].used;
+    const sen = S.senate ? Object.entries(S.senate).reduce((a, [p, n]) => a + (p === S.partyId || (S.coalition || []).includes(p) ? n : 0), 0) : null;
+    return `<section class="panel parl-hero">
+        <div class="ph-hemi">${hemicycle(fs)}<small class="muted">${maj} sièges pour votre majorité sur ${M.SEATS}</small></div>
+        <div class="ph-side">
+          <div class="ph-kpis"><span><small>Votre majorité</small><b class="${maj >= M.MAJORITY ? 'good' : 'bad'}">${maj >= M.MAJORITY ? 'Absolue' : 'Relative'}</b></span>
+            <span><small>Discipline de vos députés</small><b class="${loy > 0.6 ? 'good' : loy > 0.4 ? 'warn' : 'bad'}">${pct(loy)}</b></span>
+            ${sen != null ? `<span><small>${esc(M.inst().high)}</small><b class="${sen >= M.SENATE_MAJ ? 'good' : 'bad'}">${sen} / ${M.SENATE}</b></span>` : ''}
+            <span><small>Ordre du jour</small><b>${M.agendaUsed(S)} / ${M.agendaMax(S)}</b></span></div>
+          <div class="factions">${fs.map(f => `<div class="faction"><span class="sw" style="background:${f.color}"></span><span><b>${esc(f.name)}</b><br><span class="small muted">${roleName[f.role]}</span></span><span class="num">${f.seats}</span><span class="pill ${f.role === 'opposition' ? '' : 'accent'}">${f.role === 'opposition' ? 'contre' : 'majorité'}</span></div>`).join('')}</div>
+        </div></section>
+      <section class="panel"><div class="panel-head"><h3>Déposer une proposition de loi</h3><p>Un texte précis, voté en une séance, qui change durablement le pays. Les députés votent plus librement que sur vos réformes : chaque groupe juge selon ses convictions. Une proposition par trimestre ; rejetée, elle ne peut revenir avant deux ans.</p></div>
+        ${used ? `<p class="notice">${I('calendar')} La séance de ce trimestre est déjà utilisée. Prochaine proposition au trimestre prochain.</p>` : ''}
+        <div class="lw-grid">${avail.map(l => `<article class="lw ${l.cd ? 'cd' : ''}">
+          <header><span class="lw-ic">${I(l.icon)}</span><b>${esc(l.name)}</b></header>
+          <p>${esc(l.desc)}</p>
+          ${lawEffects(l, l.money)}
+          <footer>${l.cd ? `<span class="small muted">Rejetée : redéposable dans ${l.cd} trimestre${l.cd > 1 ? 's' : ''}</span>` : `<div class="lw-f"><small>Chances d’adoption</small>${oddsBar(l.sup.prob)}</div>
+            <button class="btn sm ${l.sup.prob >= 0.5 ? 'primary' : ''}" data-action="nat-law" data-id="${l.id}" ${used || S.capital < l.cost ? 'disabled' : ''}>Déposer · ${I('capital')} ${l.cost}</button>`}</footer>
+          ${!l.cd ? `<details class="lw-who"><summary>Qui votera quoi ?</summary>${l.sup.factions.map(f => `<div class="lw-fr"><span class="sw" style="background:${f.color}"></span><span>${esc(f.short)} <small class="muted">${f.seats}</small></span><span class="lw-p"><i style="width:${(f.p * 100).toFixed(0)}%"></i></span><b class="num small">${nf0.format(f.p * 100)} %</b></div>`).join('')}</details>` : ''}
+        </article>`).join('')}</div>
+        ${done.length ? `<div class="label">Lois adoptées pendant votre mandat</div><div class="lw-done">${done.map(l => `<span>${I('check')}<b>${esc(l.name)}</b><small>${esc(M.quarterLabel(l.at))}</small></span>`).join('')}</div>` : ''}
       </section>
-      <div class="stack">
-        <section class="panel"><div class="panel-head"><h3>Discipline de votre parti</h3><span class="pill ${loy > 0.6 ? 'good' : loy > 0.4 ? 'warn' : 'bad'}">${pct(loy)}</span></div>
-          <div class="meter ${loy > 0.6 ? 'lv-good' : loy > 0.4 ? 'lv-mid' : 'lv-bad'}"><i style="width:${loy * 100}%"></i></div>
-          <p class="small muted">Vos députés vous suivent tant que vous êtes populaire et fidèle à la ligne du parti. Les lois contraires à votre idéologie, les échecs et les passages en force les éloignent. Si la discipline et la popularité s’effondrent ensemble, l’opposition déposera une motion de censure.</p>
-        </section>
-        ${coalitionPanel()}
-        ${oppPanel()}
-        <section class="panel"><div class="panel-head"><h3>Ordre du jour</h3></div>
-          ${S.bills.length ? S.bills.map(b => { const sup = M.billSupport(S, b.id, b.to, { negotiate: b.negotiate }); return `<button class="line as-btn" data-action="open-policy" data-id="${b.id}"><span>${esc(M.POL[b.id].name)}</span><span class="num">${b.force ? 'forcé' : pct(sup.prob)}</span></button>`; }).join('') : '<p class="small muted">Aucun projet inscrit. Cliquez sur une mesure du plateau pour en préparer un.</p>'}
-        </section>
-      </div>
-    </div></div>`;
+      <div class="cols">
+        <div class="stack">${coalitionPanel()}${oppPanel()}</div>
+        <div class="stack">
+          <section class="panel"><div class="panel-head"><h3>Discipline de votre parti</h3><span class="pill ${loy > 0.6 ? 'good' : loy > 0.4 ? 'warn' : 'bad'}">${pct(loy)}</span></div>
+            <div class="meter ${loy > 0.6 ? 'lv-good' : loy > 0.4 ? 'lv-mid' : 'lv-bad'}"><i style="width:${loy * 100}%"></i></div>
+            <p class="small muted">Vos députés vous suivent tant que vous êtes populaire et fidèle à la ligne du parti. Les lois contraires à votre idéologie, les échecs et les passages en force les éloignent. Si la discipline et la popularité s’effondrent ensemble, l’opposition déposera une motion de censure.</p></section>
+          <section class="panel"><div class="panel-head"><h3>Réformes à l’ordre du jour</h3></div>
+            ${S.bills.length ? S.bills.map(b => { const sup = M.billSupport(S, b.id, b.to, { negotiate: b.negotiate }); return `<button class="line as-btn" data-action="open-policy" data-id="${b.id}"><span>${esc(M.POL[b.id].name)}</span><span class="num">${b.force ? 'forcé' : pct(sup.prob)}</span></button>`; }).join('') : '<p class="small muted">Aucune réforme inscrite. Cliquez sur une mesure du plateau pour en préparer une.</p>'}</section>
+        </div>
+      </div>`;
+  }
+  function parlEurope() {
+    const e = M.euStats(S), com = e.com, X = M.euInitStats(S), my = M.EPG[e.myGroup];
+    const order = ['gue', 'verts', 'sd', 'renew', 'ppe', 'cre', 'pfe', 'ni'], tot = order.reduce((a, id) => a + e.ep[id], 0);
+    const nextLabel = M.quarterLabel(X.nextTurn);
+    return `<section class="panel parl-hero">
+        <div class="ph-hemi">${euHemi(e.ep, com.coal, e.myGroup)}<small class="muted">${com.seats} sièges soutiennent la Commission sur ${tot}</small></div>
+        <div class="ph-side">
+          <div class="ph-kpis"><span><small>Votre famille politique</small><b>${esc(my ? my.short : '—')}</b></span><span><small>Ses sièges</small><b>${my ? e.ep[e.myGroup] : '—'}</b></span><span><small>Commission</small><b>${esc(M.EPG[com.lead].short)}</b></span><span><small>Prochaines élections</small><b>${esc(M.quarterLabel(e.epNext))}</b></span></div>
+          <div class="factions">${order.map(id => { const G = M.EPG[id], on = com.coal.includes(id); return `<div class="faction ${id === e.myGroup ? 'me' : ''}"><span class="sw" style="background:${G.color}"></span><span><b>${esc(G.name)}</b><br><span class="small muted">${id === e.myGroup ? 'votre famille' : on ? 'majorité de la Commission' : 'opposition'}</span></span><span class="num">${e.ep[id]}</span><span class="pill ${on ? 'accent' : ''}">${on ? 'majorité' : 'hors majorité'}</span></div>`; }).join('')}</div>
+        </div></section>
+      <section class="panel"><div class="panel-head"><h3>Porter un texte au Conseil de l’Union</h3><p>Normalement, la Commission choisit les textes. En dépensant du capital politique, vous inscrivez celui de votre choix au prochain Conseil (${esc(nextLabel)}). Il devra ensuite passer le Conseil (65 % de la population, 15 pays) et le Parlement européen. Adopté, il s’applique chez vous et chez vos voisins.</p></div>
+        ${X.next ? `<p class="notice good">${I('check')} Vous portez « ${esc(M.EUP[X.next].name)} » au Conseil de ${esc(nextLabel)}. <button class="link" data-action="eu-init" data-id="${X.next}">Retirer</button></p>` : ''}
+        <div class="lw-grid">${X.list.map(p => `<article class="lw ${X.next === p.id ? 'on' : ''}">
+          <header><span class="lw-ic">${I('globe')}</span><b>${esc(p.name)}</b></header>
+          <p>${esc(p.desc)}</p>
+          ${lawEffects(p, p.money ? p.money * S.gdp / 2600 : null)}
+          <div class="lw-two"><div class="lw-f"><small>Conseil des États</small>${oddsBar(p.f.council)}</div><div class="lw-f"><small>Parlement européen</small>${oddsBar(p.f.ep)}</div></div>
+          <footer><div class="lw-f"><small>Chances d’adoption</small>${oddsBar(p.f.total)}</div>
+            <button class="btn sm ${p.f.total >= 0.5 ? 'primary' : ''}" data-action="eu-init" data-id="${p.id}" ${X.next && X.next !== p.id ? 'disabled' : ''} ${!X.next && S.capital < X.cost ? 'disabled' : ''}>${X.next === p.id ? 'Retirer' : `Porter au Conseil · ${I('capital')} ${X.cost}`}</button></footer>
+        </article>`).join('')}</div>
+        <p class="small muted">Au Conseil, vous pourrez encore amender le texte, chercher des alliés ou demander une dérogation. Le capital dépensé n’est pas rendu si vous retirez le texte.</p>
+      </section>
+      ${X.laws.length ? `<section class="panel"><div class="panel-head"><h3>Textes européens en vigueur</h3></div><div class="lw-done">${X.laws.map(l => `<span>${I('check')}<b>${esc(l.name)}</b></span>`).join('')}</div></section>` : ''}
+      <p class="small"><button class="link" data-action="view" data-id="monde">${I('globe')} Banque centrale, Commission, procédure de déficit et alliances : onglet Europe et monde</button></p>`;
+  }
+  function natVoteModal(r) {
+    const mx = Math.max(...r.rows.map(x => x.seats));
+    return `<div class="paper-top"><span class="kicker">${esc(M.inst().low)} · proposition de loi</span><span class="stamp ${r.adopted ? 'ok' : ''}">${r.adopted ? 'Adoptée' : 'Rejetée'}</span></div>
+      <h2>${esc(r.name)}</h2>
+      <div class="nv-tot"><span class="good"><b class="num">${r.yes}</b> pour</span><span class="nv-bar"><i style="width:${(r.yes / (r.yes + r.no) * 100).toFixed(1)}%"></i><span style="left:${(r.need / (r.yes + r.no) * 100).toFixed(1)}%"></span></span><span class="bad"><b class="num">${r.no}</b> contre</span></div>
+      <p class="small muted">Majorité requise : ${r.need} voix.</p>
+      <div class="nv-rows">${r.rows.map((x, i) => `<div class="nv-row" style="--i:${i}"><span class="sw" style="background:${x.color}"></span><span>${esc(x.short || x.name)}</span><span class="nv-split" style="width:${(x.seats / mx * 100).toFixed(1)}%"><i class="y" style="width:${(x.yes / Math.max(1, x.seats) * 100).toFixed(1)}%"></i><i class="n"></i></span><span class="num small">${x.yes} / ${x.seats}</span></div>`).join('')}</div>
+      <p>${r.adopted ? 'Le texte s’applique dès maintenant : ses effets montent en charge au fil des trimestres.' : 'Le texte est rejeté. Votre autorité en sort un peu entamée.'}</p>
+      <div class="actions"><span class="tool-spacer"></span><button class="btn primary big" data-action="close-modal">Continuer</button></div>`;
   }
 
   function coalitionPanel() {
@@ -1986,10 +2132,10 @@
     return `<div class="atlas" data-layer="${layer}" style="--u:${(vb.w / A.W).toFixed(3)}">
       <svg class="atlas-svg ${build ? 'building' : ''}" viewBox="${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}" data-w="${A.W.toFixed(0)}" data-h="${A.H.toFixed(0)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Carte du pays">${g}</svg>
       <header class="atl-top"><div class="atl-tabs">${[['carte', 'Carte'], ['regions', 'Régions'], ['population', 'Population']].map(([k, l]) => `<button class="${k === 'carte' ? 'on' : ''}" data-action="pays-tab" data-id="${k}">${l}</button>`).join('')}</div>
-        <div class="atl-q"><span class="atl-q-ic">${I(L[2])}</span><div><b>${esc(L[3])}</b><div class="atl-kpis">${kpis.map(k => `<span><small>${esc(k[0])}</small><b class="${k[2] || ''}">${esc(k[1])}</b></span>`).join('')}</div>
+        <div class="atl-q"><span class="atl-q-ic">${I(L[2])}</span><div><b>${esc(L[3])}</b><div class="atl-kpis">${kpis.map(k => k[3] ? `<button class="atl-kpi-b" data-action="${k[3]}" title="Voir le détail"><small>${esc(k[0])}</small><b class="${k[2] || ''}">${esc(k[1])} ›</b></button>` : `<span><small>${esc(k[0])}</small><b class="${k[2] || ''}">${esc(k[1])}</b></span>`).join('')}</div>
           ${layer === 'politique' ? `<div class="atl-metrics">${[['vote', 'Vote'], ['pouvoir', 'Pouvoir local'], ['chomage', 'Chômage'], ['logement', 'Logement'], ['medecins', 'Médecins'], ['migrations', 'Migrations']].map(([k, l]) => `<button class="${k === metric ? 'on' : ''}" data-action="terr-metric" data-id="${k}">${l}</button>`).join('')}</div>` : ''}</div></div>
         <button class="atl-hot adv-b ${ui.mapPanel === 'advice' ? 'on' : ''}" data-action="map-panel" data-id="advice">${I('target')}<span>Que construire ?</span></button>
-        <button class="atl-hot ${ui.mapPanel === 'hot' ? 'on' : ''}" data-action="map-panel" data-id="hot">${I('alert')}<span>Points chauds</span>${(n => n ? `<b>${n}</b>` : '')(M.paysPending(S).length)}</button></header>
+        <button class="atl-hot ${ui.mapPanel === 'hot' ? 'on' : ''}" data-action="map-panel" data-id="hot">${I('alert')}<span>Points chauds</span>${(n => n ? `<b>${n}</b>` : '')(M.pendingUnseen(S))}</button></header>
       <nav class="atl-layers">${ATLAS_LAYERS.map(([k, l, ic]) => `<button class="${k === layer ? 'on' : ''}" data-action="atlas-layer" data-id="${k}" title="${esc(ATLAS_LAYERS.find(x => x[0] === k)[3])}">${I(ic)}<span>${l}</span></button>`).join('')}
         <span class="atl-sep"></span><button class="build ${build ? 'on' : ''}" data-action="map-build">${I('infrastructures')}<span>Construire</span><b>${run.length}/${B.max}</b></button></nav>
       <div class="atl-zoom"><button data-action="map-zoom" data-id="in" aria-label="Zoomer">${I('plus')}</button><button data-action="map-zoom" data-id="out" aria-label="Dézoomer">${I('minus')}</button><button data-action="map-zoom" data-id="reset" aria-label="Recentrer">${I('target')}</button></div>
@@ -2002,7 +2148,7 @@
   }
   function atlasKpis(layer, T, B) {
     const pl = M.poll(S);
-    if (layer === 'transports') { const worst = [...T.cong].sort((a, b) => b.v - a.v)[0]; return [['Ville la plus saturée', worst ? worst.name + ' · ' + Math.round(worst.v * 100) : '—', worst && worst.v > 0.5 ? 'bad' : ''], ['État des réseaux', T.net ? Math.round(T.net.cond * 100) + ' / 100' : '—', T.net && T.net.cond < 0.6 ? 'bad' : ''], ['Charge des ports', T.freight ? Math.round(T.freight.load * 100) + ' %' : '—', T.freight && T.freight.load > 1 ? 'bad' : '']]; }
+    if (layer === 'transports') { const worst = [...T.cong].sort((a, b) => b.v - a.v)[0]; return [['Ville la plus saturée', worst ? worst.name + ' · ' + Math.round(worst.v * 100) : '—', worst && worst.v > 0.5 ? 'bad' : ''], ['État des réseaux', T.net ? Math.round(T.net.cond * 100) + ' / 100' : '—', T.net && T.net.cond < 0.6 ? 'bad' : ''], ['Charge des ports', T.freight ? Math.round(T.freight.load * 100) + ' %' : '—', T.freight && T.freight.load > 1 ? 'bad' : T.freight && T.freight.load > 0.95 ? 'warn' : '', 'map-ports']]; }
     if (layer === 'energie') { const P = M.physStats(S); return P ? [['Réacteurs en service', String(P.fleet.length)], ['Marge en hiver', (P.margin >= 0 ? '+' : '−') + Math.round(Math.abs(P.margin) * 100) + ' %', P.margin < 0 ? 'bad' : ''], ['Coût de production', nf0.format(P.price.value) + ' €/MWh']] : []; }
     if (layer === 'economie') { const re = M.regionEco(S), w = [...re].sort((a, b) => b.u - a.u)[0]; return [['Chômage le plus haut', D.REGIONS.find(r => r.id === w.id).short + ' · ' + nf1.format(w.u) + ' %', 'bad'], ['Implantations obtenues', String(T.invest.sites.length)], ['Investisseur en attente', T.invest.offer ? 'oui' : 'non', T.invest.offer ? 'good' : '']]; }
     if (layer === 'climat') { const z = B.zones || []; return [['Zones à risque', String(z.length)], ['Protégées', String(z.filter(x => B.protect[x.id]).length)], ['Frappées depuis deux ans', String(z.filter(x => (B.zoneHit[x.id] ?? -99) >= S.turn - 8).length), 'bad']]; }
@@ -2020,21 +2166,23 @@
   // les points chauds : d'abord les décisions qui vous attendent (le même compte que la pastille de l'onglet), puis ce qu'il faut surveiller, par catégorie
   const HOT_CAT = { transports: ['transports', 'Transports et réseaux'], economie: ['industrie', 'Économie et emploi'], climat: ['climat', 'Climat et énergie'], politique: ['ballot', 'Politique locale'] };
   function atlasHot(T, B) {
-    const dec = M.paysPending(S).map(p => p.kind === 'offer' ? { ic: 'industrie', t: 'Un investisseur attend votre réponse', d: T.invest.offer ? T.invest.offer.kind + ', ' + nf0.format(T.invest.offer.jobs) + ' emplois' : p.text, sel: { t: 'offer' }, layer: 'economie' }
+    const dec = M.paysPending(S).map(p => ({ p, h: p.kind === 'offer' ? { ic: 'industrie', t: 'Un investisseur attend votre réponse', d: T.invest.offer ? T.invest.offer.kind + ', ' + nf0.format(T.invest.offer.jobs) + ' emplois' : p.text, sel: { t: 'offer' }, layer: 'economie' }
       : p.kind === 'project' ? { ic: 'infrastructures', t: (T.proj.find(x => x.id === p.id) || {}).name || 'Grand projet', d: p.text.split(' : ')[1] || p.text, sel: { t: 'project', id: p.id }, layer: 'transports' }
-      : { ic: 'map', t: D.REGIONS.find(r => r.id === p.reg).name + ' s’impatiente', d: p.text.split(' : ').slice(1).join(' : ') || p.text, sel: { t: 'region', id: p.reg }, layer: 'politique' });
+      : { ic: 'map', t: D.REGIONS.find(r => r.id === p.reg).name + ' s’impatiente', d: p.text.split(' : ').slice(1).join(' : ') || p.text, sel: { t: 'region', id: p.reg }, layer: 'politique' } })).map(({ p, h }) => { const fresh = !p.seen || (ui.hotNew && ui.hotNew.has(p.key)); if (fresh && ui.mapPanel === 'hot') { (ui.hotNew = ui.hotNew || new Set()).add(p.key); (S.pendSeen = S.pendSeen || {})[p.key] = S.turn; } return { ...h, fresh }; });
     const watch = [];
-    B.needs.filter(n => S.turn - n.since >= 4 && S.turn - n.since < 8).sort((a, b) => a.since - b.since).slice(0, 3).forEach(n => watch.push({ cat: 'politique', ic: 'map', t: D.REGIONS.find(r => r.id === n.reg).name + ' attend', d: n.text, sel: { t: 'region', id: n.reg }, focus: n.city }));
+    B.needs.filter(n => n.type === 'usine').forEach(n => watch.push({ cat: 'economie', ic: 'industrie', t: D.REGIONS.find(r => r.id === n.reg).name + ' attend une usine', d: 'Rien à faire tout de suite : quand un investisseur se présentera, proposez-lui cette région', sel: { t: 'region', id: n.reg }, focus: n.city }));
+    B.needs.filter(n => n.type !== 'usine' && M.needUnderway(S, n)).forEach(n => watch.push({ cat: 'politique', ic: 'check', t: D.REGIONS.find(r => r.id === n.reg).name + ' patiente', d: 'Chantier engagé : ' + n.text.charAt(0).toLowerCase() + n.text.slice(1), sel: { t: 'region', id: n.reg }, focus: n.city }));
+    B.needs.filter(n => n.type !== 'usine' && !M.needUnderway(S, n) && S.turn - n.since >= 4 && S.turn - n.since < 8).sort((a, b) => a.since - b.since).slice(0, 3).forEach(n => watch.push({ cat: 'politique', ic: 'map', t: D.REGIONS.find(r => r.id === n.reg).name + ' attend', d: n.text, sel: { t: 'region', id: n.reg }, focus: n.city }));
     const pl = M.poll(S); D.REGIONS.forEach((r, k) => { if (Math.abs(pl.byRegion[k] - 0.5) < 0.025 && r.pop >= 8) watch.push({ cat: 'politique', ic: 'ballot', t: r.name + ' peut basculer', d: 'Un chantier ou une usine là-bas pèserait dans les urnes', sel: { t: 'region', id: r.id }, layer: 'politique' }); });
     const worst = [...T.cong].sort((a, b) => b.v - a.v)[0]; if (worst && worst.v > 0.5) watch.push({ cat: 'transports', ic: 'transports', t: worst.name + ' est saturée', d: 'Une ligne nouvelle ou une autoroute la désatureraient', sel: { t: 'city', id: worst.id }, layer: 'transports', focus: worst.id });
-    if (T.freight && T.freight.load > 1) watch.push({ cat: 'transports', ic: 'exportations', t: 'Les ports sont saturés', d: 'Une extension portuaire libérerait les exportations', sel: { t: 'city', id: [...T.freight.rows].sort((a, b) => b.v - a.v)[0].id }, layer: 'transports' });
+    if (T.freight && T.freight.load > 0.95) watch.push({ cat: 'transports', ic: 'exportations', t: T.freight.load > 1 ? 'Les ports sont saturés' : 'Les ports approchent de la saturation', d: 'Charge ' + Math.round(T.freight.load * 100) + ' % : une extension portuaire libérerait les exportations', sel: { t: 'ports' }, layer: 'transports' });
     if (T.net && T.net.cond < 0.62) watch.push({ cat: 'transports', ic: 'infrastructures', t: 'Les réseaux se dégradent', d: 'Augmentez l’entretien dans Grands travaux', act: 'open-policy', id: 'infrastructures' });
     const re = M.regionEco(S), uN = re.reduce((a, r) => a + r.u, 0) / re.length; re.filter(r => r.u > uN + 2).forEach(r => watch.push({ cat: 'economie', ic: 'emploi', t: 'Chômage élevé : ' + D.REGIONS.find(x => x.id === r.id).name, d: nf1.format(r.u) + ' % : une ligne nouvelle ou une usine y aideraient', sel: { t: 'region', id: r.id }, layer: 'economie' }));
     (B.zones || []).filter(z => (B.zoneHit[z.id] ?? -99) >= S.turn - 8 && !B.protect[z.id]).forEach(z => watch.push({ cat: 'climat', ic: 'climat', t: z.name + ' reste exposée', d: 'Une protection climatique diviserait les dégâts par deux', sel: { t: 'zone', id: z.id }, layer: 'climat', focus: z.city }));
     const Ph = M.physStats(S); if (Ph && Ph.margin < 0.02) watch.push({ cat: 'climat', ic: 'energie', t: 'Risque de coupures cet hiver', d: 'Marge de production ' + (Ph.margin >= 0 ? '+' : '−') + nf0.format(Math.abs(Ph.margin) * 100) + ' % : un parc éolien ou solaire aiderait', layer: 'energie' });
     return { dec, watch };
   }
-  function hotItem(h, key) { return `<button data-action="hot-go" data-k="${key}"><span class="ic">${I(h.ic)}</span><span><b>${esc(h.t)}</b><small>${esc(h.d)}</small></span></button>`; }
+  function hotItem(h, key) { return `<button data-action="hot-go" data-k="${key}"><span class="ic">${I(h.ic)}</span><span><b>${esc(h.t)}${h.fresh ? ' <em class="hot-new">nouveau</em>' : ''}</b><small>${esc(h.d)}</small></span></button>`; }
   function atlasPoll(pl) {
     const open = !!ui.pollOpen, sh = S.pollShown ?? S.poll, h = S.history, prev = h.length > 1 ? (h[h.length - 2].pollShown ?? h[h.length - 2].poll) : sh;
     return `<div class="atl-poll ${open ? 'open' : ''}"><button data-action="map-poll"><small>Sondages</small><b class="${sh >= 0.5 ? 'good' : 'bad'}">${nf1.format(sh * 100)} %</b><span class="${sh >= prev ? 'good' : 'bad'}">${sh >= prev ? '▲' : '▼'} ${nf1.format(Math.abs(sh - prev) * 100)}</span>${I(open ? 'minus' : 'plus')}</button>
@@ -2106,19 +2254,20 @@
     }
     if (ui.atlasLayer === 'economie' && T.invest.offer && (!sel || sel.t === 'offer')) return investPanel(T, wrap);
     if (!sel && ui.atlasLayer === 'energie') return energyPanel(wrap);
+    if (sel && sel.t === 'ports') return portsPanel(wrap);
     if (!sel) return '';
     const L = M.locStats(S), re = M.regionEco(S), pl = M.poll(S), regIdx = Object.fromEntries(D.REGIONS.map((r, k) => [r.id, k]));
     const regBlock = rid => { const k = regIdx[rid], r = L ? L.regions[k] : null, x = re[k]; const nd = B.needs.filter(n => n.reg === rid);
       return `<div class="atl-facts"><span><small>Vote pour vous</small><b class="${pl.byRegion[k] >= 0.5 ? 'good' : 'bad'}">${pct(pl.byRegion[k])}</b></span><span><small>Chômage</small><b>${nf1.format(x.u)} %</b></span><span><small>Logement</small><b>${nf0.format(x.price)}</b></span><span><small>Population</small><b>${(((B.regPop[rid] ?? 1) - 1) * 100 >= 0 ? '+' : '−') + nf1.format(Math.abs(((B.regPop[rid] ?? 1) - 1) * 100))} %</b></span></div>
         ${r ? `<div class="atl-pres" style="--pc:${r.partyObj.color}"><b>${esc(r.pres)}</b><small>${esc(L.C.title)} · ${esc(r.partyObj.short)}${r.gov ? ' · votre camp' : ''} · ${r.stance === 'ami' ? 'cofinance vos projets' : r.stance === 'hostile' ? 'hostile' : 'neutre'}</small></div>` : ''}
-        <div class="label">Ses attentes</div>${nd.length ? `<ul class="clean atl-needs">${nd.map(n => `<li class="${S.turn - n.since >= 8 ? 'bad' : ''}"><span>${esc(n.text)}</span><small>${S.turn - n.since >= 8 ? 'la colère monte' : S.turn - n.since >= 4 ? 'depuis un an' : 'nouvelle'}</small></li>`).join('')}</ul>` : '<p class="small muted">Rien de pressant.</p>'}
+        <div class="label">Ses attentes</div>${nd.length ? `<ul class="clean atl-needs">${nd.map(n => { const uw = M.needUnderway(S, n), us = n.type === 'usine'; return `<li class="${uw ? 'good' : !us && S.turn - n.since >= 8 ? 'bad' : ''}"><span>${esc(n.text)}</span><small>${uw ? 'chantier en cours, la région patiente' : us ? 'attend un investisseur' : S.turn - n.since >= 8 ? 'la colère monte' : S.turn - n.since >= 4 ? 'depuis un an' : 'nouvelle'}</small></li>`; }).join('')}</ul>` : '<p class="small muted">Rien de pressant.</p>'}
         ${(B.regMem[rid] || 0) > 0.005 ? `<p class="small good">${I('ballot')} Vos chantiers lui laissent un bon souvenir : +${nf1.format(B.regMem[rid] * 100)} pt dans les urnes.</p>` : ''}`; };
     if (sel.t === 'region') { const k = regIdx[sel.id]; return wrap(D.REGIONS[k].name, 'Région', regBlock(sel.id) + `<div class="atl-acts"><button class="btn sm" data-action="regplan" data-id="${sel.id}">Plan régional · ${mdf(M.regionalPlanTerms(S, sel.id).cost)}</button><button class="btn sm ghost" data-action="explain-reg" data-id="${sel.id}">Fiche complète</button></div>`); }
     if (sel.t === 'city') {
       const c = M.geoOf().cities.find(x => x.id === sel.id); if (!c) return '';
       const cg = T.cong.find(x => x.id === c.id), firms = T.firms.filter(f => !f.dead && Object.entries(f.reg || {}).sort((a, b) => b[1] - a[1])[0]?.[0] === c.reg).slice(0, 4);
       const bs = B.list.filter(x => x.a === c.id || x.b === c.id);
-      return wrap(c.name, D.REGIONS[regIdx[c.reg]].name, `${cg ? `<div class="atl-meter"><span>Transports</span><span class="meter ${cg.v > 0.5 ? 'lv-bad' : cg.v > 0.42 ? 'lv-mid' : 'lv-good'}"><i style="width:${cg.v * 100}%"></i></span><b>${cg.v > 0.5 ? 'saturés' : cg.v > 0.42 ? 'chargés' : 'fluides'}</b></div>` : ''}
+      return wrap(c.name, D.REGIONS[regIdx[c.reg]].name, `${c.port ? (() => { const pr = (M.portStats(S) || { rows: [] }).rows.find(x => x.id === c.id); return pr ? `<button class="pt-city" data-action="map-ports">${I('exportations')}<span><b>Port : ${nf0.format(pr.load * 100)} % de sa capacité</b><small>${mdf(pr.traffic)} d’exportations par an · voir les ports et comment les agrandir</small></span><em>›</em></button>` : ''; })() : ''}${cg ? `<div class="atl-meter"><span>Transports</span><span class="meter ${cg.v > 0.5 ? 'lv-bad' : cg.v > 0.42 ? 'lv-mid' : 'lv-good'}"><i style="width:${cg.v * 100}%"></i></span><b>${cg.v > 0.5 ? 'saturés' : cg.v > 0.42 ? 'chargés' : 'fluides'}</b></div>` : ''}
         ${regBlock(c.reg)}
         ${firms.length ? `<div class="label">Employeurs du bassin</div><div class="atl-chips">${firms.map(f => `<button class="mini-chip" data-action="open-firm" data-id="${f.id}">${esc(f.name)}</button>`).join('')}</div>` : ''}
         ${bs.length ? `<div class="label">Chantiers</div>${bs.map(x => `<div class="kv"><span>${esc(x.T.name)}${x.B && x.B.id !== c.id ? ' vers ' + esc(x.B.name) : x.B ? ' vers ' + esc(x.A.name) : ''}</span><b>${x.state === 'done' ? 'en service' : Math.round(x.prog * 100) + ' %'}</b></div>`).join('')}` : ''}
@@ -3039,6 +3188,7 @@
     if (m.type === 'gameover') return `<div class="modal-bg"><div class="paper" role="dialog" aria-modal="true">${frontPage()}</div></div>`;
     if (m.type === 'debateResult') return wrapModal(debateResultModal(m.result), 'debate');
     if (m.type === 'primary') return wrapModal(primaryModal(m.result));
+    if (m.type === 'natVote') return wrapModal(natVoteModal(m.result));
     if (m.type === 'memo') return `<div class="modal-bg memo-bg"><div class="memo-sheet" role="dialog" aria-modal="true" aria-labelledby="memo-t">${memoModal(m.memo, m.archive)}</div></div>`;
     let inner = '';
     if (m.type === 'report') inner = reportModal(m.report);
@@ -3421,7 +3571,7 @@
     if (S.dilemma) { render(); return; }
     const r = M.endTurn(S);
     if (!r || r.error) { if (r && r.error) toast(r.error); return; }
-    ui.draft = {}; ui.sheet = null;
+    ui.draft = {}; ui.sheet = null; ui.hotNew = null;
     if (r.election) {
       ui.modals.push({ type: 'election', result: r.election });
       if (r.election.won) { ui.setup.promises = []; ui.modals.push({ type: 'promises' }); }
@@ -3545,6 +3695,10 @@
       case 'open-sector': ui.sheet = { type: 'sector', id }; break;
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
       case 'ent-tab': ui.entTab = id; resetMainScroll(); break;
+      case 'bud-span': ui.budSpan = id; break;
+      case 'parl-tab': ui.parlTab = id; resetMainScroll(); break;
+      case 'nat-law': { const r = M.natPropose(S, id); if (!r.ok) toast(r.error); else ui.modals.push({ type: 'natVote', result: r }); save(); break; }
+      case 'eu-init': { const r = M.euInitiative(S, id); if (!r.ok) toast(r.error || 'Impossible.'); else toast(r.cancelled ? 'Texte retiré de l’ordre du jour.' : 'Texte inscrit au prochain Conseil de l’Union.'); save(); break; }
       case 'go-trade': ui.view = 'entreprises'; ui.entTab = 'commerce'; ui.sheet = null; resetMainScroll(); break;
       case 'monde-tab': ui.mondeTab = id; break;
       case 'open-actor': ui.sheet = { type: 'actor', id }; break;
@@ -3558,13 +3712,15 @@
         if (ui.build && ui.build.type && t0 === 'city') { const B0 = M.BUILD[ui.build.type]; if (!ui.build.a || (!B0.link && ui.build.a)) ui.build = { type: ui.build.type, a: id }; else if (B0.link && !ui.build.b) ui.build.b = id; else ui.build = { type: ui.build.type, a: id }; break; }
         ui.mapSel = { t: t0, id }; ui.mapPanel = null; break; }
       case 'map-clear': ui.mapSel = null; ui.mapPanel = null; ui.build = null; break;
-      case 'map-panel': ui.mapPanel = ui.mapPanel === id ? null : id; ui.build = null; ui.mapSel = null; break;
+      case 'map-panel': ui.mapPanel = ui.mapPanel === id ? null : id; ui.build = null; ui.mapSel = null; ui.hotNew = null; break;
       case 'map-build': ui.build = ui.build ? null : {}; ui.mapPanel = null; ui.mapSel = null; if (ui.build) ui.atlasLayer = ui.atlasLayer === 'politique' ? 'transports' : ui.atlasLayer; break;
       case 'build-type': ui.build = { type: id || null }; if (id === 'digue') ui.atlasLayer = 'climat'; break;
+      case 'map-ports': ui.mapSel = { t: 'ports' }; ui.mapPanel = null; ui.build = null; ui.atlasLayer = 'transports'; break;
       case 'build-here': ui.build = { type: id, a: el.dataset.c }; ui.mapSel = null; if (id === 'digue') ui.atlasLayer = 'climat'; break;
       case 'build-go': { const b = ui.build || {}; const r = M.buildLaunch(S, b.type, b.a, b.b); if (r && r.error) toast(r.error); else if (r && r.ok) { toast('Chantier lancé.'); ui.build = null; ui.mapSel = { t: 'build', id: r.id }; } save(); break; }
       case 'map-zoom': { const A = atlasGeo(), v = atlasVB(A); if (id === 'reset') ui.mapVB = null; else { const k = id === 'in' ? 1 / 1.4 : 1.4; atlasZoomAt(null, k, v.x + v.w / 2, v.y + v.h / 2); } break; }
       case 'map-poll': ui.pollOpen = !ui.pollOpen; break;
+      case 'map-focus-city': { const c = M.geoOf().cities.find(x => x.id === id); if (c) atlasFocus(c.lon, c.lat, atlasGeo().W / 3); break; }
       case 'map-focus': atlasFocus(+el.dataset.lon, +el.dataset.lat, atlasGeo().W / 2.2); break;
       case 'hot-go': { const HH = atlasHot(M.territoryStats(S), M.buildStats(S)), kk2 = (el.dataset.k || '').split(':'), h = HH[kk2[0]] ? HH[kk2[0]][+kk2[1]] : null; if (!h) break; if (h.act) { ui.sheet = { type: 'policy', id: h.id }; break; } if (h.layer) ui.atlasLayer = h.layer; ui.mapPanel = null; ui.mapSel = h.sel; const fc = h.focus ? M.geoOf().cities.find(c => c.id === h.focus) : h.sel && h.sel.t === 'city' ? M.geoOf().cities.find(c => c.id === h.sel.id) : null; if (fc) atlasFocus(fc.lon, fc.lat, atlasGeo().W / 2); break; }
       case 'guide-done': ui.guideDone = true; try { localStorage.setItem('mandat-guide', '1'); } catch (e) { /* stockage indisponible */ } break;

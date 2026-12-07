@@ -15,7 +15,7 @@
       islands: [[[9.4, 43.0], [9.55, 42.6], [9.4, 42.0], [9.2, 41.4], [8.8, 41.6], [8.6, 42.1], [8.6, 42.6], [9.0, 42.75]]],
       cities: [
         c('paris', 'Paris', 2.35, 48.86, 12.4, 'capitale', { air: 1 }), c('lille', 'Lille', 3.06, 50.63, 1.5, 'nord'), c('amiens', 'Amiens', 2.3, 49.89, 0.3, 'nord'),
-        c('rouen', 'Rouen', 1.1, 49.44, 0.7, 'nord'), c('lehavre', 'Le Havre', 0.11, 49.49, 0.3, 'nord', { port: 1 }), c('caen', 'Caen', -0.37, 49.18, 0.4, 'ouest'),
+        c('rouen', 'Rouen', 1.1, 49.44, 0.7, 'nord'), c('lehavre', 'Le Havre', 0.11, 49.49, 0.3, 'nord', { port: 4 }), c('caen', 'Caen', -0.37, 49.18, 0.4, 'ouest'),
         c('rennes', 'Rennes', -1.68, 48.11, 0.75, 'ouest'), c('brest', 'Brest', -4.49, 48.39, 0.3, 'ouest'), c('nantes', 'Nantes', -1.55, 47.22, 1.0, 'ouest', { port: 1 }),
         c('tours', 'Tours', 0.69, 47.39, 0.5, 'vallee'), c('orleans', 'Orléans', 1.91, 47.9, 0.45, 'vallee'), c('dijon', 'Dijon', 5.04, 47.32, 0.4, 'vallee'),
         c('strasbourg', 'Strasbourg', 7.75, 48.58, 0.8, 'est'), c('metz', 'Metz', 6.18, 49.12, 0.4, 'est'), c('nancy', 'Nancy', 6.18, 48.69, 0.45, 'est'), c('reims', 'Reims', 4.03, 49.26, 0.3, 'est'),

@@ -68,6 +68,25 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   en Md€ (compétitivité, énergie importée, accords, surtaxes, demande intérieure…) avec un bouton pour agir ;
   un graphique en papillon filière par filière (achats à gauche, ventes à droite, solde, évolution, surtaxes
   et accords) ; les partenaires avec leur poids, la relation, les tensions et les accords à négocier.
+- **Parlement** (avant Ligne politique) : deux onglets. *Assemblée nationale* : hémicycle, majorité,
+  discipline, Sénat, coalition et opposition, et douze **propositions de loi** (moralisation, programmation
+  militaire, logement, simplification, fin de vie, climat, fraude, partage de la valeur, souveraineté
+  industrielle, déserts médicaux, sécurité, numérique). Chacune a des effets durables (indicateurs, groupes,
+  Md€ par an), un coût en capital et des chances d’adoption calculées groupe par groupe : les députés votent
+  selon leurs convictions plus que sur vos réformes. Une par trimestre ; rejetée, elle attend deux ans. Le
+  vote s’affiche groupe par groupe. *Parlement européen* : hémicycle, familles politiques, Commission, et la
+  possibilité de **porter un texte au Conseil de l’Union** (capital politique) avec ses chances au Conseil
+  et au Parlement.
+- **Budget** repensé autour du solde : le solde, sa part du PIB, la règle des 3 % et la dette ; recettes et
+  dépenses côte à côte à la même échelle (l’emprunt hachuré) ; une cascade « pourquoi le solde a bougé »
+  sur un an ou depuis le début du mandat ; puis le détail des mesures, la conjoncture, les prévisions, les
+  marchés et le budget ligne par ligne.
+- **Ports** : charge, capacité port par port, ce qui fait la capacité, délai avant saturation, perte à
+  l’export quand ils saturent, et les trois façons de l’augmenter (agrandir un port, grand port à
+  conteneurs, entretien des réseaux). Accessible depuis la couche Transports et chaque ville portuaire.
+- **Alertes de l’onglet Pays** : une attente déjà couverte par un chantier en cours ne compte plus (la
+  région patiente) ; « attirer une usine » reste en veille jusqu’à l’arrivée d’un investisseur ; la
+  pastille ne compte que les alertes pas encore vues.
 - **Filières** : une fiche par filière avec emplois, courbe, évolution, salaire, solde extérieur et
   entreprises suivies ; les filières tournées vers le marché intérieur sont regroupées à part.
 
