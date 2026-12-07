@@ -1413,3 +1413,15 @@ button.kpi:hover { border-color: var(--accent); }
 .fleet .rx i { width: 100%; background: var(--good); border-radius: 2px; }
 .fleet .rx.warn i { background: var(--warn); } .fleet .rx.bad i { background: var(--bad); }
 .mini-chip.bad { color: var(--bad); border-color: var(--bad); }
+
+/* Mix électrique */
+.mix-bar { display: flex; height: 16px; border-radius: 5px; overflow: hidden; background: var(--line); margin: 6px 0; }
+.mix-bar i { display: block; height: 100%; }
+.mix-leg { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .8rem; color: var(--muted); margin-bottom: 8px; }
+.mix-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+.mix-leg b { color: var(--ink); }
+.mix-mini { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin: 6px 0 2px; color: inherit; font: inherit; cursor: pointer; }
+.mix-mini:hover { border-color: var(--accent); }
+.mix-mini .mix-k { display: flex; align-items: center; gap: 5px; font-size: .74rem; color: var(--muted); } .mix-mini .mix-k svg { width: 13px; height: 13px; }
+.mix-mini .mix-k b { color: var(--ink); }
+.mix-mini .mix-bar { height: 10px; margin: 2px 0 0; }

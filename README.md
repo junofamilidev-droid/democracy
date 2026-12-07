@@ -150,6 +150,9 @@ influence ; cliquer ouvre une fiche pour agir.
   de nucléaire que le parc ne le permet : de nouveaux réacteurs demandent un grand projet de dix ans. La marge de
   production en hiver fait le risque de coupures, et le coût de l’électricité découle du parc (nucléaire,
   renouvelables, gaz, importations d’urgence).
+- **Le mix électrique** : nucléaire, hydraulique, éolien, solaire, biomasse, gaz, charbon et importations, avec son
+  évolution depuis le début du mandat. Un résumé figure sur le plateau (domaine Écologie), le détail dans les fiches
+  Nucléaire et Renouvelables.
 - **Budget défendu par les ministres** : chacun réclame son enveloppe, la Cour des comptes juge l’efficacité de chaque ministère.
 - **Une seule vérité : des chiffres réels**. Le plateau montre, pour chaque domaine, ses chiffres essentiels (déficit,
   chômage, croissance, pauvreté, espérance de vie, émissions, confiance…) juste au-dessus des mesures qui agissent dessus.

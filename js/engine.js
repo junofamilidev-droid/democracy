@@ -1284,7 +1284,7 @@
       turn: s.turn, poll: round(s.poll, 4), debtRatio: round(s.debt / s.gdp, 4), balance: round(fin.balance, 1),
       pollShown: round(s.pollShown ?? s.poll, 4), reg: (() => poll(s).byRegion.map(v => round(v, 3)))(),
       memb: (() => { const sh = shares(s); return Object.fromEntries(DYN.map(g => [g, round(sh[g], 3)])); })(),
-      infl: s.macro ? round(s.macro.infl, 4) : 0.02, cb: s.macro ? round(s.macro.cb, 4) : 0.02, ezi: s.eu ? round(s.eu.ezInfl, 4) : null, eff: s.macro ? round(s.macro.effRate, 4) : 0.03, rating: s.macro ? s.macro.rating : 2, cycle: s.macro ? round(s.macro.cycle, 3) : 0,
+      infl: s.macro ? round(s.macro.infl, 4) : 0.02, mix: s.phys ? (() => { const m = energyMix(s); return { n: round(m[0].share, 3), r: round(m[1].share + m[2].share + m[3].share + m[4].share, 3), f: round(m[5].share + m[6].share + m[7].share, 3) }; })() : null, cb: s.macro ? round(s.macro.cb, 4) : 0.02, ezi: s.eu ? round(s.eu.ezInfl, 4) : null, eff: s.macro ? round(s.macro.effRate, 4) : 0.03, rating: s.macro ? s.macro.rating : 2, cycle: s.macro ? round(s.macro.cycle, 3) : 0,
       gdp: round(s.gdp, 1), rev: round(fin.revenue, 1), spend: round(fin.spending, 1), coh: round(coherence(s), 3),
       pos: (() => { const p = govPosition(s); return { econ: round(p.econ, 3), social: round(p.social, 3), eco: round(p.eco, 3) }; })(),
       grp: (() => { const b = poll(s).byGroup; return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, round(v, 3)])); })(), greve: round((s.mood.fonctionnaires || 0) + (s.mood.ouvriers || 0), 3), ind: Object.fromEntries(INDICATORS.map(i => [i.id, round(s.ind[i.id], 4)])),
@@ -3734,6 +3734,22 @@
     italie: { docs: 410, fleet: null },
     espagne: { docs: 450, fleet: { n: 7, ages: [[39, 46, 7]] }, close: [2027, 2028, 2030, 2030, 2032, 2035, 2035] }
   };
+  // répartition des renouvelables au départ (hydraulique, éolien, solaire, biomasse) et part du charbon dans le thermique
+  const MIX0 = { france: { hydro: 0.45, eol: 0.3, sol: 0.17, bio: 0.08, coal: 0.03 }, allemagne: { hydro: 0.07, eol: 0.55, sol: 0.28, bio: 0.1, coal: 0.5 }, italie: { hydro: 0.38, eol: 0.15, sol: 0.3, bio: 0.17, coal: 0.08 }, espagne: { hydro: 0.2, eol: 0.45, sol: 0.3, bio: 0.05, coal: 0.04 } };
+  const MIX_SRC = [['nuc', 'Nucléaire', '#7c5cd6'], ['hydro', 'Hydraulique', '#2f7fd1'], ['eol', 'Éolien', '#33a8b5'], ['sol', 'Solaire', '#e3b11a'], ['bio', 'Biomasse', '#6f9a3a'], ['gaz', 'Gaz', '#d9783a'], ['coal', 'Charbon', '#5b5550'], ['imp', 'Importations', '#b0b0b8']];
+  function energyMix(s) {
+    const C = MIX0[(CUR || COUNTRY.france).id] || MIX0.france, P = s.phys;
+    const nuc = s.eff.nucleaire, ren = s.eff.renouvelables, ren0 = P ? P.ren0 : ren;
+    const hydro = Math.min(ren, ren0 * C.hydro), rest = Math.max(0, ren - hydro), rest0 = Math.max(0.001, ren0 * (1 - C.hydro));
+    // la croissance des renouvelables passe surtout par le solaire et l'éolien
+    const grow = Math.max(0, rest - rest0), base = Math.min(rest, rest0);
+    const nh = C.eol + C.sol + C.bio;
+    const eol = base * C.eol / nh + grow * 0.5, sol = base * C.sol / nh + grow * 0.48, bio = base * C.bio / nh + grow * 0.02;
+    const need = Math.max(0, 1 - nuc - ren), imp = P ? Math.max(0, need - P.gasCap) : 0, th = need - imp;
+    const coal = th * C.coal * (P ? clamp(1 - 0.04 * s.turn, 0.3, 1) : 1);
+    const v = { nuc, hydro, eol, sol, bio, gaz: th - coal, coal, imp };
+    return MIX_SRC.map(([id, name, color]) => ({ id, name, color, share: v[id] }));
+  }
   function physCfg() { return PHYS[(CUR || COUNTRY.france).id] || PHYS.france; }
   function physInit(s) {
     const C = physCfg(), M0 = LEV.medecins ? LEV.medecins.start : 9000;
@@ -3742,9 +3758,9 @@
     if (C.close) fleet.sort((x, y) => y.age - x.age).forEach((r, i) => { r.close = C.close[i] ?? null; });
     const nuc0 = s.eff.nucleaire;
     s.phys = { D: 1, pipe: Array(10).fill(M0), coh: [], fleet, unit: fleet.length ? nuc0 / fleet.length : 0.012, nuc0, ren0: s.eff.renouvelables, gasCap: Math.max(0.12, 1 - nuc0 - s.eff.renouvelables) + 0.08, closed: 0, built: 0 };
-    s.phys.coh.push(cohortNow(s));
+    s.phys.mix0 = null; s.phys.coh.push(cohortNow(s));
     s.phys.coh0 = { ...s.phys.coh[0] };
-    s.phys.raw0 = rawMargin(s); s.phys.margin0 = winterMargin(s); s.phys.price0 = powerPrice(s).value; s.phys.desert0 = desertShare(s);
+    s.phys.mix0 = energyMix(s).map(x => x.share); s.phys.raw0 = rawMargin(s); s.phys.margin0 = winterMargin(s); s.phys.price0 = powerPrice(s).value; s.phys.desert0 = desertShare(s);
   }
   // --- médecins
   function docAccess(s) {
@@ -4834,7 +4850,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

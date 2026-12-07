@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v36';
+  const SAVE_KEY = 'mandat-save-v37';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -250,6 +250,7 @@
         return `<section class="zone z-${c.id}">
           <div class="zone-head"><h3>${esc(c.name)}</h3>${m ? `<button class="zone-min" data-action="view" data-id="gouvernement" title="${esc(m.name)}, compétence ${Math.round(m.comp * 100)} %">${avatar(m, 'xs')}<span>${esc(m.name.split(' ')[1] || m.name)}</span></button>` : ''}</div>
           <div class="figs">${figs.filter(f => f.theme === c.id && f.primary).sort((a, b) => a.primary - b.primary).map(figChip).join('')}</div>
+          ${c.id === 'ecologie' && S.phys ? mixBar(true) : ''}
           <button class="zone-more" data-action="open-theme" data-id="${c.id}">${I('gauge')} Tous les chiffres du domaine (${figs.filter(f => f.theme === c.id).length})</button>
           <div class="tokens">${D.POLICIES.filter(p => p.cat === c.id).sort((a, b) => M.LEVERS_OF(b.id).length - M.LEVERS_OF(a.id).length).map(token).join('')}</div>
         </section>`;
@@ -392,6 +393,7 @@
     const card = f => { const old = figYearAgo(f.id), d = old == null ? null : f.value - old, tone = figTone(f, d);
       return `<button class="kpi" data-action="open-fig" data-id="${f.id}"><small>${esc(f.label)}</small><b class="num">${figFmt(f, f.value)}</b>${figSpark(f.id, tone)}<span class="small ${tone || 'muted'}">${d != null && tone ? figDeltaFmt(f, d) + ' en un an' : f.target != null && Math.abs(f.target - f.value) >= Math.pow(10, -(f.dec || 0)) ? 'tend vers ' + figFmt(f, f.target) : 'stable'}</span></button>`; };
     return `<div class="sheet-head z-${cat}"><span class="sheet-icon">${I('gauge')}</span><div><div class="label">Tous les chiffres</div><h2>${esc(M.THEME_NAMES[cat])}</h2><p class="small muted">Cliquez sur un chiffre pour voir ce qui le fait bouger, chiffré, et les mesures qui agissent dessus.</p></div></div>
+      ${cat === 'ecologie' && S.phys ? mixBar() : ''}
       <div class="kpi-grid">${figs.sort((a, b) => (b.primary ? 10 - b.primary : 0) - (a.primary ? 10 - a.primary : 0)).map(card).join('')}</div>
       ${cat === 'economie' ? '<p class="small"><button class="link" data-action="view" data-id="entreprises">Entreprises, filières et recrutement : onglet Entreprises</button></p>' : ''}
       ${risks.length ? `<div><div class="label">Risques à surveiller</div><div class="kpi-grid">${risks.map(r => `<button class="kpi" data-action="open-stat" data-id="risques.${r.id}"><small>${esc(r.name)}</small><b class="num ${r.level === 'alerte' ? 'bad' : r.level === 'signal' ? 'warn' : ''}">${pct(r.risk)}</b><span class="small ${r.level === 'alerte' ? 'bad' : 'muted'}">${r.level === 'alerte' ? 'Alerte : ' + esc(r.warn.toLowerCase()) : r.level === 'signal' ? 'Signal : ' + esc(r.warn.toLowerCase()) : 'Calme'}</span></button>`).join('')}</div></div>` : ''}
@@ -896,7 +898,7 @@
     if (notes.length) body += `<div class="nuances">${notes.join('')}</div>`;
     if (id === 'defense' && M.geoStats(S)) { const g = M.geoStats(S); body += `<div class="sheet-block"><div class="label">Objectif de l’OTAN</div>${natoBar(g)}<p class="small">${g.gap > 0.001 ? `Pour tenir la trajectoire commune, il faudrait ${nf1.format(g.gap * 100)} pt de PIB de plus. En dessous, Washington menace vos exportations.` : 'Vous tenez la trajectoire commune vers 3,5 % du PIB en 2035.'} Jusqu’à 1,5 pt de hausse ne compte pas dans le déficit jugé par l’Union.</p></div>`; }
     if (id === 'hopital') body += healthBlock();
-    if (id === 'nucleaire' || id === 'renouvelables') body += fleetBlock();
+    if (id === 'nucleaire' || id === 'renouvelables') body += mixBar() + fleetBlock();
     if (id === 'apprentissage' || id === 'ecoles' || id === 'universites') body += eduBlock();
     body += projectsBlock(id);
     if (p.reg) {
@@ -1864,6 +1866,18 @@
     </section>`;
   }
   // ------------------------------------------------------------------ santé, école-emploi, parc électrique
+  function mixBar(compact) {
+    const mix = M.energyMix(S), m0 = S.phys && S.phys.mix0;
+    const lc = mix.reduce((a, x) => a + (['nuc', 'hydro', 'eol', 'sol', 'bio'].includes(x.id) ? x.share : 0), 0);
+    const bar = `<div class="mix-bar" role="img" aria-label="Mix électrique">${mix.filter(x => x.share > 0.002).map(x => `<i style="width:${x.share * 100}%;background:${x.color}" title="${esc(x.name)} : ${pct(x.share)}"></i>`).join('')}</div>`;
+    if (compact) return `<button class="mix-mini" data-action="open-mix" title="Voir le détail du mix électrique"><span class="mix-k">${I('energie')} Mix électrique · <b>${pct(lc)}</b> bas carbone</span>${bar}</button>`;
+    const h = S.history.filter(x => x.mix);
+    return `<div class="sheet-block"><div class="label">Mix électrique</div>${bar}
+      <div class="mix-leg">${mix.filter(x => x.share > 0.002 || (m0 && m0[mix.indexOf(x)] > 0.002)).map((x, i) => { const k = mix.indexOf(x), d = m0 ? x.share - m0[k] : 0; return `<span><i style="background:${x.color}"></i>${esc(x.name)} <b>${pct(x.share)}</b>${Math.abs(d) > 0.005 ? ` <small class="${(x.id === 'gaz' || x.id === 'coal' || x.id === 'imp') === (d > 0) ? 'bad' : 'good'}">${d > 0 ? '+' : '−'}${nf0.format(Math.abs(d) * 100)} pt</small>` : ''}</span>`; }).join('')}</div>
+      <div class="kv"><span>Électricité bas carbone (nucléaire et renouvelables)</span><b class="num">${pct(lc)}</b></div>
+      ${h.length > 1 ? lineChart([{ values: h.map(x => x.mix.n), color: '#7c5cd6', w: 2 }, { values: h.map(x => x.mix.r), color: '#33a8b5', w: 2 }, { values: h.map(x => x.mix.f), color: '#d9783a', w: 2 }], { min: 0, max: 1, ticks: [0, 0.5, 1], fmt: v => Math.round(v * 100) + ' %', h: 110, label: 'Évolution du mix électrique' }) + '<div class="legend"><span><i style="background:#7c5cd6"></i>Nucléaire</span><span><i style="background:#33a8b5"></i>Renouvelables</span><span><i style="background:#d9783a"></i>Gaz, charbon, importations</span></div>' : ''}
+      <p class="small muted">La part du nucléaire est plafonnée par les réacteurs en service ; ce que le nucléaire et les renouvelables ne couvrent pas vient des centrales à gaz et à charbon, puis d’importations coûteuses.</p></div>`;
+  }
   function healthBlock() {
     const P = M.physStats(S); if (!P) return '';
     const M0 = M.LEV.medecins.start, max = Math.max(M0 * 1.6, ...P.pipe);
@@ -2597,6 +2611,7 @@
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
       case 'ent-tab': ui.entTab = id; break;
       case 'monde-tab': ui.mondeTab = id; break;
+      case 'open-mix': ui.sheet = { type: 'theme', id: 'ecologie' }; break;
       case 'prog-toggle': { const r = M.programToggle(S, id); if (r && !r.ok && r.error) toast(r.error); save(); break; }
       case 'ss-vote': { const r = M.ssVote(S, ui.ondam ?? 0.025, el.dataset.mode); if (r.error) toast(r.error); else toast(r.passed ? 'Loi de financement de la Sécurité sociale adoptée.' : 'Loi de financement rejetée.'); ui.ondam = 0.025; save(); break; }
       case 'camp': { const r = M.campaignSet(S, id, +el.dataset.d); if (r && r.error) toast(r.error); save(); break; }
