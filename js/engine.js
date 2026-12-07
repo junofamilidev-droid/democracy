@@ -317,7 +317,7 @@
       if (s.cong0 !== undefined) { const dc = congestionAvg(s) - s.cong0; if (Math.abs(dc) > 0.01) parts.infrastructures.push({ kind: 'macro', label: dc > 0 ? 'Transports saturés autour des grandes villes' : 'Transports désaturés autour des grandes villes', value: -0.15 * dc }); }
       if (s.phys) {
         const a = docAccess(s); if (Math.abs(a - 1) > 0.005) parts.sante.push({ kind: 'macro', label: 'Médecins en exercice (pour la population)', value: 0.25 * (a - 1) });
-        const pr = powerPrice(s).value - (s.phys.price0 ?? 0); if (Math.abs(pr) > 1) parts.energie.push({ kind: 'macro', label: 'Coût de production du parc électrique', value: -pr / 120 });
+        const pr = powerPrice(s).value - (s.phys.price0 ?? 0); if (Math.abs(pr) > 1) parts.energie.push({ kind: 'macro', label: pr > 0 ? 'Production d’électricité plus chère (parc)' : 'Production d’électricité moins chère (parc)', value: -pr / 300 });
       }
       if (s.geo) {
         const G = s.geo, dw = G.war - (G.war0 ?? 0.6);
@@ -1262,6 +1262,7 @@
     s.parts0 = partsSnapshot(s);
     { const i0 = incomes(s); s.inc0 = { poverty: i0.poverty, median: i0.median, s8020: i0.s8020 }; }
     s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value]));
+    s.enImp0 = energyImports(s).total / (s.gdp / GDP0);
     s.trade0 = Object.fromEntries(tradeSectors(s).map(r => [r.id, r.bal]));
     { const t0 = tradeStats(s); s.tradeT0 = { x: t0.exports, m: t0.imports, gdp: s.gdp, elec: s.nb ? elecFlows(s).revenue : 0 }; }
     s.u0 = clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3);
@@ -1782,7 +1783,7 @@
     }
     macroTurn(s, report);
     const realQ = (s.ind.economie - 0.45) * 0.03 + gauss(s) * 0.002;
-    s.gdp *= 1 + s.macro.infl / 4 + realQ;
+    s.gdp *= 1 + s.macro.infl / 4 + realQ; s.pLvl = (s.pLvl || 1) * (1 + s.macro.infl / 4);
     s.macro.growth = 0.75 * (s.macro.growth || 0) + 0.25 * realQ * 4 + 0.25 * 0.012;
 
     // indicateurs
@@ -2490,11 +2491,11 @@
     const cap = batteryShare(s), ev = M_.ev ?? 0.18;
     return {
       demand: [
-        { label: 'Demande intérieure (croissance)', value: 1.0 * (s.ind.economie - (st.economie ?? 0.48)) },
-        { label: 'Consommation des ménages', value: 0.5 * (s.ind.pouvoir_achat - (st.pouvoir_achat ?? 0.45)) }
+        { label: 'Demande intérieure (croissance)', value: 0.35 * clamp(s.ind.economie - (st.economie ?? 0.48), -0.3, 0.3) },
+        { label: 'Consommation des ménages', value: 0.2 * clamp(s.ind.pouvoir_achat - (st.pouvoir_achat ?? 0.45), -0.3, 0.3) }
       ].filter(p => Math.abs(p.value) > 1e-4),
       leak: [
-        { label: 'Gaz et pétrole importés', value: (energyImports(s).total / (s.gdp / GDP0) - 110) / (((CUR && CUR.imp) || 0.33) * GDP0) },
+        { label: 'Gaz et pétrole importés', value: (energyImports(s).total / (s.gdp / GDP0) - (s.enImp0 ?? 110)) / (((CUR && CUR.imp) || 0.33) * GDP0) },
         { label: 'Voitures électriques importées', value: 0.25 * (ev * (1 - cap) - (M_.evImp0 ?? 0.18 * 0.66)) },
         { label: 'Droits de douane', value: -0.5 * (s.eff.protectionnisme - POL.protectionnisme.start) - 0.002 * (s.levEff.douane_ve - LEV.douane_ve.start) },
         { label: 'Industrie nationale', value: -0.3 * (s.ind.industrie - (st.industrie ?? 0.4)) },
@@ -4245,7 +4246,7 @@
     const G = geoOf(), t = tradeStats(s), ports = G.cities.filter(c => c.port);
     const pDone = projectDone(s, 'port'), cDone = projectDone(s, 'canal');
     const cap = 1 + (pDone ? 0.18 : 0) + (cDone ? 0.08 : 0) + ((s.terrFx && s.terrFx.port) || 0) + 0.25 * (s.ind.infrastructures - ((s.indStart || {}).infrastructures ?? 0.5));
-    const load = (t.exports / (s.exp0 || t.exports)) / cap * 0.88;
+    const load = (t.exports / (s.pLvl || 1) / (s.exp0 || t.exports)) / cap * 0.88;
     const tot = ports.reduce((a, c) => a + c.pop * c.port, 0) || 1;
     const sea = 0.55 * t.exports;
     return { load, cap, exports: t.exports, rows: ports.map(c => ({ id: c.id, name: c.name, v: sea * c.pop * c.port / tot })), rail: 0.1 * t.exports * (cDone ? 1.3 : 1) * (0.7 + 0.6 * (s.net ? s.net.cond : 0.72)) };
@@ -4254,7 +4255,7 @@
   function portStats(s) {
     if (!s.exp0) return null;
     const G = geoOf(), F = freightStats(s), ports = G.cities.filter(c => c.port), t = tradeStats(s);
-    const sea = 0.55 * t.exports, sea0 = 0.55 * s.exp0;
+    const sea = 0.55 * t.exports, sea0 = 0.55 * s.exp0 * (s.pLvl || 1);
     const pDone = projectDone(s, 'port'), cDone = projectDone(s, 'canal');
     const infra = 0.25 * (s.ind.infrastructures - ((s.indStart || {}).infrastructures ?? 0.5));
     const ext = id => (s.builds || []).filter(x => x.type === 'port' && x.a === id);
@@ -4264,12 +4265,12 @@
       { label: 'Capacité d’origine des quais', value: 1, how: null },
       ...(pDone ? [{ label: 'Grand port à conteneurs (grand projet)', value: 0.18 }] : []),
       ...(cDone ? [{ label: 'Canal à grand gabarit', value: 0.08 }] : []),
-      ...((s.builds || []).filter(x => x.type === 'port' && x.state === 'done').map(x => ({ label: 'Extension du port de ' + geoCity(x.a).name, value: 0.08 }))),
+      ...((s.builds || []).filter(x => x.type === 'port' && x.state === 'done').map(x => ({ label: 'Extension du port de ' + geoCity(x.a).name, value: 0.12 }))),
       ...(Math.abs(infra) > 0.005 ? [{ label: infra > 0 ? 'Réseaux mieux entretenus (grues, dragage, accès)' : 'Réseaux mal entretenus (accès, dragage en retard)', value: infra }] : [])
     ];
     const rows = ports.map(c => {
       const sh = c.pop * c.port / tot, e = ext(c.id), done = e.filter(x => x.state === 'done').length;
-      const cap = base * sh * (1 + infra) + base * (0.08 * done + (pDone && c.id === big.id ? 0.18 : 0) + (cDone && c.id === big.id ? 0.08 : 0));
+      const cap = base * sh * (1 + infra) + base * (0.12 * done + (pDone && c.id === big.id ? 0.18 : 0) + (cDone && c.id === big.id ? 0.08 : 0));
       const traffic = sea * sh;
       return { id: c.id, name: c.name, reg: c.reg, traffic, cap, load: traffic / cap, done, run: e.filter(x => x.state === 'run').map(x => ({ left: Math.max(0, Math.ceil((1 - x.prog) * x.q)) })) };
     }).sort((a, b) => b.traffic - a.traffic);
@@ -4281,7 +4282,7 @@
     const yrs = F.load >= 1 ? 0 : g > 0.001 ? Math.log(1 / F.load) / Math.log(1 + g) : null;
     const extCost = BUILD.port.cost * s.gdp / (s.gdp0 || s.gdp);
     return { load: F.load, cap: F.cap, capMd: sea / F.load, traffic: sea, share: 0.55, parts, rows, lossNow, growth: g, yrs, rail: F.rail,
-      ext: { cost: extCost, years: BUILD.port.q() / 4, gain: 0.08, gainMd: base * 0.08, slots: MAX_BUILDS - (s.builds || []).filter(x => x.state === 'run').length },
+      ext: { cost: extCost, years: BUILD.port.q() / 4, gain: 0.12, gainMd: base * 0.12, slots: MAX_BUILDS - (s.builds || []).filter(x => x.state === 'run').length },
       gp: (s.projects || []).find(p => p.id === 'port') || null, gpDone: pDone };
   }
   // --- migrations entre régions : on part des régions sans emploi ou trop chères vers celles qui embauchent
@@ -4434,7 +4435,7 @@
     }
     if (x.type === 'hopital') { L.docs[A.reg] = (L.docs[A.reg] || 0) + 0.12; mem(A.reg, 0.035); s.ind.sante = clamp(s.ind.sante + 0.003, 0.01, 0.99); }
     if (x.type === 'universite') { L.skill[A.reg] = (L.skill[A.reg] || 0) + 0.12; mem(A.reg, 0.025); s.ind.innovation = clamp(s.ind.innovation + 0.004, 0.01, 0.99); }
-    if (x.type === 'port') { L.port += 0.08; mem(A.reg, 0.025); s.ind.exportations = clamp(s.ind.exportations + 0.005, 0.01, 0.99); }
+    if (x.type === 'port') { L.port += 0.12; mem(A.reg, 0.025); s.ind.exportations = clamp(s.ind.exportations + 0.005, 0.01, 0.99); }
     if (x.type === 'eolien') { s.pol.renouvelables = clamp(s.pol.renouvelables + 0.02, 0, 1); s.eff.renouvelables = clamp(s.eff.renouvelables + 0.02, 0, 1); mem(A.reg, 0.01); }
     if (x.type === 'digue') { (s.protect = s.protect || {})[x.zone] = true; mem(A.reg, 0.02); }
     s.capital = clamp(s.capital + 1, 0, CAP_MAX);
@@ -5186,7 +5187,7 @@
     { id: 'croissance', theme: 'economie', primary: 1, ind: 'economie', b: 12, label: 'Croissance du PIB', unit: ' %/an', dec: 1, good: 1, value: s => (s.macro.growth || 0) * 100, engines: true, levers: [], desc: 'La richesse produite en plus chaque année. Elle fait rentrer les impôts, crée des emplois et dilue la dette.' },
     { id: 'chomage', theme: 'economie', primary: 2, ind: 'emploi', b: -25, label: 'Taux de chômage', unit: ' %', dec: 1, good: -1, value: s => econStats(s).unemployment * 100, levers: ['apprentissage', 'droit_travail', 'chomage'], desc: 'Part des actifs sans emploi.' },
     { id: 'inflation', theme: 'economie', primary: 3, label: 'Inflation', unit: ' %', dec: 1, good: -1, value: s => s.macro.infl * 100, parts: s => inflationParts(s), partsTitle: 'Vers quoi elle tend, et pourquoi', levers: [], desc: 'La hausse des prix sur un an. La banque centrale vise 2 % et monte ses taux au-delà.' },
-    { id: 'balance', theme: 'economie', primary: 4, label: 'Balance commerciale', unit: ' Md€', dec: 0, good: 1, value: s => tradeStats(s).balance, parts: s => { const t = tradeStats(s), sc = ((CUR && CUR.imp) || 0.33) * GDP0 * s.gdp / GDP0; return [...t.parts.demand, ...t.parts.leak].map(p => ({ label: 'Importations : ' + p.label.toLowerCase(), value: -p.value * sc })); }, partsTitle: 'Ce qui pèse sur les importations', levers: ['protectionnisme', 'automobile'], desc: 'Exportations moins importations.' },
+    { id: 'balance', theme: 'economie', primary: 4, label: 'Balance commerciale', unit: ' Md€', dec: 0, good: 1, value: s => tradeStats(s).balance, parts: s => { const t = tradeStats(s), sc = ((CUR && CUR.imp) || 0.33) * GDP0 * s.gdp / GDP0; return [...t.parts.demand, ...t.parts.leak].map(p => ({ label: (p.value < 0 ? 'Moins d’achats à l’étranger : ' : 'Plus d’achats à l’étranger : ') + p.label.charAt(0).toLowerCase() + p.label.slice(1), value: -p.value * sc })); }, partsTitle: 'Ce qui a fait bouger vos achats à l’étranger depuis le début du mandat (en Md€ sur le solde)', levers: ['protectionnisme', 'automobile'], desc: 'Exportations moins importations. Le détail complet (exportations, filières, partenaires) est dans Entreprises › Commerce extérieur.' },
     { id: 'rang', theme: 'economie', label: 'Rang économique mondial', unit: 'e', dec: 0, good: -1, value: s => s.world ? myRank(s) : 6, base: null, parts: s => [], levers: [], desc: 'Classement des puissances par la richesse produite. Dans les sept premières, le pays siège au sommet des grandes puissances ; il pèse plus à l’Union et attire davantage les investisseurs.' },
     { ks: 'travail.chomage_jeunes', theme: 'economie' }, { ks: 'travail.chomage_seniors', theme: 'economie' }, { ks: 'travail.vacants', theme: 'economie' },
     { id: 'exportations', theme: 'economie', ind: 'exportations', b: 1248, label: 'Exportations', unit: ' Md€/an', dec: 0, good: 1, value: s => tradeStats(s).exports, levers: ['protectionnisme', 'aides_entreprises'] },

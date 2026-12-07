@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v47';
+  const SAVE_KEY = 'mandat-save-v48';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -1207,7 +1207,7 @@
       <div class="pt-parts">${P.parts.map(p => `<div><span>${esc(p.label)}</span><b class="num ${p.value < 0 ? 'bad' : p.label.startsWith('Capacité') ? '' : 'good'}">${p.label.startsWith('Capacité') ? '100' : (p.value >= 0 ? '+' : '−') + nf0.format(Math.abs(p.value) * 100)}</b></div>`).join('')}<div class="tot"><span>Capacité totale</span><b class="num">${nf0.format(capTot * 100)}</b></div></div>
       <div class="label">Comment l’augmenter</div>
       <div class="en-acts">
-        <button class="en-a" data-action="build-here" data-id="port" data-c="${P.rows[0].id}" ${P.ext.slots <= 0 ? 'disabled' : ''}><span class="ic">${I('exportations')}</span><span><b>Agrandir un port : +8 points de capacité</b><small>${mdf(P.ext.cost)} · ${nf0.format(P.ext.years)} ans de travaux · environ ${mdf(P.ext.gainMd)} d’exportations en plus possibles. Choisissez le port avec « Agrandir » ci-dessus.${P.ext.slots <= 0 ? ' Trop de chantiers en cours.' : ''}</small></span></button>
+        <button class="en-a" data-action="build-here" data-id="port" data-c="${P.rows[0].id}" ${P.ext.slots <= 0 ? 'disabled' : ''}><span class="ic">${I('exportations')}</span><span><b>Agrandir un port : +12 points de capacité</b><small>${mdf(P.ext.cost)} · ${nf0.format(P.ext.years)} ans de travaux · environ ${mdf(P.ext.gainMd)} d’exportations en plus possibles. Choisissez le port avec « Agrandir » ci-dessus.${P.ext.slots <= 0 ? ' Trop de chantiers en cours.' : ''}</small></span></button>
         <button class="en-a" data-action="open-policy" data-id="infrastructures"><span class="ic">${I('infrastructures')}</span><span><b>${P.gpDone ? 'Grand port à conteneurs : en service (+18)' : P.gp ? 'Grand port à conteneurs : en cours' : 'Lancer le grand port à conteneurs : +18 points'}</b><small>Grand projet de quatre ans dans Grands travaux. Il booste aussi l’export et l’industrie.</small></span></button>
         <button class="en-a" data-action="open-policy" data-id="infrastructures"><span class="ic">${I('transports')}</span><span><b>Mieux entretenir les réseaux</b><small>Dragage, grues, accès ferroviaires : chaque point de l’indicateur « Infrastructures » ajoute de la capacité, chaque point perdu en retire.</small></span></button>
       </div>
