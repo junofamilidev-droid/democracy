@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v38';
+  const SAVE_KEY = 'mandat-save-v39';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -124,7 +124,6 @@
     { id: 'budget', name: 'Budget', icon: 'budget' },
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
-    { id: 'famille', name: 'Vie privée', icon: 'familles' },
     { id: 'pays', name: 'Pays', icon: 'map' },
     { id: 'monde', name: 'Europe et monde', icon: 'globe' }
   ];

@@ -1271,7 +1271,7 @@
     updateOpposition(s);
     const pl = poll(s);
     s.poll = pl.value;
-    euInit(s); geoInit(s); locInit(s); physInit(s); famInit(s);
+    euInit(s); geoInit(s); locInit(s); physInit(s); if (opts.family) famInit(s); // vie privée : mise de côté pour l'instant
     publishPolls(s);
     s.headlines = MEDIA.map(m => ({ media: m.id, text: `${pty(s, s.partyId).name} prend les commandes du pays`, tone: 0 }));
     log(s, 'info', `Vous prenez la tête du gouvernement au nom de ${pty(s, s.partyId).name}. Place aux négociations de coalition.`);
