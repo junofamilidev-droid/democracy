@@ -19,28 +19,31 @@ influence ; cliquer ouvre une fiche pour agir.
 Trois onglets principaux : le **Plateau**, les **Entreprises** et le **Pays**. Les autres (ligne politique,
 statistiques, opinion, budget, parlement, gouvernement, Europe et monde) restent en retrait dans la barre.
 
-L’onglet **Pays** ouvre sur une **carte vivante** : le contour réel du pays, ses grandes villes et quatre couches.
-- **Transports** : autoroutes, lignes à grande vitesse, ports, saturation des transports autour des grandes villes
-  et grands projets tracés sur la carte (pointillés quand ils sont possibles ou à l’étude, progression du chantier,
-  doré une fois en service). Les vrais projets de chaque pays : Grand Paris Express, canal Seine-Nord, LGV
-  Bordeaux–Toulouse ; SuedLink, tunnel du Fehmarn ; pont de Messine, métro C de Rome ; corridor méditerranéen…
-  Certains sont déjà en chantier au début de la partie, avec leurs retards et leurs surcoûts.
-- **Énergie** : centrales nucléaires (qui s’éteignent en fin de vie), flux d’électricité, échanges avec les
-  voisins, mix électrique et projets énergétiques.
-- **Entreprises** : chaque entreprise dans son bassin d’emploi, cliquable.
-- **Situation** : vote, pouvoir local, chômage, logement, médecins, région par région.
-- **Fret et ports** : les ports écoulent l’essentiel des exportations ; saturés, ils freinent les exportations
-  (un nouveau port ou un canal les désaturent).
-- **Entretien des réseaux** : routes, rails et ponts s’usent ; l’enveloppe d’entretien (plateau, Grands travaux) fixe
-  leur état. Mal entretenus, ponts fermés et lignes coupées apparaissent sur la carte.
-- **Migrations internes** (couche Situation) : on quitte les régions sans emploi ou trop chères pour celles qui
-  embauchent ; les flux sont tracés entre régions.
-- **Implantations** : régulièrement, un investisseur (gigafactory de batteries, usine de puces, centre de données,
-  hydrogène vert…) cherche un site. Trois villes sont en lice, jugées sur la main-d’œuvre, les qualifications,
-  l’énergie, le port et le soutien de la région ; vous choisissez le site et le niveau d’aides. Gagnée, l’usine
-  apparaît sur la carte, crée des emplois dans la région et renforce sa filière ; ignorée, elle part chez un voisin.
-Les événements du trimestre qui ont un lieu (usine qui ferme, chantier en retard, élection régionale, centrale
-arrêtée…) s’allument sur la carte et dans la colonne de droite.
+L’onglet **Pays** ouvre sur un **atlas plein écran** : le contour réel du pays, ses régions en aplats, reliefs,
+fleuves, grandes villes et pays voisins. On zoome à la molette, on se déplace en glissant ; les villes moyennes
+apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
+- **Cinq couches, cinq questions** : « Qui vote pour vous ? » (vote, pouvoir local, chômage, logement, médecins,
+  migrations), « Où ça bouchonne ? », « Où sont les emplois ? », « D’où vient l’électricité ? », « Où frappe le
+  climat ? ». Chacune affiche ses trois chiffres clés et sa légende.
+- **Tout est cliquable** : une ville, une région (vote, président, budget, attentes), un grand projet (les
+  décisions du dossier), un chantier, une centrale, une zone à risque, une entreprise. Une info-bulle explique
+  chaque élément au survol.
+- **Construire** : ligne à grande vitesse ou autoroute entre deux villes, hôpital, université, extension portuaire,
+  parc éolien ou solaire, protection climatique. On clique sur la ou les villes ; le jeu chiffre le coût, la durée,
+  la position des régions traversées et les attentes satisfaites. Cinq chantiers au plus à la fois.
+- **La géographie électorale** : un chantier inauguré laisse un souvenir dans les urnes de la région, qui s’efface
+  lentement. Chaque région exprime deux attentes concrètes (un hôpital, une ligne, une usine, une protection) ;
+  satisfaites, elles rapportent du capital et l’estime de son président ; ignorées plus de deux ans, la colère
+  monte.
+- **Une économie de réseau** : une ligne nouvelle fait baisser le chômage du bassin le plus fragile ; les habitants
+  migrent réellement entre régions, ce qui déplace les prix du logement et la saturation des transports.
+- **Les investisseurs** comparent votre site à une région étrangère concurrente (Catalogne, Lombardie…) ; universités,
+  ports et lignes nouvelles rendent vos villes plus attractives.
+- **Le climat frappe des lieux précis** : crues de la Seine ou du Rhône, méga-feux des Landes, DANA de Valence,
+  sécheresse andalouse… Une protection construite divise les dégâts par deux.
+- **Vivante** : les flux circulent sur les routes, les rails, les lignes électriques et les routes maritimes ;
+  les villes grossissent ou maigrissent ; un halo signale celles qui souffrent. À chaque fin de trimestre, la carte
+  rejoue les événements localisés. Les **points chauds** listent ce qui demande votre attention, avec une piste.
 
 ## Ce que le jeu ajoute au genre
 

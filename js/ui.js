@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v41';
+  const SAVE_KEY = 'mandat-save-v42';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -150,7 +150,7 @@
     </div>
     <nav class="toolbar gutter" aria-label="Sections">
       ${M.inCampaign(S) ? `<button class="tool hot" data-action="view" data-id="campagne" aria-current="${ui.view === 'campagne' ? 'page' : 'false'}">${I('megaphone')}<span>Campagne</span></button>` : ''}
-      ${NAV.filter(n => n.main).map(n => `<button class="tool main" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
+      ${NAV.filter(n => n.main).map(n => `<button class="tool tool-main" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
       <span class="tool-sep" aria-hidden="true"></span>
       ${NAV.filter(n => !n.main).map(n => `<button class="tool minor" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
       <button class="tool compact" data-action="view" data-id="succes" title="Succès" aria-current="${ui.view === 'succes' ? 'page' : 'false'}">${I('trophy')}<span>Succès</span></button>
@@ -1635,11 +1635,287 @@
         <span class="loc-foot"><small>Budget ${mdf(r.money.B)} · dont État ${mdf(r.money.transfers)}</small><small>Élection : ${M.quarterLabel(r.next)}</small></span></button>`; }).join('')}</div>
       <p class="small muted">Les dotations se règlent sur le plateau, dans « Grands travaux ». Une région amie cofinance un tiers de vos plans régionaux et 15 % des grands projets qui la traversent ; une région hostile les retarde.</p></section>`;
   }
+  // ------------------------------------------------------------------ atlas : la carte immersive de l'onglet Pays
+  // géométrie : régions en cellules de Voronoï (une par ville) découpées dans le contour réel du pays
+  function clipHalf(poly, a, b, c) { // garde les points p tels que a*x + b*y <= c
+    const out = [], n = poly.length; if (!n) return out;
+    for (let i = 0; i < n; i++) {
+      const P = poly[i], Q = poly[(i + 1) % n], dp = a * P[0] + b * P[1] - c, dq = a * Q[0] + b * Q[1] - c;
+      if (dp <= 0) out.push(P);
+      if ((dp <= 0) !== (dq <= 0)) { const t = dp / (dp - dq); out.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]); }
+    }
+    return out;
+  }
+  function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length]; a += x1 * y2 - x2 * y1; } return a / 2; }
+  function polyCentroid(p) { let a = 0, cx = 0, cy = 0; for (let i = 0; i < p.length; i++) { const [x1, y1] = p[i], [x2, y2] = p[(i + 1) % p.length], f = x1 * y2 - x2 * y1; a += f; cx += (x1 + x2) * f; cy += (y1 + y2) * f; } a /= 2; return a ? [cx / (6 * a), cy / (6 * a)] : p[0]; }
+  let atlasCache = null;
+  function atlasGeo() {
+    const G = M.geoOf(); if (atlasCache && atlasCache.G === G) return atlasCache;
+    const all = [...G.outline, ...G.islands.flat()];
+    const lo0 = Math.min(...all.map(p => p[0])), lo1 = Math.max(...all.map(p => p[0])), la0 = Math.min(...all.map(p => p[1])), la1 = Math.max(...all.map(p => p[1]));
+    const kx = Math.cos((la0 + la1) / 2 * Math.PI / 180), W0 = 1000, sc = W0 / ((lo1 - lo0) * kx), pad = 90;
+    const P = (lon, lat) => [pad + (lon - lo0) * kx * sc, pad + (la1 - lat) * sc];
+    const W = W0 + 2 * pad, H = (la1 - la0) * sc + 2 * pad;
+    const polys = [G.outline, ...G.islands].map(pl => pl.map(([a, b]) => P(a, b)));
+    const cities = G.cities.map(c => { const [x, y] = P(c.lon, c.lat); return { ...c, x, y }; });
+    const pieces = [];
+    cities.forEach((s0, i) => {
+      polys.forEach(pl => {
+        let piece = pl;
+        for (let j = 0; j < cities.length && piece.length > 2; j++) { if (i === j) continue; const s1 = cities[j]; piece = clipHalf(piece, s1.x - s0.x, s1.y - s0.y, (s1.x ** 2 + s1.y ** 2 - s0.x ** 2 - s0.y ** 2) / 2); }
+        if (piece.length > 2 && Math.abs(polyArea(piece)) > 4) pieces.push({ reg: s0.reg, city: s0.id, pts: piece });
+      });
+    });
+    // frontières régionales : arêtes à égale distance de deux villes de régions différentes
+    const borders = [];
+    pieces.forEach(pc => pc.pts.forEach((p, i) => {
+      const q = pc.pts[(i + 1) % pc.pts.length], mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+      const d = cities.map(c => [Math.hypot(c.x - mx, c.y - my), c]).sort((a, b) => a[0] - b[0]);
+      if (d.length > 1 && Math.abs(d[0][0] - d[1][0]) < 0.8 && d[0][1].reg !== d[1][1].reg && d[0][1].id === pc.city) borders.push([p, q]);
+    }));
+    const regLab = {};
+    D.REGIONS.forEach(r => { const ps = pieces.filter(p => p.reg === r.id); let A = 0, X = 0, Y = 0; ps.forEach(p => { const a = Math.abs(polyArea(p.pts)), c = polyCentroid(p.pts); A += a; X += c[0] * a; Y += c[1] * a; }); if (A) regLab[r.id] = [X / A, Y / A]; });
+    atlasCache = { G, P, W, H, polys, cities, pieces, borders, regLab, city: id => cities.find(c => c.id === id), path: pts => 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('L') + 'Z' };
+    return atlasCache;
+  }
+  const ATLAS_LAYERS = [
+    ['politique', 'Opinion', 'opinion', 'Qui vote pour vous ?'],
+    ['transports', 'Transports', 'transports', 'Où ça bouchonne ?'],
+    ['economie', 'Emplois', 'industrie', 'Où sont les emplois ?'],
+    ['energie', 'Énergie', 'energie', 'D’où vient l’électricité ?'],
+    ['climat', 'Climat', 'climat', 'Où frappe le climat ?']
+  ];
+  const REG_TONES = ['var(--atl-land-a)', 'var(--atl-land-b)'];
+  function atlasDefault(A) { const x0 = 40, y0 = 90 - 150, w = A.W - 80, h = A.H - 180 + 150 + 110; return { x: x0, y: y0, w, h }; }
+  function atlasVB(A) { const v = ui.mapVB; return v && v.w ? v : atlasDefault(A); }
+  function atlasRatio(A) { const d = atlasDefault(A); return d.h / d.w; }
+  function viewAtlas() {
+    const A = atlasGeo(), T = M.territoryStats(S), B = M.buildStats(S), layer = ui.atlasLayer || 'politique', metric = ui.terrMetric || 'vote';
+    const L = ATLAS_LAYERS.find(x => x[0] === layer), vb = atlasVB(A), sel = ui.mapSel || null, build = ui.build || null;
+    const situ = layer === 'politique' ? regionMetric(metric) : null;
+    const pl = M.poll(S), regIdx = Object.fromEntries(D.REGIONS.map((r, k) => [r.id, k]));
+    const tip = (...l) => `data-tip="${esc(l.filter(Boolean).join('|'))}"`;
+    let g = `<defs>
+      <linearGradient id="atl-sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--atl-sea-a)"/><stop offset="1" stop-color="var(--atl-sea-b)"/></linearGradient>
+      <pattern id="atl-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><line x1="0" y1="0" x2="0" y2="7" stroke="var(--atl-relief)" stroke-width="1.4"/></pattern>
+      <clipPath id="atl-land">${A.polys.map(p => `<path d="${A.path(p)}"/>`).join('')}</clipPath>
+      <marker id="atl-arr" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--atl-ink)"/></marker>
+    </defs>`;
+    g += `<rect x="${-A.W}" y="${-A.H}" width="${A.W * 3}" height="${A.H * 3}" fill="url(#atl-sea)" class="atl-bg" data-action="map-clear"/>`;
+    // halo côtier en trois traits, puis les terres
+    g += A.polys.map(p => `<path d="${A.path(p)}" class="atl-coast c3"/><path d="${A.path(p)}" class="atl-coast c2"/><path d="${A.path(p)}" class="atl-coast c1"/>`).join('');
+    const regCol = id => situ ? situ.col(id) : REG_TONES[regIdx[id] % 2];
+    g += A.pieces.map(pc => `<path d="${A.path(pc.pts)}" fill="${regCol(pc.reg)}" class="atl-reg ${sel && sel.t === 'region' && sel.id === pc.reg ? 'sel' : ''}" data-action="map-sel" data-t="region" data-id="${pc.reg}" ${tip(D.REGIONS[regIdx[pc.reg]].name, situ ? situ.val(pc.reg) : '')}/>`).join('');
+    // relief et fleuves
+    g += `<g clip-path="url(#atl-land)" class="atl-relief">${(A.G.relief || []).map(([n, lon, lat, rx, ry]) => { const [x, y] = A.P(lon, lat), [x2] = A.P(lon + rx, lat), [, y2] = A.P(lon, lat - ry); return `<ellipse cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" rx="${Math.abs(x2 - x).toFixed(0)}" ry="${Math.abs(y2 - y).toFixed(0)}" fill="url(#atl-hatch)"/>`; }).join('')}</g>`;
+    g += (A.G.rivers || []).map(([n, pts]) => `<path d="M${pts.map(p => A.P(p[0], p[1]).map(v => v.toFixed(1)).join(',')).join('L')}" class="atl-river"><title>${esc(n)}</title></path>`).join('');
+    g += A.borders.map(([p, q]) => `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" class="atl-border"/>`).join('');
+    g += A.polys.map(p => `<path d="${A.path(p)}" class="atl-outline"/>`).join('');
+    // noms des régions et des massifs, en filigrane
+    g += Object.entries(A.regLab).map(([id, [x, y]]) => `<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" class="atl-reglab">${esc((D.REGIONS[regIdx[id]].short || D.REGIONS[regIdx[id]].name).toUpperCase())}</text>`).join('');
+    g += (A.G.relief || []).map(([n, lon, lat]) => { const [x, y] = A.P(lon, lat); return `<text x="${x.toFixed(0)}" y="${(y + 4).toFixed(0)}" class="atl-mtn lod2">${esc(n)}</text>`; }).join('');
+    g += A.G.links.map(([nb, lon, lat]) => { const [x, y] = A.P(lon, lat); return `<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" class="atl-nb">${esc(((D.REAL_NB[nb] || {}).name || nb).toUpperCase())}</text>`; }).join('');
+    const xy = id => { if (id && id[0] === '@') { const l = A.G.links.find(x => x[0] === id.slice(1)); return l ? A.P(l[1], l[2]) : null; } const c = A.city(id); return c ? [c.x, c.y] : null; };
+    const seg = (a, b) => { const p = xy(a), q = xy(b); return p && q ? `M${p[0].toFixed(1)},${p[1].toFixed(1)}L${q[0].toFixed(1)},${q[1].toFixed(1)}` : ''; };
+    const particles = (d, n, dur, cls) => Array.from({ length: n }, (_, i) => `<circle class="atl-pt ${cls}" r="2.6"><animateMotion dur="${dur.toFixed(1)}s" begin="${(-i * dur / n).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`).join('');
+    const congOf = id => (T.cong.find(c => c.id === id) || { v: 0.4 }).v;
+    const done = B.list.filter(x => x.state === 'done'), run = B.list.filter(x => x.state === 'run');
+    // réseaux
+    if (layer === 'transports' || layer === 'economie') {
+      const cond = T.net ? T.net.cond : 0.72;
+      A.G.roads.forEach(([a, b]) => { const d = seg(a, b); if (!d) return; const cg = Math.max(congOf(a), congOf(b)); g += `<path d="${d}" class="atl-road ${cond < 0.55 ? 'bad' : cond < 0.66 ? 'worn' : ''}" ${tip('Autoroute ' + A.city(a).name + ' – ' + A.city(b).name, cond < 0.6 ? 'Réseau mal entretenu' : '')}/>`; if (layer === 'transports') g += particles(d, 2, 5 + cg * 9, cg > 0.5 ? 'jam' : cg > 0.42 ? 'busy' : 'road'); });
+      A.G.rail.forEach(([a, b]) => { const d = seg(a, b); if (!d) return; g += `<path d="${d}" class="atl-rail" ${tip('Ligne à grande vitesse', A.city(a).name + ' – ' + A.city(b).name)}/>`; if (layer === 'transports') g += particles(d, 1, 3.2, 'rail'); });
+      done.filter(x => x.T.link).forEach(x => { const d = seg(x.a, x.b); g += `<path d="${d}" class="atl-${x.type === 'lgv' ? 'rail' : 'road'} built" ${tip(x.T.name + ' ' + x.A.name + ' – ' + x.B.name, 'Mise en service ' + M.quarterLabel(x.end))}/>`; if (layer === 'transports') g += particles(d, 1, 3.4, x.type === 'lgv' ? 'rail' : 'road'); });
+      (T.net ? T.net.inc : []).filter(x => x.turn >= S.turn - 4).forEach(x => { const p = xy(x.a), q = xy(x.b); if (!p || !q) return; g += `<g class="atl-inc" transform="translate(${((p[0] + q[0]) / 2).toFixed(1)},${((p[1] + q[1]) / 2).toFixed(1)})" ${tip('Incident sur le réseau', x.text)}><circle r="8"/><path d="M-3.2,-3.2L3.2,3.2M3.2,-3.2L-3.2,3.2"/></g>`; });
+      if (layer === 'transports' && T.freight) { const mx = Math.max(...T.freight.rows.map(r => r.v), 1); T.freight.rows.forEach(r => { const c = A.city(r.id); if (!c) return; const dx = c.x - A.W / 2, dy = c.y - A.H / 2, dl = Math.hypot(dx, dy) || 1, ex = c.x + dx / dl * 60, ey = c.y + dy / dl * 60, d = `M${c.x.toFixed(1)},${c.y.toFixed(1)}L${ex.toFixed(1)},${ey.toFixed(1)}`; g += `<path d="${d}" class="atl-sea-route ${T.freight.load > 1 ? 'sat' : ''}" stroke-width="${(1.5 + 4 * r.v / mx).toFixed(1)}" ${tip('Port de ' + r.name, 'Environ ' + mdf(r.v) + ' d’exportations par an', T.freight.load > 1 ? 'Port saturé : les exportations ralentissent' : '')}/>` + particles(d, 2, 4, 'ship'); }); }
+    }
+    // grands projets nationaux
+    if (layer === 'transports' || layer === 'energie' || layer === 'economie') T.proj.forEach(p => {
+      if ((layer === 'energie') !== (p.id === 'reacteurs' || p.id === 'stockage')) return;
+      const cls = p.state === 'done' ? 'done' : p.state === 'run' ? 'run' : p.state ? 'plan' : 'idea', st = p.state ? PSTATE[p.state] : 'Projet possible';
+      const at = `data-action="map-sel" data-t="project" data-id="${p.id}" ${tip(p.name, st + (p.state === 'run' ? ' · ' + Math.round(Math.min(1, p.prog) * 100) + ' %' : ''), 'Cliquer pour décider')}`;
+      if (p.geo.line) { const pts = p.geo.line.map(xy).filter(Boolean); if (pts.length < 2) return; const d = 'M' + pts.map(q => q.map(v => v.toFixed(1)).join(',')).join('L'); g += `<path d="${d}" class="atl-proj ${cls} ${sel && sel.id === p.id ? 'sel' : ''}" ${at}/>`; if (p.state === 'run') { const Ln = polyLen(pts); g += `<path d="${d}" class="atl-proj prog" stroke-dasharray="${(Ln * Math.min(1, p.prog)).toFixed(0)} 9999" ${at}/>`; } }
+      if (p.geo.ring) { const c = A.city(p.geo.ring); if (c) g += `<circle cx="${c.x}" cy="${c.y}" r="${16 + Math.sqrt(c.pop) * 5}" class="atl-proj ring ${cls}" ${at}/>${p.state === 'run' ? `<circle cx="${c.x}" cy="${c.y}" r="${16 + Math.sqrt(c.pop) * 5}" class="atl-proj ring prog" pathLength="100" stroke-dasharray="${Math.round(Math.min(1, p.prog) * 100)} 100" ${at}/>` : ''}`; }
+      if (p.geo.city) { const c = A.city(p.geo.city); if (c) g += `<rect x="${c.x + 8}" y="${c.y - 20}" width="12" height="12" rx="3" class="atl-proj pin ${cls}" ${at}/>`; }
+      if (p.geo.sites) p.geo.sites.forEach(n => { const pp = (A.G.plants || []).find(q => q[0] === n); const c = pp ? A.P(pp[1], pp[2]) : null; if (c) g += `<circle cx="${c[0]}" cy="${c[1]}" r="13" class="atl-proj site ${cls}" ${at}/>`; });
+    });
+    // chantiers lancés sur la carte
+    run.forEach(x => { const at = `data-action="map-sel" data-t="build" data-id="${x.id}" ${tip(x.T.name + (x.B ? ' ' + x.A.name + ' – ' + x.B.name : ' de ' + x.A.name), 'Chantier · ' + Math.round(x.prog * 100) + ' %' + (x.delays ? ' · ' + x.delays + ' retard(s)' : ''))}`;
+      if (x.T.link) { const d = seg(x.a, x.b); g += `<path d="${d}" class="atl-proj run" ${at}/>`; const pts = [xy(x.a), xy(x.b)]; g += `<path d="${d}" class="atl-proj prog" stroke-dasharray="${(polyLen(pts) * x.prog).toFixed(0)} 9999" ${at}/>`; }
+      g += `<g transform="translate(${(x.T.link ? (xy(x.a)[0] + xy(x.b)[0]) / 2 : xy(x.a)[0] + 12).toFixed(1)},${(x.T.link ? (xy(x.a)[1] + xy(x.b)[1]) / 2 : xy(x.a)[1] - 14).toFixed(1)})" class="atl-crane" ${at}><circle r="9"/><path d="M-4,4V-4H4M-4,-4L1,1M0,-4V0"/></g>`; });
+    done.filter(x => !x.T.link).forEach(x => { const c = A.city(x.a); g += `<g transform="translate(${(c.x + 12).toFixed(1)},${(c.y - 14).toFixed(1)})" class="atl-done-b" data-action="map-sel" data-t="build" data-id="${x.id}" ${tip(x.T.name + ' de ' + c.name, 'En service depuis ' + M.quarterLabel(x.end))}><rect x="-8" y="-8" width="16" height="16" rx="4"/><text y="4" text-anchor="middle">${{ hopital: '+', universite: 'U', port: '⚓', eolien: '≋', digue: '▲' }[x.type] || '•'}</text></g>`; });
+    // énergie
+    if (layer === 'energie') {
+      const Ph = M.physStats(S), alive = Ph ? Ph.fleet.filter(r => r.size === 1).length : 0; let left = alive; const out = {}; [...(A.G.plants || [])].sort((a, b) => b[4] - a[4]).forEach(p => { const n = Math.min(p[3], left); out[p[0]] = n; left -= n; });
+      const big = A.cities.filter(c => c.pop >= 1);
+      (A.G.plants || []).forEach(p => { const [x, y] = A.P(p[1], p[2]), n = out[p[0]] ?? p[3], near = [...big].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+        if (n > 0 && near) { const d = `M${x.toFixed(1)},${y.toFixed(1)}L${near.x.toFixed(1)},${near.y.toFixed(1)}`; g += `<path d="${d}" class="atl-line"/>` + particles(d, 2, 2.6, 'elec'); }
+        g += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})" class="atl-plant ${n === 0 ? 'off' : n < p[3] ? 'part' : ''}" data-action="map-sel" data-t="plant" data-id="${esc(p[0])}" ${tip('Centrale de ' + p[0], n + ' réacteur' + (n > 1 ? 's' : '') + ' en service sur ' + p[3], 'Mise en service vers ' + p[4])}><circle r="${(5 + Math.max(n, 0.5) * 1.6).toFixed(1)}"/><text y="3.5" text-anchor="middle">${n || '×'}</text></g>`; });
+      const el = T.elec, ex = el && el.revenue > 0.05, im = el && el.surplus < -0.01;
+      A.G.links.forEach(([nb, lon, lat]) => { const [x, y] = A.P(lon, lat), cap = A.cities[0], dx = cap.x - x, dy = cap.y - y, dl = Math.hypot(dx, dy) || 1, ix = x + dx / dl * 70, iy = y + dy / dl * 70; if (!ex && !im) return; const d = ex ? `M${ix.toFixed(1)},${iy.toFixed(1)}L${x.toFixed(1)},${y.toFixed(1)}` : `M${x.toFixed(1)},${y.toFixed(1)}L${ix.toFixed(1)},${iy.toFixed(1)}`; g += `<path d="${d}" class="atl-line link" marker-end="url(#atl-arr)" ${tip(ex ? 'Exportations d’électricité' : 'Importations d’électricité', (D.REAL_NB[nb] || {}).name || nb)}/>` + particles(d, 3, 2.2, 'elec'); });
+    }
+    // climat
+    if (layer === 'climat') (B.zones || []).forEach(z => { const c = A.city(z.city); if (!c) return; const prot = B.protect[z.id], hit = (B.zoneHit[z.id] ?? -99) >= S.turn - 8;
+      g += `<g transform="translate(${c.x.toFixed(1)},${c.y.toFixed(1)})" class="atl-zone ${prot ? 'prot' : hit ? 'hit' : ''}" data-action="map-sel" data-t="zone" data-id="${z.id}" ${tip(z.name, 'Risque : ' + z.types.map(t => ({ inondation: 'inondations', canicule: 'canicules', secheresse: 'sécheresses', incendies: 'incendies' })[t]).join(', '), prot ? 'Protégée' : hit ? 'Frappée récemment, sans protection' : 'Non protégée')}><circle r="44" class="halo"/><circle r="22" class="core"/></g>`; });
+    // économie : entreprises, implantations, investisseur
+    if (layer === 'economie') {
+      T.firms.filter(f => !f.dead).forEach((f, i) => { const reg = Object.entries(f.reg || {}).sort((a, b) => b[1] - a[1])[0]; if (!reg) return; const c = A.cities.filter(x => x.reg === reg[0] && !x.minor).sort((a, b) => b.pop - a.pop)[0]; if (!c) return;
+        const an = i * 2.4, rr = 22 + (i % 3) * 11, x = c.x + Math.cos(an) * rr, y = c.y + Math.sin(an) * rr, R = Math.min(18, 5 + Math.sqrt((f.jobs || 1000) / 1000) * 1.6);
+        g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${R.toFixed(1)}" fill="${STAGE_COL[f.stage] || 'var(--muted)'}" class="atl-firm ${f.ev ? 'alert' : ''}" data-action="open-firm" data-id="${f.id}" ${tip(f.name, (M.STAGES[f.stage] || '') + ' · ' + nf0.format(f.jobs || 0) + ' emplois', f.ev ? 'Difficultés en cours' : '')}/>`; });
+      T.invest.sites.forEach(x => { const c = A.city(x.city); if (c) g += `<path transform="translate(${c.x - 16},${c.y - 30}) scale(1.4)" d="M8,0l2.4,5 5.6,.8-4,3.9.9,5.5-4.9-2.6-4.9,2.6.9-5.5-4-3.9 5.6-.8z" class="atl-site" ${tip(x.kind + ' à ' + c.name, nf0.format(x.jobs) + ' emplois · ' + M.quarterLabel(x.turn))}/>`; });
+      if (T.invest.offer) T.invest.offer.cands.forEach(c0 => { const c = A.city(c0.id); if (c) g += `<g transform="translate(${c.x},${c.y})" class="atl-cand ${ui.investCity === c.id ? 'on' : ''}" data-action="invest-city" data-id="${c.id}" ${tip('Site candidat : ' + c.name, 'Chances : ' + pct(c0.odds[1]) + ' avec des aides moyennes')}><circle r="30" class="pulse"/><circle r="18"/></g>`; });
+    }
+    if (layer === 'politique' && metric === 'migrations') {
+      const cen = id => A.cities.filter(c => c.reg === id && !c.minor).sort((a, b) => b.pop - a.pop)[0];
+      T.mig.flows.forEach(f => { const a = cen(f.from), b = cen(f.to); if (!a || !b) return; const mx = (a.x + b.x) / 2 + (b.y - a.y) * 0.18, my = (a.y + b.y) / 2 - (b.x - a.x) * 0.18, d = `M${a.x.toFixed(1)},${a.y.toFixed(1)}Q${mx.toFixed(1)},${my.toFixed(1)} ${b.x.toFixed(1)},${b.y.toFixed(1)}`;
+        g += `<path d="${d}" class="atl-mig" stroke-width="${(2 + f.n / 18).toFixed(1)}" marker-end="url(#atl-arr)" ${tip(D.REGIONS[regIdx[f.from]].name + ' → ' + D.REGIONS[regIdx[f.to]].name, 'Environ ' + nf0.format(f.n) + ' 000 habitants par an')}/>` + particles(d, 3, 4, 'mig'); });
+    }
+    // villes : taille selon la population réelle de leur région, halo quand la tension monte
+    const re = M.regionEco(S), uNat = re.reduce((a, r) => a + r.u, 0) / re.length;
+    const buildPick = build && build.type ? M.BUILD[build.type] : null;
+    const eligible = c => !buildPick || (buildPick.port ? c.port : buildPick.zone ? (B.zones || []).some(z => z.city === c.id) : true);
+    A.cities.filter(c => !c.minor).forEach((c, i) => {
+      const k = regIdx[c.reg], pop = c.pop * ((B.regPop || {})[c.reg] ?? 1), r = 3.2 + Math.sqrt(pop) * 2.4;
+      const tense = congOf(c.id) > 0.5 || (re[k] && re[k].u > uNat + 2);
+      const lod = i === 0 || c.pop >= 1.5 ? '' : c.pop >= 0.7 ? 'lod2' : 'lod3';
+      const isSel = sel && sel.t === 'city' && sel.id === c.id, isBuild = build && (build.a === c.id || build.b === c.id);
+      g += `<g class="atl-city ${i === 0 ? 'cap' : ''} ${tense && layer !== 'energie' ? 'tense' : ''} ${isSel || isBuild ? 'sel' : ''} ${buildPick && !eligible(c) ? 'dim' : ''} ${buildPick && eligible(c) ? 'pick' : ''}" transform="translate(${c.x.toFixed(1)},${c.y.toFixed(1)})" data-action="map-sel" data-t="city" data-id="${c.id}" ${tip(c.name, nf1.format(pop) + ' M d’habitants', layer === 'transports' ? 'Transports : ' + Math.round(congOf(c.id) * 100) + (congOf(c.id) > 0.5 ? ' (saturés)' : '') : re[k] ? 'Chômage de la région : ' + nf1.format(re[k].u) + ' %' : '', buildPick ? (eligible(c) ? 'Cliquer pour choisir' : 'Non disponible') : '')}>
+        ${tense && layer !== 'energie' ? `<circle r="${(r + 9).toFixed(1)}" class="halo"/>` : ''}<circle r="${r.toFixed(1)}" class="dot"/>
+        <text x="${(r + 4).toFixed(1)}" y="4" class="atl-clab ${lod}">${esc(c.name)}</text></g>`;
+    });
+    // événements récents et replay
+    const recent = T.ev.filter(e => e.turn >= S.turn - 1), rp = ui.replay && ui.replay.items[ui.replay.i];
+    recent.forEach((e, i) => { const [x, y] = A.P(e.lon, e.lat); g += `<g class="atl-ev ${e.type === 'crise' || e.type === 'vote-ko' ? 'bad' : 'good'}" transform="translate(${(x - 10 + (i % 3) * 4).toFixed(1)},${(y + 10 + (i % 2) * 4).toFixed(1)})" ${tip(e.place, e.text)}><circle r="12" class="pulse"/><circle r="5"/></g>`; });
+    if (rp) { const [x, y] = A.P(rp.lon, rp.lat); g += `<g class="atl-focus" transform="translate(${x.toFixed(1)},${y.toFixed(1)})"><circle r="60"/><circle r="28"/></g>`; }
+    // panneaux
+    const kpis = atlasKpis(layer, T, B);
+    return `<div class="atlas" data-layer="${layer}" style="--u:${(vb.w / A.W).toFixed(3)}">
+      <svg class="atlas-svg ${build ? 'building' : ''}" viewBox="${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}" data-w="${A.W.toFixed(0)}" data-h="${A.H.toFixed(0)}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Carte du pays">${g}</svg>
+      <header class="atl-top"><div class="atl-tabs">${[['carte', 'Carte'], ['regions', 'Régions'], ['population', 'Population']].map(([k, l]) => `<button class="${k === 'carte' ? 'on' : ''}" data-action="pays-tab" data-id="${k}">${l}</button>`).join('')}</div>
+        <div class="atl-q"><span class="atl-q-ic">${I(L[2])}</span><div><b>${esc(L[3])}</b><div class="atl-kpis">${kpis.map(k => `<span><small>${esc(k[0])}</small><b class="${k[2] || ''}">${esc(k[1])}</b></span>`).join('')}</div>
+          ${layer === 'politique' ? `<div class="atl-metrics">${[['vote', 'Vote'], ['pouvoir', 'Pouvoir local'], ['chomage', 'Chômage'], ['logement', 'Logement'], ['medecins', 'Médecins'], ['migrations', 'Migrations']].map(([k, l]) => `<button class="${k === metric ? 'on' : ''}" data-action="terr-metric" data-id="${k}">${l}</button>`).join('')}</div>` : ''}</div></div>
+        <button class="atl-hot ${ui.mapPanel === 'hot' ? 'on' : ''}" data-action="map-panel" data-id="hot">${I('alert')}<span>Points chauds</span><b>${atlasHot(T, B).length}</b></button></header>
+      <nav class="atl-layers">${ATLAS_LAYERS.map(([k, l, ic]) => `<button class="${k === layer ? 'on' : ''}" data-action="atlas-layer" data-id="${k}" title="${esc(ATLAS_LAYERS.find(x => x[0] === k)[3])}">${I(ic)}<span>${l}</span></button>`).join('')}
+        <span class="atl-sep"></span><button class="build ${build ? 'on' : ''}" data-action="map-build">${I('infrastructures')}<span>Construire</span><b>${run.length}/${B.max}</b></button></nav>
+      <div class="atl-zoom"><button data-action="map-zoom" data-id="in" aria-label="Zoomer">${I('plus')}</button><button data-action="map-zoom" data-id="out" aria-label="Dézoomer">${I('minus')}</button><button data-action="map-zoom" data-id="reset" aria-label="Recentrer">${I('target')}</button></div>
+      ${atlasLegend(layer, situ)}
+      ${atlasPanel(T, B)}
+      ${atlasPoll(pl)}
+      ${atlasFeed(T)}
+      ${rp ? `<div class="atl-replay"><span class="label">Ce trimestre · ${ui.replay.i + 1} / ${ui.replay.items.length} · ${esc(rp.place)}</span><p>${esc(rp.text)}</p><div><button class="btn sm" data-action="replay-next">Suivant</button><button class="btn sm ghost" data-action="replay-stop">Passer</button></div></div>` : ''}
+    </div>`;
+  }
+  function atlasKpis(layer, T, B) {
+    const pl = M.poll(S);
+    if (layer === 'transports') { const worst = [...T.cong].sort((a, b) => b.v - a.v)[0]; return [['Ville la plus saturée', worst ? worst.name + ' · ' + Math.round(worst.v * 100) : '—', worst && worst.v > 0.5 ? 'bad' : ''], ['État des réseaux', T.net ? Math.round(T.net.cond * 100) + ' / 100' : '—', T.net && T.net.cond < 0.6 ? 'bad' : ''], ['Charge des ports', T.freight ? Math.round(T.freight.load * 100) + ' %' : '—', T.freight && T.freight.load > 1 ? 'bad' : '']]; }
+    if (layer === 'energie') { const P = M.physStats(S); return P ? [['Réacteurs en service', String(P.fleet.length)], ['Marge en hiver', (P.margin >= 0 ? '+' : '−') + Math.round(Math.abs(P.margin) * 100) + ' %', P.margin < 0 ? 'bad' : ''], ['Coût de production', nf0.format(P.price.value) + ' €/MWh']] : []; }
+    if (layer === 'economie') { const re = M.regionEco(S), w = [...re].sort((a, b) => b.u - a.u)[0]; return [['Chômage le plus haut', D.REGIONS.find(r => r.id === w.id).short + ' · ' + nf1.format(w.u) + ' %', 'bad'], ['Implantations obtenues', String(T.invest.sites.length)], ['Investisseur en attente', T.invest.offer ? 'oui' : 'non', T.invest.offer ? 'good' : '']]; }
+    if (layer === 'climat') { const z = B.zones || []; return [['Zones à risque', String(z.length)], ['Protégées', String(z.filter(x => B.protect[x.id]).length)], ['Frappées depuis deux ans', String(z.filter(x => (B.zoneHit[x.id] ?? -99) >= S.turn - 8).length), 'bad']]; }
+    const held = M.locStats(S); return [['Intentions de vote', pct(pl.value), pl.value >= 0.5 ? 'good' : 'bad'], ['Régions favorables', pl.byRegion.filter(v => v >= 0.5).length + ' / ' + pl.byRegion.length], ['Régions tenues par votre camp', held ? held.held.n + ' / ' + held.regions.length : '—']];
+  }
+  function atlasLegend(layer, situ) {
+    const items = layer === 'politique' ? situ.legend.map(([c, n]) => [`background:${c}`, n])
+      : layer === 'transports' ? [['background:var(--atl-road)', 'Autoroutes'], ['background:var(--atl-rail)', 'Grande vitesse'], ['background:var(--accent)', 'Chantiers et projets'], ['background:#c0392b;border-radius:50%', 'Ville saturée ou en crise']]
+      : layer === 'energie' ? [['background:#6d4fd1;border-radius:50%', 'Réacteurs en service'], ['background:#e3a21a', 'Flux d’électricité']]
+      : layer === 'economie' ? Object.entries(STAGE_COL).map(([k, c]) => [`background:${c};border-radius:50%`, M.STAGES[k]]).concat([['background:var(--gold)', 'Implantation obtenue']])
+      : [['background:#c0392b;border-radius:50%', 'Frappée, sans protection'], ['background:#2f8f5b;border-radius:50%', 'Protégée'], ['background:#b0905a;border-radius:50%', 'Zone à risque']];
+    return `<div class="atl-legend">${items.map(([st, n]) => `<span><i style="${st}"></i>${esc(n)}</span>`).join('')}</div>`;
+  }
+  // les points chauds : ce qui demande votre attention, avec une piste
+  function atlasHot(T, B) {
+    const out = [];
+    if (T.invest.offer) out.push({ ic: 'industrie', t: 'Un investisseur attend votre réponse', d: T.invest.offer.kind + ', ' + nf0.format(T.invest.offer.jobs) + ' emplois', sel: { t: 'offer' }, layer: 'economie' });
+    B.needs.filter(n => S.turn - n.since >= 4).sort((a, b) => a.since - b.since).slice(0, 3).forEach(n => out.push({ ic: 'map', t: D.REGIONS.find(r => r.id === n.reg).name + ' attend', d: n.text + (S.turn - n.since >= 8 ? ' · la colère monte' : ''), sel: { t: 'region', id: n.reg }, focus: n.city }));
+    const worst = [...T.cong].sort((a, b) => b.v - a.v)[0]; if (worst && worst.v > 0.5) out.push({ ic: 'transports', t: worst.name + ' est saturée', d: 'Une ligne nouvelle, une autoroute ou des transports publics la désatureraient', sel: { t: 'city', id: worst.id }, layer: 'transports', focus: worst.id });
+    if (T.freight && T.freight.load > 1) out.push({ ic: 'exportations', t: 'Les ports sont saturés', d: 'Une extension portuaire libérerait les exportations', sel: { t: 'city', id: T.freight.rows.sort((a, b) => b.v - a.v)[0].id }, layer: 'transports' });
+    if (T.net && T.net.cond < 0.62) out.push({ ic: 'infrastructures', t: 'Les réseaux se dégradent', d: 'Augmentez l’entretien dans Grands travaux', act: 'open-policy', id: 'infrastructures' });
+    const pl = M.poll(S); D.REGIONS.forEach((r, k) => { if (Math.abs(pl.byRegion[k] - 0.5) < 0.025 && r.pop >= 8) out.push({ ic: 'ballot', t: r.name + ' peut basculer', d: 'Un chantier ou une usine là-bas pèserait dans les urnes', sel: { t: 'region', id: r.id }, layer: 'politique' }); });
+    (B.zones || []).filter(z => (B.zoneHit[z.id] ?? -99) >= S.turn - 8 && !B.protect[z.id]).forEach(z => out.push({ ic: 'climat', t: z.name + ' reste exposée', d: 'Une protection climatique diviserait les dégâts par deux', sel: { t: 'zone', id: z.id }, layer: 'climat', focus: z.city }));
+    return out.slice(0, 7);
+  }
+  function atlasPoll(pl) {
+    const open = !!ui.pollOpen, sh = S.pollShown ?? S.poll, h = S.history, prev = h.length > 1 ? (h[h.length - 2].pollShown ?? h[h.length - 2].poll) : sh;
+    return `<div class="atl-poll ${open ? 'open' : ''}"><button data-action="map-poll"><small>Sondages</small><b class="${sh >= 0.5 ? 'good' : 'bad'}">${nf1.format(sh * 100)} %</b><span class="${sh >= prev ? 'good' : 'bad'}">${sh >= prev ? '▲' : '▼'} ${nf1.format(Math.abs(sh - prev) * 100)}</span>${I(open ? 'minus' : 'plus')}</button>
+      ${open ? `<div class="atl-poll-b">${D.GROUPS.map(g0 => ({ g0, v: pl.byGroup[g0.id] })).sort((a, b) => a.v - b.v).slice(0, 4).map(x => `<div class="kv"><span>${esc(x.g0.name)}</span><b class="${x.v >= 0.5 ? 'good' : 'bad'}">${pct(x.v)}</b></div>`).join('')}<small class="muted">Les quatre groupes les plus hostiles</small></div>` : ''}</div>`;
+  }
+  function atlasFeed(T) {
+    const ev = T.ev.slice(0, 8);
+    if (!ev.length) return '';
+    return `<div class="atl-feed">${ev.map(e => `<button class="${e.type === 'crise' || e.type === 'vote-ko' ? 'bad' : 'good'} ${e.turn >= S.turn - 1 ? 'new' : ''}" data-action="map-focus" data-lon="${e.lon}" data-lat="${e.lat}" title="${esc(e.text)}"><small>${esc(M.quarterLabel(e.turn))} · ${esc(e.place)}</small><span>${esc(e.text)}</span></button>`).join('')}</div>`;
+  }
+  // le panneau de droite : il n'existe que quand il a quelque chose à dire
+  const BUILD_IC = { lgv: 'transports', autoroute: 'infrastructures', hopital: 'hopital', universite: 'universites', port: 'exportations', eolien: 'renouvelables', digue: 'adaptation' };
+  function atlasPanel(T, B) {
+    const sel = ui.mapSel, build = ui.build, close = `<button class="atl-x" data-action="map-clear" aria-label="Fermer">${I('close')}</button>`;
+    const wrap = (title, kicker, body) => `<aside class="atl-panel"><div class="atl-ph"><div><small>${esc(kicker)}</small><h3>${esc(title)}</h3></div>${close}</div><div class="atl-pb">${body}</div></aside>`;
+    if (build) {
+      if (!build.type) return wrap('Construire', 'Choisissez un type de chantier', `<div class="atl-blist">${Object.entries(M.BUILD).map(([k, b]) => `<button class="atl-bt" data-action="build-type" data-id="${k}"><span class="ic">${I(BUILD_IC[k])}</span><span><b>${esc(b.name)}</b><small>${esc(b.desc)}</small></span><em>${b.link ? 'deux villes' : b.port ? 'ville portuaire' : b.zone ? 'zone à risque' : 'une ville'}</em></button>`).join('')}</div>
+        <p class="small muted">${B.list.filter(x => x.state === 'run').length} chantier(s) en cours sur ${B.max} possibles. Les chantiers s’ajoutent aux investissements publics : trop à la fois, et le bâtiment sature.</p>`);
+      const T0 = M.BUILD[build.type];
+      const step = !build.a ? (T0.link ? 'Cliquez sur la ville de départ.' : T0.port ? 'Cliquez sur une ville portuaire.' : T0.zone ? 'Cliquez sur une ville exposée (cercles de la couche Climat).' : 'Cliquez sur une ville.') : T0.link && !build.b ? 'Cliquez sur la ville d’arrivée.' : null;
+      if (step) return wrap(T0.name, 'Construire', `<p class="atl-step">${I('target')} ${esc(step)}</p><p class="small">${esc(T0.desc)}</p><button class="btn sm ghost" data-action="build-type" data-id="">Changer de type</button>`);
+      const P = M.buildPreview(S, build.type, build.a, build.b);
+      if (!P || P.error) return wrap(T0.name, 'Construire', `<p class="bad">${esc(P ? P.error : 'Choix impossible.')}</p><button class="btn sm" data-action="build-type" data-id="${build.type}">Recommencer</button>`);
+      const needs = B.needs.filter(n => (n.type === build.type || (n.type === 'lien' && T0.link)) && (n.city === build.a || n.city === build.b || (n.type === 'hopital' && M.geoOf().cities.find(c => c.id === build.a).reg === n.reg)));
+      const regTxt = P.regs.map(r => { const L = M.locStats(S), x = L && L.regions.find(y => y.id === r); return x ? `${x.name} : ${x.stance === 'ami' ? 'cofinance' : x.stance === 'hostile' ? 'hostile, risque de retards' : 'neutre'}` : ''; });
+      return wrap(`${T0.name} ${P.B ? P.A.name + ' – ' + P.B.name : 'de ' + P.A.name}`, 'Projet de chantier', `
+        <div class="atl-facts"><span><small>Coût total</small><b>${mdf(P.cost)}</b></span><span><small>Par an</small><b>${mdf(P.perYear)}</b></span><span><small>Durée</small><b>${nf1.format(P.q / 4)} ans</b></span>${P.km ? `<span><small>Longueur</small><b>${nf0.format(P.km)} km</b></span>` : ''}</div>
+        <p class="small">${esc(T0.desc)}</p>
+        ${P.exists ? '<p class="bad small">Cette liaison existe déjà.</p>' : ''}
+        <ul class="clean atl-checks">${regTxt.map(t => `<li>${I('map')} ${esc(t)}</li>`).join('')}${needs.map(n => `<li class="good">${I('check')} Répond à une attente : ${esc(n.text)}</li>`).join('')}<li>${I('ballot')} Les habitants s’en souviendront à l’élection</li></ul>
+        <div class="atl-acts"><button class="btn primary" data-action="build-go" ${P.exists || S.capital < P.capital ? 'disabled' : ''}>Lancer le chantier <span class="cost">${I('capital')}${P.capital}</span></button><button class="btn sm ghost" data-action="build-type" data-id="${build.type}">Autres villes</button></div>`);
+    }
+    if (ui.mapPanel === 'hot') {
+      const H = atlasHot(T, B);
+      return wrap('Points chauds', 'Ce qui demande votre attention', H.length ? `<div class="atl-hotlist">${H.map((h, i) => `<button data-action="hot-go" data-i="${i}"><span class="ic">${I(h.ic)}</span><span><b>${esc(h.t)}</b><small>${esc(h.d)}</small></span></button>`).join('')}</div>` : '<p class="small muted">Rien d’urgent : le pays tient.</p>');
+    }
+    if (ui.atlasLayer === 'economie' && T.invest.offer && (!sel || sel.t === 'offer')) return investPanel(T, wrap);
+    if (!sel) return '';
+    const L = M.locStats(S), re = M.regionEco(S), pl = M.poll(S), regIdx = Object.fromEntries(D.REGIONS.map((r, k) => [r.id, k]));
+    const regBlock = rid => { const k = regIdx[rid], r = L ? L.regions[k] : null, x = re[k]; const nd = B.needs.filter(n => n.reg === rid);
+      return `<div class="atl-facts"><span><small>Vote pour vous</small><b class="${pl.byRegion[k] >= 0.5 ? 'good' : 'bad'}">${pct(pl.byRegion[k])}</b></span><span><small>Chômage</small><b>${nf1.format(x.u)} %</b></span><span><small>Logement</small><b>${nf0.format(x.price)}</b></span><span><small>Population</small><b>${(((B.regPop[rid] ?? 1) - 1) * 100 >= 0 ? '+' : '−') + nf1.format(Math.abs(((B.regPop[rid] ?? 1) - 1) * 100))} %</b></span></div>
+        ${r ? `<div class="atl-pres" style="--pc:${r.partyObj.color}"><b>${esc(r.pres)}</b><small>${esc(L.C.title)} · ${esc(r.partyObj.short)}${r.gov ? ' · votre camp' : ''} · ${r.stance === 'ami' ? 'cofinance vos projets' : r.stance === 'hostile' ? 'hostile' : 'neutre'}</small></div>` : ''}
+        <div class="label">Ses attentes</div>${nd.length ? `<ul class="clean atl-needs">${nd.map(n => `<li class="${S.turn - n.since >= 8 ? 'bad' : ''}"><span>${esc(n.text)}</span><small>${S.turn - n.since >= 8 ? 'la colère monte' : S.turn - n.since >= 4 ? 'depuis un an' : 'nouvelle'}</small></li>`).join('')}</ul>` : '<p class="small muted">Rien de pressant.</p>'}
+        ${(B.regMem[rid] || 0) > 0.005 ? `<p class="small good">${I('ballot')} Vos chantiers lui laissent un bon souvenir : +${nf1.format(B.regMem[rid] * 100)} pt dans les urnes.</p>` : ''}`; };
+    if (sel.t === 'region') { const k = regIdx[sel.id]; return wrap(D.REGIONS[k].name, 'Région', regBlock(sel.id) + `<div class="atl-acts"><button class="btn sm" data-action="regplan" data-id="${sel.id}" ${S.capital < 4 ? 'disabled' : ''}>Plan régional <span class="cost">${I('capital')}4</span></button><button class="btn sm ghost" data-action="explain-reg" data-id="${sel.id}">Fiche complète</button></div>`); }
+    if (sel.t === 'city') {
+      const c = M.geoOf().cities.find(x => x.id === sel.id); if (!c) return '';
+      const cg = T.cong.find(x => x.id === c.id), firms = T.firms.filter(f => !f.dead && Object.entries(f.reg || {}).sort((a, b) => b[1] - a[1])[0]?.[0] === c.reg).slice(0, 4);
+      const bs = B.list.filter(x => x.a === c.id || x.b === c.id);
+      return wrap(c.name, D.REGIONS[regIdx[c.reg]].name, `${cg ? `<div class="atl-meter"><span>Transports</span><span class="meter ${cg.v > 0.5 ? 'lv-bad' : cg.v > 0.42 ? 'lv-mid' : 'lv-good'}"><i style="width:${cg.v * 100}%"></i></span><b>${cg.v > 0.5 ? 'saturés' : cg.v > 0.42 ? 'chargés' : 'fluides'}</b></div>` : ''}
+        ${regBlock(c.reg)}
+        ${firms.length ? `<div class="label">Employeurs du bassin</div><div class="atl-chips">${firms.map(f => `<button class="mini-chip" data-action="open-firm" data-id="${f.id}">${esc(f.name)}</button>`).join('')}</div>` : ''}
+        ${bs.length ? `<div class="label">Chantiers</div>${bs.map(x => `<div class="kv"><span>${esc(x.T.name)}${x.B && x.B.id !== c.id ? ' vers ' + esc(x.B.name) : x.B ? ' vers ' + esc(x.A.name) : ''}</span><b>${x.state === 'done' ? 'en service' : Math.round(x.prog * 100) + ' %'}</b></div>`).join('')}` : ''}
+        <div class="label">Construire ici</div><div class="atl-chips">${Object.entries(M.BUILD).filter(([k, b]) => !b.port || c.port).filter(([k, b]) => !b.zone || B.zones.some(z => z.city === c.id)).map(([k, b]) => `<button class="mini-chip" data-action="build-here" data-id="${k}" data-c="${c.id}">${I(BUILD_IC[k])} ${esc(b.short)}</button>`).join('')}</div>`);
+    }
+    if (sel.t === 'project') { const p = T.proj.find(x => x.id === sel.id); if (!p) return ''; return wrap(p.name, p.state ? PSTATE[p.state] : 'Projet possible', `${p.legacy ? `<p class="small muted">Lancé avant votre arrivée${p.delays ? `, déjà ${p.delays} retards et un coût multiplié par ${nf1.format(p.overrun)}` : ''}.</p>` : ''}${projectsBlock(p.host)}`); }
+    if (sel.t === 'build') { const x = B.list.find(y => y.id === sel.id); if (!x) return ''; return wrap(`${x.T.name} ${x.B ? x.A.name + ' – ' + x.B.name : 'de ' + x.A.name}`, x.state === 'done' ? 'En service' : 'Chantier', `<div class="atl-meter"><span>Avancement</span><span class="meter lv-good"><i style="width:${Math.min(1, x.prog) * 100}%"></i></span><b>${Math.round(Math.min(1, x.prog) * 100)} %</b></div>
+      <div class="atl-facts"><span><small>Coût</small><b>${mdf(x.cost)}</b></span><span><small>Lancé</small><b>${M.quarterLabel(x.start)}</b></span><span><small>${x.state === 'done' ? 'Mis en service' : 'Retards'}</small><b>${x.state === 'done' ? M.quarterLabel(x.end) : x.delays}</b></span></div><p class="small">${esc(x.T.desc)}</p>`); }
+    if (sel.t === 'plant') { const Ph = M.physStats(S); const p = (M.geoOf().plants || []).find(q => q[0] === sel.id); if (!p) return ''; return wrap('Centrale de ' + p[0], 'Nucléaire', `<div class="atl-facts"><span><small>Réacteurs</small><b>${p[3]}</b></span><span><small>Mise en service</small><b>vers ${p[4]}</b></span><span><small>Âge</small><b>${+M.quarterLabel(S.turn).split(' ')[1] - p[4]} ans</b></span></div>
+      <p class="small">${Ph && Ph.prol ? 'Le programme de prolongation lui donne dix ans de plus.' : 'Sans programme de prolongation, ses réacteurs fermeront à la limite d’âge.'}</p><div class="atl-acts"><button class="btn sm" data-action="open-policy" data-id="nucleaire">${I('nucleaire')} Politique nucléaire</button></div>`); }
+    if (sel.t === 'zone') { const z = B.zones.find(y => y.id === sel.id); if (!z) return ''; const prot = B.protect[z.id], hit = B.zoneHit[z.id];
+      return wrap(z.name, 'Zone à risque', `<p>${esc(z.types.map(t => ({ inondation: 'Inondations', canicule: 'Canicules', secheresse: 'Sécheresses', incendies: 'Incendies' })[t]).join(' · '))}</p><p class="small">${hit != null ? `Dernière catastrophe : ${M.quarterLabel(hit)}. ` : ''}${prot ? 'Protégée : les dégâts de la prochaine catastrophe seront divisés par deux.' : 'Aucune protection : la prochaine catastrophe frappera de plein fouet.'}</p>${prot ? '' : `<div class="atl-acts"><button class="btn primary" data-action="build-here" data-id="digue" data-c="${z.city}">Construire une protection</button></div>`}`); }
+    return '';
+  }
+  function investPanel(T, wrap) {
+    const O = T.invest.offer, aid = ui.investAid ?? 0.5, sel = O.cands.find(c => c.id === ui.investCity) || O.cands[0], ak = aid === 0 ? 0 : aid === 1 ? 2 : 1;
+    const bars = [['labor', 'Main-d’œuvre disponible'], ['skill', 'Qualifications'], ['energy', 'Énergie proche'], ['port', 'Port'], ['connect', 'Desserte']].filter(([k]) => O.need[k] || k === 'connect');
+    return wrap(O.kind, `Un investisseur cherche un site · réponse avant ${M.quarterLabel(O.expires + 1)}`, `
+      <p class="small">${esc(O.name.charAt(0).toUpperCase() + O.name.slice(1))} : ${nf0.format(O.jobs)} emplois. En concurrence avec ${esc(O.rival ? O.rival.name : 'un pays voisin')}.</p>
+      <div class="atl-cands">${O.cands.map(c => `<button class="${sel.id === c.id ? 'on' : ''}" data-action="invest-city" data-id="${c.id}"><b>${esc(c.name)}</b><small>${esc(D.REGIONS.find(r => r.id === c.reg).short)}</small><em>${pct(c.odds[ak])}</em></button>`).join('')}</div>
+      <div class="atl-duel"><div><small>${esc(sel.name)}</small><b>${Math.round(sel.score * 100)}</b></div><span>face à</span><div><small>${esc(O.rival ? O.rival.name : 'concurrent')}</small><b>${Math.round((O.rival ? O.rival.score : 0.6) * 100)}</b></div></div>
+      ${bars.map(([k, l]) => `<div class="atl-meter"><span>${l}</span><span class="meter ${lvlClass(sel.parts[k])}"><i style="width:${sel.parts[k] * 100}%"></i></span><b>${Math.round(sel.parts[k] * 100)}</b></div>`).join('')}
+      <div class="atl-meter"><span>Soutien de la région</span><span class="meter ${lvlClass(sel.loc)}"><i style="width:${sel.loc * 100}%"></i></span><b>${Math.round(sel.loc * 100)}</b></div>
+      <div class="label">Aides publiques</div><div class="atl-seg">${[[0, 'Aucune'], [0.5, 'Moyennes'], [1, 'Maximales']].map(([v, l], i) => `<button class="${aid === v ? 'on' : ''}" data-action="invest-aid" data-id="${v}">${l}<small>${sel.cost[i] > 0.05 ? mdf(sel.cost[i]) : 'gratuit'}</small></button>`).join('')}</div>
+      <p class="small muted">Une université, un port agrandi ou une ligne nouvelle rendent un site plus attractif pour les prochains investisseurs.</p>
+      <div class="atl-acts"><button class="btn primary" data-action="invest-go" data-id="${sel.id}" ${S.capital < 2 ? 'disabled' : ''}>Proposer ${esc(sel.name)} · ${pct(sel.odds[ak])} <span class="cost">${I('capital')}2</span></button></div>`);
+  }
   function viewPays() {
     const tab = ui.paysTab || 'carte';
+    if (tab === 'carte') return viewAtlas();
     const tabs = [['carte', 'Carte du pays'], ['regions', 'Régions et collectivités'], ['population', 'Population']];
     return `<div class="page"><div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="pays-tab" data-id="${k}">${l}</button>`).join('')}</div>
-      ${tab === 'carte' ? viewTerritoire() : tab === 'regions' ? viewRegions() : demographyPanel()}</div>`;
+      ${tab === 'regions' ? viewRegions() : demographyPanel()}</div>`;
   }
   // ------------------------------------------------------------------ onglet Pays : la carte vivante
   let geoCache = null;
@@ -2697,12 +2973,78 @@
     chartSeq = 0; Object.keys(CHARTS).forEach(k => delete CHARTS[k]);
     if (!S) { document.body.classList.add('at-start'); app.innerHTML = startScreen(); renderToast(); return; }
     document.body.classList.remove('at-start');
-    app.innerHTML = M.localize(header() + `<div class="shell">${sidebar()}<main class="main">${VIEWS[ui.view]()}</main></div>` + sheet() + modal());
+    const imm = ui.view === 'pays' && (ui.paysTab || 'carte') === 'carte';
+    document.body.classList.toggle('immersive', imm);
+    app.innerHTML = M.localize(header() + `<div class="shell">${imm ? '' : sidebar()}<main class="main">${VIEWS[ui.view]()}</main></div>` + sheet() + modal());
+    if (imm) bindAtlas(); else if (atlasTip) atlasTip.hidden = true;
     const m2 = app.querySelector('.main'); if (m2) m2.scrollTop = keep.main;
     const s2 = app.querySelector('.sidebar'); if (s2) s2.scrollTop = keep.side;
     const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = keep.sheet;
     window.scrollTo(0, keep.win);
     renderToast();
+  }
+  // ------------------------------------------------------------------ atlas : zoom, déplacement, info-bulles, replay
+  let atlasDragged = false, atlasTip = null;
+  function atlasSetVB(svg, vb) {
+    const A = atlasGeo(), minW = A.W / 6, w = clamp(vb.w, minW, A.W * 1.2), h = w * atlasRatio(A);
+    const x = clamp(vb.x + (vb.w - w) / 2 * (vb.keep ? 0 : 1), -A.W * 0.3, A.W * 1.3 - w), y = clamp(vb.y + (vb.h - h) / 2 * (vb.keep ? 0 : 1), -A.H * 0.3, A.H * 1.3 - h);
+    ui.mapVB = { x: vb.keep ? clamp(vb.x, -A.W * 0.3, A.W * 1.3 - w) : x, y: vb.keep ? clamp(vb.y, -A.H * 0.3, A.H * 1.3 - h) : y, w, h };
+    if (svg) { svg.setAttribute('viewBox', `${ui.mapVB.x.toFixed(1)} ${ui.mapVB.y.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`); const at = svg.closest('.atlas'); if (at) { at.style.setProperty('--u', (w / A.W).toFixed(3)); at.dataset.z = w < A.W / 2.6 ? '3' : w < A.W / 1.5 ? '2' : '1'; } }
+  }
+  function atlasZoomAt(svg, k, cx, cy) {
+    const A = atlasGeo(), v = atlasVB(A), nw = clamp(v.w * k, A.W / 6, A.W * 1.2), nh = nw * atlasRatio(A);
+    atlasSetVB(svg, { x: cx - (cx - v.x) * nw / v.w, y: cy - (cy - v.y) * nh / v.h, w: nw, h: nh, keep: true });
+  }
+  function atlasFocus(lon, lat, zoomW) {
+    const A = atlasGeo(), [x, y] = A.P(lon, lat), v = atlasVB(A), w = zoomW ? Math.min(v.w, zoomW) : v.w, h = w * atlasRatio(A);
+    ui.mapVB = { x: x - w / 2, y: y - h / 2, w, h };
+  }
+  function svgPoint(svg, e) { const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY; const m = svg.getScreenCTM(); return m ? pt.matrixTransform(m.inverse()) : { x: 0, y: 0 }; }
+  function bindAtlas() {
+    const svg = app.querySelector('.atlas-svg'); if (!svg) return;
+    const A = atlasGeo(), at = svg.closest('.atlas'), v = atlasVB(A);
+    const hd = app.querySelector('header.band'); if (hd) document.documentElement.style.setProperty('--hdr', hd.offsetHeight + 'px');
+    at.dataset.z = v.w < A.W / 2.6 ? '3' : v.w < A.W / 1.5 ? '2' : '1';
+    svg.addEventListener('wheel', e => { e.preventDefault(); const p = svgPoint(svg, e); atlasZoomAt(svg, e.deltaY > 0 ? 1.15 : 1 / 1.15, p.x, p.y); }, { passive: false });
+    svg.addEventListener('pointerdown', e => { if (e.button !== 0) return; atlasDrag = { x: e.clientX, y: e.clientY, vb: { ...atlasVB(A) }, moved: false }; });
+    // info-bulles
+    at.addEventListener('mousemove', e => {
+      const el = e.target.closest('[data-tip]');
+      if (!el || !at.contains(el)) { if (atlasTip) atlasTip.hidden = true; return; }
+      if (!atlasTip) { atlasTip = document.createElement('div'); atlasTip.className = 'atl-tip'; document.body.appendChild(atlasTip); }
+      const lines = el.dataset.tip.split('|');
+      atlasTip.innerHTML = `<b>${esc(lines[0])}</b>${lines.slice(1).map(l => `<span>${esc(l)}</span>`).join('')}`;
+      atlasTip.hidden = false;
+      const w = atlasTip.offsetWidth, h = atlasTip.offsetHeight;
+      atlasTip.style.left = Math.min(window.innerWidth - w - 8, e.clientX + 14) + 'px'; atlasTip.style.top = Math.max(8, e.clientY - h - 12) + 'px';
+    });
+    at.addEventListener('mouseleave', () => { if (atlasTip) atlasTip.hidden = true; });
+  }
+  let atlasDrag = null;
+  window.addEventListener('pointermove', e => {
+    const drag = atlasDrag; if (!drag) return; const svg = app.querySelector('.atlas-svg'); if (!svg) { atlasDrag = null; return; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+    drag.moved = true; svg.classList.add('dragging');
+    const r = svg.getBoundingClientRect(), k = Math.max(drag.vb.w / r.width, drag.vb.h / r.height);
+    atlasSetVB(svg, { x: drag.vb.x - dx * k, y: drag.vb.y - dy * k, w: drag.vb.w, h: drag.vb.h, keep: true });
+  });
+  window.addEventListener('pointerup', () => { if (atlasDrag && atlasDrag.moved) { atlasDragged = true; setTimeout(() => { atlasDragged = false; }, 0); const svg = app.querySelector('.atlas-svg'); if (svg) svg.classList.remove('dragging'); } atlasDrag = null; });
+  document.addEventListener('click', e => { if (atlasDragged) { e.stopPropagation(); e.preventDefault(); atlasDragged = false; } }, true);
+  let replayTimer = null;
+  function replayStart() {
+    const items = (S.mapEv || []).filter(e => e.turn === S.turn - 1).slice(0, 6).reverse();
+    if (!items.length) return;
+    ui.replay = { items, i: 0 }; atlasFocus(items[0].lon, items[0].lat);
+    clearTimeout(replayTimer); replayTimer = setTimeout(replayTick, 3200);
+  }
+  function replayTick() {
+    if (!ui.replay) return;
+    if (ui.modals.length || ui.view !== 'pays') { replayTimer = setTimeout(replayTick, 900); return; }
+    ui.replay.i++;
+    if (ui.replay.i >= ui.replay.items.length) ui.replay = null; else { const it = ui.replay.items[ui.replay.i]; atlasFocus(it.lon, it.lat); }
+    render();
+    if (ui.replay) replayTimer = setTimeout(replayTick, 3200);
   }
   function renderToast() {
     let el = document.getElementById('toast');
@@ -2787,6 +3129,7 @@
     if (r.primary) ui.modals.push({ type: 'primary', result: r.primary });
     if (S.gameOver) ui.modals.push({ type: 'gameover' });
     announceAchievements(r.newAchievements);
+    if (ui.view === 'pays' && (ui.paysTab || 'carte') === 'carte') replayStart();
     save(); render();
   }
   function storedAch() { try { return JSON.parse(localStorage.getItem(ACH_KEY) || '{}'); } catch (e) { return {}; } }
@@ -2897,9 +3240,26 @@
       case 'pays-tab': ui.paysTab = id; break;
       case 'terr-layer': ui.terrLayer = id; break;
       case 'terr-metric': ui.terrMetric = id; break;
-      case 'invest-city': ui.investCity = id; break;
+      case 'invest-city': ui.investCity = id; ui.mapSel = { t: 'offer' }; ui.atlasLayer = 'economie'; break;
+      case 'atlas-layer': ui.atlasLayer = id; ui.mapSel = null; ui.mapPanel = null; break;
+      case 'map-sel': {
+        const t0 = el.dataset.t;
+        if (ui.build && ui.build.type && t0 === 'city') { const B0 = M.BUILD[ui.build.type]; if (!ui.build.a || (!B0.link && ui.build.a)) ui.build = { type: ui.build.type, a: id }; else if (B0.link && !ui.build.b) ui.build.b = id; else ui.build = { type: ui.build.type, a: id }; break; }
+        ui.mapSel = { t: t0, id }; ui.mapPanel = null; break; }
+      case 'map-clear': ui.mapSel = null; ui.mapPanel = null; ui.build = null; break;
+      case 'map-panel': ui.mapPanel = ui.mapPanel === id ? null : id; ui.build = null; ui.mapSel = null; break;
+      case 'map-build': ui.build = ui.build ? null : {}; ui.mapPanel = null; ui.mapSel = null; if (ui.build) ui.atlasLayer = ui.atlasLayer === 'politique' ? 'transports' : ui.atlasLayer; break;
+      case 'build-type': ui.build = { type: id || null }; if (id === 'digue') ui.atlasLayer = 'climat'; break;
+      case 'build-here': ui.build = { type: id, a: el.dataset.c }; ui.mapSel = null; if (id === 'digue') ui.atlasLayer = 'climat'; break;
+      case 'build-go': { const b = ui.build || {}; const r = M.buildLaunch(S, b.type, b.a, b.b); if (r && r.error) toast(r.error); else if (r && r.ok) { toast('Chantier lancé.'); ui.build = null; ui.mapSel = { t: 'build', id: r.id }; } save(); break; }
+      case 'map-zoom': { const A = atlasGeo(), v = atlasVB(A); if (id === 'reset') ui.mapVB = null; else { const k = id === 'in' ? 1 / 1.4 : 1.4; atlasZoomAt(null, k, v.x + v.w / 2, v.y + v.h / 2); } break; }
+      case 'map-poll': ui.pollOpen = !ui.pollOpen; break;
+      case 'map-focus': atlasFocus(+el.dataset.lon, +el.dataset.lat, atlasGeo().W / 2.2); break;
+      case 'hot-go': { const h = atlasHot(M.territoryStats(S), M.buildStats(S))[+el.dataset.i]; if (!h) break; if (h.act) { ui.sheet = { type: 'policy', id: h.id }; break; } if (h.layer) ui.atlasLayer = h.layer; ui.mapPanel = null; ui.mapSel = h.sel; const fc = h.focus ? M.geoOf().cities.find(c => c.id === h.focus) : h.sel && h.sel.t === 'city' ? M.geoOf().cities.find(c => c.id === h.sel.id) : null; if (fc) atlasFocus(fc.lon, fc.lat, atlasGeo().W / 2); break; }
+      case 'replay-next': clearTimeout(replayTimer); replayTick(); return;
+      case 'replay-stop': clearTimeout(replayTimer); ui.replay = null; break;
       case 'invest-aid': ui.investAid = +id; break;
-      case 'invest-open': ui.view = 'pays'; ui.paysTab = 'carte'; ui.terrLayer = 'entreprises'; break;
+      case 'invest-open': ui.view = 'pays'; ui.paysTab = 'carte'; ui.atlasLayer = 'economie'; ui.mapSel = { t: 'offer' }; break;
       case 'invest-go': { const r = M.investChoose(S, id, ui.investAid ?? 0.5); if (r && r.error) toast(r.error); else if (r && r.ok) toast(r.won ? 'L’investisseur a choisi votre site !' : 'L’investisseur est parti ailleurs.'); ui.investCity = null; save(); break; }
       case 'fam-edit': ui.famEdit = !ui.famEdit; break;
       case 'fam-look': M.famSetLook(S, id, el.dataset.v); save(); break;
