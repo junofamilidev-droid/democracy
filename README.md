@@ -151,6 +151,8 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
 - **Le Conseil de l’Union** : un texte passe avec 15 États sur 27 représentant 65 % de la population, puis doit être
   approuvé par le Parlement européen. Vous votez face à l’Allemagne, l’Italie, l’Espagne (ou la France) et à trois blocs
   d’États (pays frugaux, Europe centrale et orientale, Benelux et Méditerranée).
+- **Une trentaine de textes européens** (Mercosur, réarmement, pacte migratoire, IA, euro numérique, union des marchés
+  de capitaux…) ; un texte rejeté peut revenir trois ans plus tard.
 - **Six choix au Conseil** : voter pour, contre, s’abstenir, proposer une version allégée (effets divisés par deux,
   plus de chances d’adoption), voter pour avec une dérogation pour votre pays (30 % des effets, relation avec l’Union
   dégradée), ou demander un report d’un an. Chaque choix affiche ce qu’il change pour vous.
@@ -199,6 +201,13 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
 - **Le mix électrique** : nucléaire, hydraulique, éolien, solaire, biomasse, gaz, charbon et importations, avec son
   évolution depuis le début du mandat. Un résumé figure sur le plateau (domaine Écologie), le détail dans les fiches
   Nucléaire et Renouvelables.
+- **Les acteurs de la société civile** ont chacun leur fiche : ce qui fait leur humeur, comment les apaiser, ce
+  qu’ils font quand ils sont à bout ou satisfaits. Leur colère s’estompe avec le temps : une réforme pèse surtout
+  les premières années.
+- **Les pénuries de main-d’œuvre** se résorbent quand elles durent : les entreprises augmentent les salaires,
+  forment en interne et automatisent.
+- **Un tableau de bord de l’énergie** (couche Énergie de la carte) : approvisionnement, prix, climat, parc nucléaire,
+  et les actions possibles avec leur coût et leur délai.
 - **La course à l’IA** (onglet Entreprises) : un indice compare votre pays aux États-Unis, à la Chine, au Royaume-Uni,
   à vos voisins européens et aux autres puissances ; il dépend de l’électricité et des centres de données, des
   talents, de la recherche, de vos champions du numérique et de la diffusion dans les entreprises. Chaque pilier

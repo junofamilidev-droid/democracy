@@ -1863,11 +1863,16 @@
     s.budgetSession = false;
     if (s.turn % 12 === 0) senateRenew(s, report);
     if (s.turn % 4 === 3 && !s.gameOver) { s.budgetSession = true; s.budgetLaw = { draft: { ...s.catFactor }, req: budgetRequests(s), year: START_YEAR + Math.floor(s.turn / 4) + 1 }; report.budgetLaw = true; }
-    if (s.turn % 4 === 1 && !s.gameOver) { const left = EU_PROPOSALS.filter(p => !(s.euVoted || []).includes(p.id)); if (left.length) { s.euCouncil = s.eu && euPresiding(s) && left.length > 1 ? { pres: true, pick: euAgenda(s, left) } : { pid: euCommissionPick(s, left) }; report.euCouncil = true; } }
+    if (s.turn % 4 === 1 && !s.gameOver) { const left = EU_PROPOSALS.filter(p => !(s.euLaws || {})[p.id] && s.turn - ((s.euVotedAt || {})[p.id] ?? -99) >= 12); if (left.length) { s.euCouncil = s.eu && euPresiding(s) && left.length > 1 ? { pres: true, pick: euAgenda(s, left) } : { pid: euCommissionPick(s, left) }; report.euCouncil = true; } }
     if (s.eu && !s.forecast && !s.gameOver) euTurn(s, report);
     if (s.geo && !s.forecast && !s.gameOver) geoTurn(s, report);
     if (s.loc && !s.forecast && !s.gameOver) locTurn(s, report);
     if (s.ai && !s.gameOver) aiTurn(s, report);
+    { // les entreprises s'adaptent aux pénuries : salaires, formation interne, automatisation
+      const a0 = s.labAdapt || 0, st = sectorStats(s), raw = a0 < 1 ? st.tight / (1 - a0) : st.tight;
+      s.labAdapt = raw > 0.15 ? Math.min(0.6, a0 + 0.035) : Math.max(0, a0 - 0.02);
+      if (!s.forecast && a0 < 0.3 && s.labAdapt >= 0.3) log(s, 'info', 'Marché du travail : face aux pénuries, les entreprises augmentent les salaires, forment en interne et automatisent. Les tensions commencent à se résorber.');
+    }
     if (s.net && !s.gameOver) { netTurn(s, report); buildsTurn(s, report); if (!s.forecast) { investTurn(s, report); needsTurn(s); if (s.turn % 4 === 0) migrationsYear(s); } }
     if (s.fam && !s.forecast && !s.gameOver) famTurn(s, report);
     report.deltaPoll = s.poll - before.poll;
@@ -2730,7 +2735,7 @@
     const u = clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3);
     const lfF = laborFactor(s);
     // plus d'actifs (naissances d'hier, immigration, départ plus tardif) : les pénuries reculent
-    const tight = clamp((0.072 - u) / 0.03 - 4 * (lfF - 1), 0, 1.5);
+    const tight = clamp((0.072 - u) / 0.03 - 4 * (lfF - 1), 0, 1.5) * (1 - (s.labAdapt || 0));
     const j0 = SECTORS.reduce((a, x) => a + x.jobs, 0);
     const lf = j0 / (1 - (s.u0 ?? 0.075)) * lfF;
     const total = lf * (1 - u);
@@ -2742,7 +2747,7 @@
     });
     const sv = rows.find(r => r.id === 'services');
     sv.jobs = Math.max(sv.jobs0 * 0.6, total - rows.filter(r => r !== sv).reduce((a, r) => a + r.jobs, 0));
-    rows.forEach(r => { r.level = r.shortage < 0.015 ? 'facile' : r.shortage < 0.05 ? 'tendu' : 'penurie'; });
+    rows.forEach(r => { r.level = r.shortage < 0.02 ? 'facile' : r.shortage < 0.065 ? 'tendu' : 'penurie'; });
     return { rows, u, tight, total, lf, lfF };
   }
   function regionEco(s, ss) {
@@ -2978,9 +2983,9 @@
   // ce que chaque acteur pense de votre politique, chiffré
   function actorParts(s, A) {
     const st = s.indStart || {}, out = [];
-    Object.entries(A.pol || {}).forEach(([id, w]) => { const v = w * (s.pol[id] - POL[id].start) * 2.5; if (Math.abs(v) > 0.005) out.push({ label: POL[id].name, id, value: v }); });
+    Object.entries(A.pol || {}).forEach(([id, w]) => { const ref = (s.polRef || {})[id] ?? POL[id].start, v = w * (0.35 * (s.pol[id] - POL[id].start) + 0.65 * (s.pol[id] - ref)) * 2.5; if (Math.abs(v) > 0.005) out.push({ label: POL[id].name, id, value: v }); });
     Object.entries(A.lev || {}).forEach(([id, w]) => { const l = LEV[id]; if (!l || !s.levEff) return; const v = w * (s.levEff[id] - l.start); if (Math.abs(v) > 0.005) out.push({ label: l.name, id: l.host, value: v }); });
-    Object.entries(A.ind || {}).forEach(([k, w]) => { const v = w * (s.ind[k] - (st[k] ?? IND[k].start)) * 3; if (Math.abs(v) > 0.005) out.push({ label: IND[k].name, ind: k, value: v }); });
+    Object.entries(A.ind || {}).forEach(([k, w]) => { const v = w * (s.ind[k] - (st[k] ?? IND[k].start)) * 1.8; if (Math.abs(v) > 0.005) out.push({ label: IND[k].name, ind: k, value: v }); });
     if (A.emissions && s.emRatio0) { const v = -A.emissions * (emRatio(s) - s.emRatio0); if (Math.abs(v) > 0.005) out.push({ label: 'Émissions au regard de la trajectoire', value: v }); }
     if (A.rural && s.u0 !== undefined) { const v = A.rural * (ruralSvc(s) - 1); if (Math.abs(v) > 0.005) out.push({ label: 'Services publics des territoires ruraux', value: v }); }
     return out;
@@ -4644,7 +4649,7 @@
     const council = pop / tot >= 0.65 && st >= 15;
     const parl = council && (!E || rand(s) < f.ep);
     const adopted = council && parl;
-    s.euVoted = s.euVoted || []; s.euVoted.push(P.id);
+    s.euVoted = s.euVoted || []; s.euVoted.push(P.id); (s.euVotedAt = s.euVotedAt || {})[P.id] = s.turn;
     if (adopted) {
       (s.euLaws = s.euLaws || {})[P.id] = s.turn; (s.euLawK = s.euLawK || {})[P.id] = kk;
       Object.entries(P.rel || {}).forEach(([k, v]) => { s.rel[k] = clamp(s.rel[k] + v * kk, 0, 1); });
@@ -5480,7 +5485,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, paysPending, ssPreview, aiStats, euPostpone, euK, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, paysPending, ssPreview, aiStats, euPostpone, euK, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

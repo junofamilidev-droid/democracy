@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v45';
+  const SAVE_KEY = 'mandat-save-v46';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -246,13 +246,13 @@
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
         ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
         ${(S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="protectionnisme">${I('exportations')}<span>Guerre commerciale : ${esc(D.POWERS.find(p => p.id === x.power).name)}</span></button>`).join('')}
-        ${M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').map(a => `<button class="sit-chip bad" data-action="view" data-id="opinion">${I(a.icon)}<span>${esc(a.act.name)}</span></button>`).join('')}
+        ${M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').map(a => `<button class="sit-chip bad" data-action="open-actor" data-id="${a.id}" title="${esc(a.name)} : pourquoi, et comment les apaiser">${I(a.icon)}<span>${esc(a.act.name)} · ${esc(a.short.toLowerCase())}</span></button>`).join('')}
         ${M.firmStats(S).filter(c => c.ev && !c.dead).map(c => `<button class="sit-chip bad" data-action="open-firm" data-id="${c.id}">${I('industrie')}<span>${esc(c.name)} : ${EV_NAME[c.ev.kind].toLowerCase()}</span></button>`).join('')}
-        ${S.court ? `<button class="sit-chip ${S.court.stage === 'condamne' ? 'bad' : 'warn'}" data-action="view" data-id="opinion">${I('justice')}<span>${S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours'}</span></button>` : ''}
+        ${S.court ? `<button class="sit-chip ${S.court.stage === 'condamne' ? 'bad' : 'warn'}" data-action="open-actor" data-id="ong">${I('justice')}<span>${S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours'}</span></button>` : ''}
         ${M.sectorStats(S).rows.filter(r => r.level === 'penurie').map(r => `<button class="sit-chip warn" data-action="open-sector" data-id="${r.id}">${I('emploi')}<span>Pénurie de bras : ${esc(r.short.toLowerCase())}</span></button>`).join('')}
         ${use >= 0.9 ? `<button class="sit-chip ${use > 1 ? 'bad' : 'warn'}" data-action="open-stat" data-id="secteurs.absorption" title="Part de la capacité du bâtiment et des travaux publics prise par vos investissements">${I('infrastructures')}<span>${use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins'} : ${pct(use)}</span></button>` : ''}
         ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
-        ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : ${pct(x.state)}</span></button>`).join('')}
+        ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : moyens à ${pct(x.state)} du niveau de départ</span></button>`).join('')}
         ${M.projectsStats(S).filter(x => (x.prop && !x.p) || (x.p && ['debat', 'financement'].includes(x.p.state))).map(x => `<button class="sit-chip warn" data-action="open-policy" data-id="${x.g.host}">${I('infrastructures')}<span>${x.p ? (x.p.state === 'debat' ? 'Débat public' : 'Financement à décider') : 'Projet proposé'} : ${esc(x.g.name)}</span></button>`).join('')}
         ${sits.map(s => `<button class="sit-chip ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}" data-key="sit:${s.id}">${I(s.bad ? 'alert' : 'star')}<span>${esc(s.name)}</span></button>`).join('')}
         ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${esc(M.fmtPol(S.referendum.pid, S.referendum.from))} → ${esc(M.fmtPol(S.referendum.pid, S.referendum.to))}</span></button>` : ''}
@@ -1070,10 +1070,56 @@
       <div class="cand-list">${list.map(c => `<div class="cand">${avatar(c)}<div style="min-width:0"><b>${esc(c.name)}</b>${gauge('Compétence', c.comp)}${gauge('Loyauté', Math.min(1, c.loyalty + 0.15))}<p class="small muted">Proche des ${c.sympathy.map(g => esc(M.GRP[g].name)).join(', ')}</p></div>
         <button class="btn sm primary" data-action="appoint" data-cat="${cat}" data-id="${c.id}" ${S.capital < M.RESHUFFLE_COST ? 'disabled' : ''}>Nommer</button></div>`).join('')}</div>`;
   }
+  // ------------------------------------------------------------------ fiche d'un acteur de la société civile
+  function actorSheet(id) {
+    const a = M.actorStats(S).find(x => x.id === id), A = D.ACTORS.find(x => x.id === id); if (!a || !A) return '';
+    const w = moodWord(a.m), parts = M.actorParts ? M.actorParts(S, A) : [...a.grief, ...a.likes];
+    const sorted = [...parts].sort((x, y) => x.value - y.value);
+    const wants = Object.entries(A.pol || {}).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 5);
+    const lev = Object.entries(A.lev || {}).filter(([k]) => M.LEV[k]).slice(0, 3);
+    const extra = id === 'elus' ? `<li>${I('map')}<span><b>Satisfaire les attentes des régions</b> : un hôpital, une ligne, une usine là où elles sont demandées.</span><button class="btn sm" data-action="view" data-id="pays">Carte</button></li>`
+      : id === 'ong' ? `<li>${I('climat')}<span><b>Tenir la trajectoire d’émissions</b> : taxe carbone, transports, rénovation, énergies propres.</span><button class="btn sm" data-action="open-policy" data-id="taxe_carbone">Taxe carbone</button></li>` : '';
+    return `<div class="sheet-head"><span class="sheet-icon">${I(a.icon)}</span><div><div class="label">Société civile</div><h2>${esc(A.name)}</h2><p class="small muted">Ils jugent vos choix, pèsent sur les députés qui les écoutent${A.senate ? ' et sur le Sénat' : ''}, et passent à l’action quand ils sont à bout.</p></div></div>
+      <div class="facts"><div><span class="label">Humeur</span><b class="${w[1]}">${w[0]}</b><small>${a.m >= 0 ? '+' : '−'}${nf0.format(Math.abs(a.m) * 100)} sur une échelle de −100 à +100</small></div>
+        <div><span class="label">Force</span><b>${pct(a.str)}</b><small>leur capacité à mobiliser</small></div>
+        <div><span class="label">En ce moment</span><b class="${a.act ? (a.act.kind === 'low' ? 'bad' : 'good') : ''}">${a.act ? esc(a.act.name) : 'rien de particulier'}</b><small>${a.act ? `jusqu’en ${M.quarterLabel(a.act.until)}` : 'ils observent'}</small></div></div>
+      ${a.act ? `<p class="small ${a.act.kind === 'low' ? 'bad' : 'good'}">${esc((a.act.kind === 'low' ? A.low : A.high).text)}</p>` : ''}
+      <div class="label">Ce qui fait leur humeur</div>
+      ${sorted.length ? `<div class="act-parts">${sorted.map(p => `<div class="act-p"><span>${esc(p.label)}</span><span class="dbar"><i class="${p.value >= 0 ? 'pos' : 'neg'}" style="${p.value >= 0 ? 'left:50%' : 'right:50%'};width:${Math.min(1, Math.abs(p.value) / 0.4) * 50}%"></i></span><b class="num ${p.value >= 0 ? 'good' : 'bad'}">${p.value >= 0 ? '+' : '−'}${nf0.format(Math.abs(p.value) * 100)}</b>${p.id && M.POL[p.id] ? `<button class="btn sm" data-action="open-policy" data-id="${p.id}">Voir</button>` : '<span></span>'}</div>`).join('')}</div>` : '<p class="small muted">Rien ne les fâche ni ne les réjouit particulièrement.</p>'}
+      <p class="small muted">Leur colère s’estompe avec le temps : une réforme pèse surtout les premières années, puis ils s’y habituent en partie.</p>
+      <div class="label">Comment les apaiser</div>
+      <ul class="clean act-how">${wants.map(([pid, wt]) => `<li>${I(pid)}<span><b>${wt > 0 ? 'Augmenter' : 'Réduire'} : ${esc(M.POL[pid].name)}</b> (aujourd’hui ${esc(M.fmtPol(pid, S.pol[pid]))})</span><button class="btn sm" data-action="open-policy" data-id="${pid}">Régler</button></li>`).join('')}
+        ${lev.map(([k, wt]) => `<li>${I(M.LEV[k].host)}<span><b>${wt > 0 ? 'Augmenter' : 'Réduire'} : ${esc(M.LEV[k].name)}</b></span><button class="btn sm" data-action="open-policy" data-id="${M.LEV[k].host}">Régler</button></li>`).join('')}${extra}</ul>
+      <div class="cols2"><div class="act-cons bad"><b>${I('alert')} À bout : ${esc(A.low.name)}</b><small>${esc(A.low.text)}</small></div><div class="act-cons good"><b>${I('star')} Satisfaits : ${esc(A.high.name)}</b><small>${esc(A.high.text)}</small></div></div>`;
+  }
+  // ------------------------------------------------------------------ tableau de bord de l'énergie (couche Énergie de la carte)
+  function energyPanel(wrap) {
+    const P = M.physStats(S); if (!P) return '';
+    const mix = M.energyMix(S), low = mix.filter(x => ['nuc', 'hydro', 'eol', 'sol', 'bio'].includes(x.id)).reduce((a, x) => a + x.share, 0), imp = mix.find(x => x.id === 'imp').share;
+    const closing = P.fleet.filter(r => r.yearsLeft <= M.turnsLeft(S) / 4 && r.size === 1).length;
+    const st = (ok, warn, txt) => `<span class="en-st ${ok ? 'good' : warn ? 'warn' : 'bad'}">${ok ? I('check') : I('alert')}${txt}</span>`;
+    const eol = M.BUILD.eolien;
+    return wrap('Votre électricité', 'Tableau de bord de l’énergie', `
+      <div class="mix-bar">${mix.filter(x => x.share > 0.002).map(x => `<i style="width:${x.share * 100}%;background:${x.color}" title="${esc(x.name)} : ${pct(x.share)}"></i>`).join('')}</div>
+      <div class="en-sts">
+        ${st(P.margin >= 0.05, P.margin >= 0, `<b>Approvisionnement</b> ${P.margin >= 0.05 ? 'assuré' : P.margin >= 0 ? 'tendu' : 'coupures probables cet hiver'} · marge ${P.margin >= 0 ? '+' : '−'}${nf0.format(Math.abs(P.margin) * 100)} %`)}
+        ${st(P.price.value <= P.price0 + 3, P.price.value <= P.price0 + 12, `<b>Prix</b> ${nf0.format(P.price.value)} €/MWh (${nf0.format(P.price0)} au départ)`)}
+        ${st(low >= 0.8, low >= 0.55, `<b>Climat</b> ${pct(low)} d’électricité bas carbone${imp > 0.005 ? ` · ${pct(imp)} importée en urgence` : ''}`)}
+        ${P.fleet.length ? st(closing === 0, closing <= 3, `<b>Parc nucléaire</b> ${P.fleet.length} réacteurs · ${closing ? closing + ' fermeront avant l’élection' : 'aucune fermeture avant l’élection'}`) : ''}
+      </div>
+      <div class="label">Ce que vous pouvez faire</div>
+      <div class="en-acts">
+        ${P.fleet.length && !P.prol ? `<button class="en-a" data-action="open-policy" data-id="nucleaire"><span class="ic">${I('nucleaire')}</span><span><b>Prolonger les réacteurs de dix ans</b><small>Évite ${closing} fermeture${closing > 1 ? 's' : ''} pendant le mandat · réglage « Prolonger les centrales », vote au Parlement</small></span></button>` : ''}
+        <button class="en-a" data-action="build-here" data-id="eolien" data-c="${M.geoOf().cities[0].id}"><span class="ic">${I('renouvelables')}</span><span><b>Construire un parc éolien ou solaire</b><small>${mdf(eol.cost * S.gdp / (S.gdp0 || S.gdp))} · ${eol.q() / 4} ans · +2 points de renouvelables, prix et marge améliorés</small></span></button>
+        <button class="en-a" data-action="open-policy" data-id="nucleaire"><span class="ic">${I('infrastructures')}</span><span><b>Lancer de nouveaux réacteurs</b><small>Grand projet de dix ans : la seule façon d’augmenter durablement le nucléaire</small></span></button>
+        <button class="en-a" data-action="open-policy" data-id="renouvelables"><span class="ic">${I('energie')}</span><span><b>Régler les objectifs du mix</b><small>Les jetons Nucléaire et Renouvelables fixent les parts visées ; le nucléaire est plafonné par les réacteurs en service (${pct(P.nucCap)} possible aujourd’hui)</small></span></button>
+      </div>
+      ${P.fleet.length ? `<div class="label">Prochaines fermetures</div><div class="en-close">${[...P.fleet].sort((x, y) => x.yearsLeft - y.yearsLeft).slice(0, 6).map(r => `<span class="${r.yearsLeft <= 2 ? 'bad' : r.yearsLeft <= 5 ? 'warn' : ''}">dans ${Math.max(0, r.yearsLeft)} an${r.yearsLeft > 1 ? 's' : ''}</span>`).join('')}</div>` : ''}`);
+  }
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1963,6 +2009,7 @@
         ${!cats.length ? '<p class="small muted">Rien d’autre à surveiller pour l’instant.</p>' : ''}`);
     }
     if (ui.atlasLayer === 'economie' && T.invest.offer && (!sel || sel.t === 'offer')) return investPanel(T, wrap);
+    if (!sel && ui.atlasLayer === 'energie') return energyPanel(wrap);
     if (!sel) return '';
     const L = M.locStats(S), re = M.regionEco(S), pl = M.poll(S), regIdx = Object.fromEntries(D.REGIONS.map((r, k) => [r.id, k]));
     const regBlock = rid => { const k = regIdx[rid], r = L ? L.regions[k] : null, x = re[k]; const nd = B.needs.filter(n => n.reg === rid);
@@ -2305,7 +2352,7 @@
   function actorsPanel() {
     const as = M.actorStats(S); if (!as.length) return '';
     return `<section class="panel"><div class="panel-head"><h3>Société civile</h3><p>Ils jugent vos réglages, pèsent sur les votes des députés qui les écoutent et passent à l’action quand ils sont à bout, ou quand ils sont satisfaits. Ils sortent renforcés quand ils obtiennent gain de cause.</p></div>
-      <div class="actors">${as.map(a => { const w = moodWord(a.m); return `<article class="actor"><div class="ac-head">${I(a.icon)}<b>${esc(a.short)}</b><span class="pill sm ${w[1]}">${w[0]}</span></div>
+      <div class="actors">${as.map(a => { const w = moodWord(a.m); return `<article class="actor"><div class="ac-head">${I(a.icon)}<b>${esc(a.short)}</b><span class="pill sm ${w[1]}">${w[0]}</span><button class="link" data-action="open-actor" data-id="${a.id}">Détails</button></div>
         <div class="ac-bars"><span class="small muted">Humeur</span><span class="dbar"><i class="${a.m >= 0 ? 'pos' : 'neg'}" style="${a.m >= 0 ? 'left:50%' : 'right:50%'};width:${Math.min(1, Math.abs(a.m)) * 50}%"></i></span><span class="small muted">Force</span><span class="meter"><i style="width:${a.str * 100}%"></i></span></div>
         ${a.act ? `<p class="small ${a.act.kind === 'low' ? 'bad' : 'good'}">${I(a.act.kind === 'low' ? 'alert' : 'star')} ${esc(a.act.name)}</p>` : ''}
         ${a.grief.length ? `<p class="small"><span class="muted">Leur reprochent :</span> ${a.grief.map(g => g.id && M.POL[g.id] ? `<button class="link" data-action="open-policy" data-id="${g.id}">${esc(g.label.toLowerCase())}</button>` : esc(g.label.toLowerCase())).join(', ')}</p>` : ''}
@@ -3378,6 +3425,7 @@
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
       case 'ent-tab': ui.entTab = id; break;
       case 'monde-tab': ui.mondeTab = id; break;
+      case 'open-actor': ui.sheet = { type: 'actor', id }; break;
       case 'pays-tab': ui.paysTab = id; break;
       case 'terr-layer': ui.terrLayer = id; break;
       case 'terr-metric': ui.terrMetric = id; break;

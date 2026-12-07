@@ -1751,3 +1751,16 @@ body.immersive .main { padding: 0; background: var(--atl-sea-b); overflow: hidde
 .ai-parts { display: grid; gap: 6px; }
 .ai-part { display: grid; grid-template-columns: 32px minmax(0, 1fr) 60px auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
 .ai-part > span:nth-child(2) { display: grid; } .ai-part small { color: var(--muted); font-size: .76rem; } .ai-pi { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--surface); } .ai-pi svg { width: 17px; height: 17px; }
+
+/* Fiche acteur, énergie */
+.act-parts { display: grid; gap: 4px; } .act-p { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(80px, 1fr) 44px 56px; gap: 8px; align-items: center; font-size: .84rem; }
+.act-how { display: grid; gap: 5px; } .act-how li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 9px; background: var(--surface-2); font-size: .85rem; } .act-how svg { width: 17px; height: 17px; }
+.act-cons { display: grid; gap: 3px; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--line); } .act-cons b { display: flex; gap: 6px; align-items: center; font-size: .86rem; } .act-cons svg { width: 15px; height: 15px; } .act-cons small { color: var(--muted); font-size: .78rem; }
+.act-cons.bad b { color: var(--bad); } .act-cons.good b { color: var(--good); }
+.ac-head .link { margin-left: auto; font-size: .76rem; }
+.en-sts { display: grid; gap: 5px; } .en-st { display: flex; gap: 8px; align-items: flex-start; padding: 7px 9px; border-radius: 9px; background: var(--surface-2); font-size: .82rem; } .en-st svg { width: 15px; height: 15px; flex: none; margin-top: 2px; }
+.en-st.good svg { color: var(--good); } .en-st.warn svg { color: var(--warn); } .en-st.bad svg { color: var(--bad); } .en-st.bad { box-shadow: inset 3px 0 0 var(--bad); }
+.en-acts { display: grid; gap: 6px; } .en-a { display: grid; grid-template-columns: 34px 1fr; gap: 10px; text-align: left; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; }
+.en-a:hover { border-color: var(--atl-panel-line); } .en-a .ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--atl-panel); border: 1px solid var(--line); } .en-a .ic svg { width: 18px; height: 18px; }
+.en-a span:nth-child(2) { display: grid; gap: 2px; } .en-a small { font-size: .76rem; color: var(--muted); }
+.en-close { display: flex; flex-wrap: wrap; gap: 5px; } .en-close span { font: 600 .74rem var(--font-data); padding: 3px 8px; border-radius: 99px; background: var(--surface-2); } .en-close .bad { background: var(--bad-soft); color: var(--bad); } .en-close .warn { background: var(--warn-soft); color: var(--warn); }
