@@ -3642,7 +3642,7 @@
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
     if (ui.sheet) { ui.sheet = null; render(); }
-    else if (ui.modals[0] && ui.modals[0].type === 'menu') { ui.modals.shift(); render(); }
+    else if (ui.modals[0] && (ui.modals[0].type === 'menu' || ui.modals[0].type === 'memo')) { ui.modals.shift(); render(); }
   });
 
   render();
