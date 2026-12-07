@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v35';
+  const SAVE_KEY = 'mandat-save-v36';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -895,6 +895,9 @@
     let body = controlsBox(id, to, levDraft);
     if (notes.length) body += `<div class="nuances">${notes.join('')}</div>`;
     if (id === 'defense' && M.geoStats(S)) { const g = M.geoStats(S); body += `<div class="sheet-block"><div class="label">Objectif de l’OTAN</div>${natoBar(g)}<p class="small">${g.gap > 0.001 ? `Pour tenir la trajectoire commune, il faudrait ${nf1.format(g.gap * 100)} pt de PIB de plus. En dessous, Washington menace vos exportations.` : 'Vous tenez la trajectoire commune vers 3,5 % du PIB en 2035.'} Jusqu’à 1,5 pt de hausse ne compte pas dans le déficit jugé par l’Union.</p></div>`; }
+    if (id === 'hopital') body += healthBlock();
+    if (id === 'nucleaire' || id === 'renouvelables') body += fleetBlock();
+    if (id === 'apprentissage' || id === 'ecoles' || id === 'universites') body += eduBlock();
     body += projectsBlock(id);
     if (p.reg) {
       const lvl = to;
@@ -1633,15 +1636,16 @@
     const rows = D.REGIONS.map((rg, k) => ({ rg, k, v: pl.byRegion[k], pop: V.regionShare[k], boost: (S.regionTemp || {})[rg.id] || 0 })).sort((a, b) => b.v - a.v);
     const mode = ui.mapMode || 'vote', re = M.regionEco(S), uNat = M.econStats(S).unemployment * 100;
     const LS = M.locStats(S);
-    const MODES = { vote: ['Vote', 'part des électeurs prêts à voter pour vous'], ...(LS ? { pouvoir: ['Pouvoir local', `couleur politique du ${LS.C.title.toLowerCase()}`] } : {}), chomage: ['Chômage', 'taux de chômage (vert : sous la moyenne nationale)'], logement: ['Logement', 'prix des logements, 100 au début du mandat'], services: ['Services publics', 'état des services publics, 100 % au départ'] };
-    const vals = mode === 'pouvoir' ? D.REGIONS.map((_, k) => k) : mode === 'vote' ? pl.byRegion : re.map(x => mode === 'chomage' ? x.u : mode === 'logement' ? x.price : x.svc);
-    const mapOpt = mode === 'pouvoir' ? { color: k => LS.regions[k].partyObj.color, fmt: k => LS.regions[k].partyObj.short } : mode === 'vote' ? {} : mode === 'chomage' ? { color: v => supportColor(0.5 - (v - uNat) / 12), fmt: v => nf1.format(v) + ' %' } : mode === 'logement' ? { color: v => supportColor(0.5 - (v - 100) / 60), fmt: v => nf0.format(v) } : { color: v => supportColor(0.5 + (v - 1) * 2), fmt: v => pct(v) };
+    const MODES = { vote: ['Vote', 'part des électeurs prêts à voter pour vous'], ...(LS ? { pouvoir: ['Pouvoir local', `couleur politique du ${LS.C.title.toLowerCase()}`] } : {}), ...(M.physStats(S) ? { medecins: ['Médecins', 'médecins pour 100 000 habitants (rouge : désert médical)'] } : {}), chomage: ['Chômage', 'taux de chômage (vert : sous la moyenne nationale)'], logement: ['Logement', 'prix des logements, 100 au début du mandat'], services: ['Services publics', 'état des services publics, 100 % au départ'] };
+    const PH = mode === 'medecins' ? M.physStats(S) : null;
+    const vals = mode === 'medecins' ? PH.regions.map(r => r.density) : mode === 'pouvoir' ? D.REGIONS.map((_, k) => k) : mode === 'vote' ? pl.byRegion : re.map(x => mode === 'chomage' ? x.u : mode === 'logement' ? x.price : x.svc);
+    const mapOpt = mode === 'medecins' ? { color: v => supportColor(0.5 + (v / PH.density0 - 0.85) * 1.6), fmt: v => nf0.format(v) } : mode === 'pouvoir' ? { color: k => LS.regions[k].partyObj.color, fmt: k => LS.regions[k].partyObj.short } : mode === 'vote' ? {} : mode === 'chomage' ? { color: v => supportColor(0.5 - (v - uNat) / 12), fmt: v => nf1.format(v) + ' %' } : mode === 'logement' ? { color: v => supportColor(0.5 - (v - 100) / 60), fmt: v => nf0.format(v) } : { color: v => supportColor(0.5 + (v - 1) * 2), fmt: v => pct(v) };
     return `<div class="page"><div class="cols">
       <section class="panel"><div class="panel-head"><h3>Le pays, région par région</h3><p>Couleur : ${MODES[mode][1]}. Cliquez sur une région.</p></div>
         <div class="seg-row">${Object.entries(MODES).map(([k, m]) => `<button class="seg-b ${k === mode ? 'on' : ''}" data-action="map-mode" data-id="${k}">${m[0]}</button>`).join('')}</div>
         ${hexMap(vals, mapOpt)}
         ${mode === 'pouvoir' ? `<div class="legend">${[...new Set(LS.regions.map(x => x.party))].map(pid => `<span><i style="background:${M.party(S, pid).color}"></i>${esc(M.party(S, pid).short)}${pid === S.partyId ? ' (vous)' : (S.coalition || []).includes(pid) ? ' (allié)' : ''}</span>`).join('')}</div>` : ''}
-        <div class="legend" ${mode === 'pouvoir' ? 'hidden' : ''}>${(mode === 'vote' ? ['Hostile', 'Plutôt contre', 'Plutôt pour', 'Acquise'] : mode === 'chomage' ? ['Chômage très au-dessus', 'Au-dessus de la moyenne', 'En dessous', 'Très en dessous'] : mode === 'logement' ? ['Très chers', 'Plus chers', 'Moins chers', 'Bien moins chers'] : ['Très dégradés', 'Dégradés', 'Améliorés', 'Nettement améliorés']).map((l, i) => `<span><i style="background:${supportColor([0.3, 0.45, 0.55, 0.7][i])}"></i>${l}</span>`).join('')}</div>
+        <div class="legend" ${mode === 'pouvoir' || mode === 'medecins' ? 'hidden' : ''}>${(mode === 'vote' ? ['Hostile', 'Plutôt contre', 'Plutôt pour', 'Acquise'] : mode === 'chomage' ? ['Chômage très au-dessus', 'Au-dessus de la moyenne', 'En dessous', 'Très en dessous'] : mode === 'logement' ? ['Très chers', 'Plus chers', 'Moins chers', 'Bien moins chers'] : ['Très dégradés', 'Dégradés', 'Améliorés', 'Nettement améliorés']).map((l, i) => `<span><i style="background:${supportColor([0.3, 0.45, 0.55, 0.7][i])}"></i>${l}</span>`).join('')}</div>
       </section>
       <section class="panel"><div class="panel-head"><h3>Classement des régions</h3></div>
         <div class="reg-rows">${rows.map(x => `<button class="reg-row" data-action="explain-reg" data-id="${x.rg.id}"><span class="sw" style="background:${supportColor(x.v)}"></span><span><b>${esc(x.rg.name)}</b><small>${pct(x.pop)} des électeurs${x.boost > 0.005 ? ' · plan régional en cours' : ''}</small></span><span class="num ${x.v >= 0.5 ? 'good' : 'bad'}">${pct(x.v)}</span></button>`).join('')}</div>
@@ -1858,6 +1862,44 @@
       <ol class="agenda">${g.agenda.map(a => `<li class="ag-${a.kind}${a.turn === S.turn ? ' now' : ''}"><span class="ag-q">${a.turn === S.turn ? 'Ce trimestre' : M.quarterLabel(a.turn)}</span><span class="ag-ic">${I(AG_IC[a.kind] || 'calendar')}</span><span><b>${esc(a.title)}</b><small>${esc(a.desc)}</small></span></li>`).join('')}</ol>
       ${ev.length ? `<div class="ag-done">${ev.map(E => `<span class="pill ${E.state === 'succes' ? 'good' : E.state === 'fiasco' ? 'bad' : ''}">${esc(E.short)} : ${E.state === 'succes' ? 'réussite' : E.state === 'fiasco' ? 'fiasco' : E.state === 'tenu' ? 'sommet tenu' : 'bilan mitigé'}</span>`).join('')}</div>` : ''}
     </section>`;
+  }
+  // ------------------------------------------------------------------ santé, école-emploi, parc électrique
+  function healthBlock() {
+    const P = M.physStats(S); if (!P) return '';
+    const M0 = M.LEV.medecins.start, max = Math.max(M0 * 1.6, ...P.pipe);
+    const yr = M.quarterLabel(S.turn).split(' ')[1] * 1;
+    return `<div class="sheet-block"><div class="label">Démographie médicale</div>
+      <div class="facts"><div><span class="label">Médecins</span><b>${nf0.format(P.density)}</b><small>pour 100 000 habitants (${nf0.format(P.density0)} au départ)</small></div>
+        <div><span class="label">Attente aux urgences</span><b class="${P.urgences > 5 ? 'bad' : ''}">${nf1.format(P.urgences)} h</b><small>en moyenne</small></div>
+        <div><span class="label">En désert médical</span><b class="${P.deserts > P.desert0 + 0.01 ? 'bad' : ''}">${pct(P.deserts)}</b><small>de la population</small></div></div>
+      <div class="label" style="margin-top:8px">Promotions qui sortiront de formation, année par année <small class="muted">(gris : niveau de départ, vert : plus de médecins formés)</small></div>
+      <div class="pipe">${P.pipe.map((v, i) => `<span class="pipe-c ${v > M0 + 1 ? 'up' : v < M0 - 1 ? 'down' : ''}" title="${yr + i + 1} : ${nf0.format(v)} médecins"><i style="height:${Math.round(v / max * 52)}px"></i><small>${String(yr + i + 1).slice(2)}</small></span>`).join('')}</div>
+      <p class="small muted">Un médecin met dix ans à se former : les décisions d’aujourd’hui soigneront le pays dans une décennie. À court terme, seuls l’hôpital et l’envoi de jeunes médecins dans les déserts agissent.</p>
+      <div class="chips">${P.regions.map(r => `<span class="mini-chip ${r.desert ? 'bad' : ''}">${esc(r.name)} · ${nf0.format(r.density)}${r.desert ? ' · désert' : ''}</span>`).join('')}</div></div>`;
+  }
+  function eduBlock() {
+    const P = M.physStats(S); if (!P) return '';
+    const c = P.cohNow, c0 = P.coh0, k = v => nf0.format(v * 1000) + ' 000';
+    const seg = [['pro', 'Apprentissage et voie professionnelle', 'var(--c-economie)'], ['sup', 'Études supérieures', 'var(--c-services)'], ['gen', 'Bac général puis emploi', 'var(--c-institutions)'], ['drop', 'Sans diplôme', 'var(--bad)']];
+    return `<div class="sheet-block"><div class="label">De l’école à l’emploi</div>
+      <p class="small">Chaque année, ${k(c.size)} jeunes quittent la formation initiale. Leur orientation remplit, avec quelques années de délai, les métiers en tension des filières.</p>
+      <div class="stk-bar">${seg.map(([id, n, col]) => `<i style="width:${c[id] * 100}%;background:${col}" title="${esc(n)} : ${pct(c[id])}"></i>`).join('')}</div>
+      <div class="stk-leg">${seg.map(([id, n, col]) => `<span><i style="background:${col}"></i>${esc(n)} <b>${pct(c[id])}</b>${Math.abs(c[id] - c0[id]) > 0.005 ? ` <small class="${(id === 'drop') === (c[id] > c0[id]) ? 'bad' : 'good'}">${c[id] > c0[id] ? '+' : '−'}${nf0.format(Math.abs(c[id] - c0[id]) * 100)} pt</small>` : ''}</span>`).join('')}</div>
+      <div class="kv"><span>Jeunes ni en emploi ni en formation</span><b class="num ${P.neet > 13.5 ? 'bad' : P.neet < 11.5 ? 'good' : ''}">${nf1.format(P.neet)} %</b></div>
+      <p class="small muted">L’apprentissage nourrit le bâtiment, l’industrie et l’hôtellerie ; les universités, l’ingénierie, le numérique et le soin. Les décrocheurs pèsent sur le chômage des jeunes.</p></div>`;
+  }
+  function fleetBlock() {
+    const P = M.physStats(S); if (!P) return '';
+    const pr = P.price;
+    const fleet = P.fleet.length ? `<div class="label" style="margin-top:8px">Réacteurs en service : années avant fermeture</div>
+      <div class="fleet">${P.fleet.map(r => `<span class="rx ${r.yearsLeft <= 2 ? 'bad' : r.yearsLeft <= 6 ? 'warn' : ''}" title="${r.age} ans · fermeture dans ${Math.max(0, r.yearsLeft)} an(s)${r.size > 1 ? ' · nouveau réacteur' : ''}"><i style="height:${Math.min(100, Math.max(6, r.yearsLeft * 4))}%"></i></span>`).join('')}</div>
+      <p class="small muted">${P.closedN ? `${P.closedN} réacteur${P.closedN > 1 ? 's' : ''} fermé${P.closedN > 1 ? 's' : ''} depuis le début du mandat. ` : ''}${P.prol ? 'Programme de prolongation actif : dix ans de plus pour chaque réacteur.' : 'Sans programme de prolongation, chaque réacteur ferme à la limite d’âge.'} De nouveaux réacteurs demandent un grand projet de dix ans.</p>` : '<p class="small muted">Aucun réacteur nucléaire en service : en construire demande un grand projet de dix ans.</p>';
+    return `<div class="sheet-block"><div class="label">Le parc électrique</div>
+      <div class="facts"><div><span class="label">Capacité nucléaire</span><b>${pct(P.nucCap)}</b><small>de la production possible${P.nucObj > P.nucCap + 0.01 ? ` · votre objectif (${pct(P.nucObj)}) la dépasse` : ''}</small></div>
+        <div><span class="label">Marge en hiver</span><b class="${P.margin < 0 ? 'bad' : P.margin < 0.04 ? 'warn' : 'good'}">${P.margin >= 0 ? '+' : '−'}${nf0.format(Math.abs(P.margin) * 100)} %</b><small>${P.margin < 0 ? 'coupures probables par grand froid' : 'au-delà de la pointe de consommation'}</small></div>
+        <div><span class="label">Coût de production</span><b>${nf0.format(pr.value)} €/MWh</b><small>${nf0.format(P.price0)} €/MWh au départ</small></div></div>
+      <div class="fx-list">${[...pr.parts, ['Réseau et coûts fixes', 18]].filter(p => p[1] > 0.5).map(p => `<div class="fx-row"><span>${esc(p[0])}</span><b class="num">${nf0.format(p[1])} €/MWh</b></div>`).join('')}</div>
+      ${fleet}</div>`;
   }
   function viewWorld() {
     const trade = M.tradeRel(S);

@@ -1401,3 +1401,15 @@ button.kpi:hover { border-color: var(--accent); }
 .loc-foot { display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; border-top: 1px dashed var(--line); padding-top: 6px; }
 .loc-sheet { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid var(--pc); margin: 8px 0; }
 .loc-sheet > div { display: grid; gap: 2px; } .loc-sheet small { font-size: .74rem; color: var(--muted); } .loc-sheet small.good { color: var(--good); } .loc-sheet small.bad { color: var(--bad); }
+
+/* Santé, école-emploi, parc électrique */
+.pipe { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; align-items: end; margin: 6px 0; }
+.pipe-c { position: relative; height: 70px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.pipe-c i { width: 100%; border-radius: 4px 4px 0 0; background: var(--muted); opacity: .55; }
+.pipe-c.up i { background: var(--good); opacity: 1; } .pipe-c.down i { background: var(--bad); opacity: 1; }
+.pipe-c small { font-size: .66rem; color: var(--muted); margin-top: 2px; }
+.fleet { display: flex; flex-wrap: wrap; gap: 2px; align-items: flex-end; height: 56px; margin: 6px 0; }
+.fleet .rx { width: 9px; height: 100%; display: flex; align-items: flex-end; background: var(--surface-2); border-radius: 2px; }
+.fleet .rx i { width: 100%; background: var(--good); border-radius: 2px; }
+.fleet .rx.warn i { background: var(--warn); } .fleet .rx.bad i { background: var(--bad); }
+.mini-chip.bad { color: var(--bad); border-color: var(--bad); }

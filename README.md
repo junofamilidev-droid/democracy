@@ -138,6 +138,18 @@ influence ; cliquer ouvre une fiche pour agir.
   Allemagne et en Italie). Une région amie cofinance vos plans régionaux et vos grands projets, une région hostile
   les retarde. Les dotations aux collectivités se règlent sur le plateau. En Allemagne, les gouvernements des
   Länder forment le Bundesrat ; en France, les élus locaux pèsent sur le Sénat.
+- **La santé en profondeur** : les médecins formés aujourd’hui n’exercent que dans dix ans ; la densité de médecins
+  baisse d’abord avec les départs à la retraite. Déserts médicaux par région (mode « Médecins » de la carte), attente
+  aux urgences et délais de rendez-vous en découlent. À court terme, seuls l’hôpital et l’envoi de jeunes médecins
+  dans les déserts agissent.
+- **De l’école à l’emploi** : chaque année, une cohorte de jeunes quitte la formation (apprentissage, études
+  supérieures, bac général, décrocheurs). Avec quelques années de délai, elle remplit ou non les métiers en tension des
+  filières ; les décrocheurs font monter la part de jeunes ni en emploi ni en formation.
+- **L’énergie physique** : chaque réacteur vieillit et ferme à la limite d’âge (ou dix ans plus tard avec un
+  programme de prolongation) ; en Espagne, le calendrier légal de fermeture 2027-2035 s’applique. On ne produit pas plus
+  de nucléaire que le parc ne le permet : de nouveaux réacteurs demandent un grand projet de dix ans. La marge de
+  production en hiver fait le risque de coupures, et le coût de l’électricité découle du parc (nucléaire,
+  renouvelables, gaz, importations d’urgence).
 - **Budget défendu par les ministres** : chacun réclame son enveloppe, la Cour des comptes juge l’efficacité de chaque ministère.
 - **Une seule vérité : des chiffres réels**. Le plateau montre, pour chaque domaine, ses chiffres essentiels (déficit,
   chômage, croissance, pauvreté, espérance de vie, émissions, confiance…) juste au-dessus des mesures qui agissent dessus.
