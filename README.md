@@ -11,6 +11,12 @@ La partie est sauvegardée automatiquement dans le navigateur.
 
 ## Interface
 
+**Soirées électorales animées** : législatives, européennes et régionales. Les partis arrivent un à un, l’hémicycle
+se remplit, chaque barre montre le score d’avant en pointillés et le nouveau qui se remplit, avec l’écart ; les
+régions qui basculent sont signalées. Un guide de démarrage en quatre points s’affiche au début de la première
+partie.
+
+
 L’écran principal est un **plateau** : chaque ministère est un îlot coloré rempli de jetons ronds
 (les politiques, avec un anneau qui montre leur niveau), le pays est une rangée de cadrans, et l’opinion
 reste visible dans une colonne à gauche. Survoler un élément allume en vert ou en rouge tout ce qu’il
@@ -41,6 +47,14 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   ports et lignes nouvelles rendent vos villes plus attractives.
 - **Le climat frappe des lieux précis** : crues de la Seine ou du Rhône, méga-feux des Landes, DANA de Valence,
   sécheresse andalouse… Une protection construite divise les dégâts par deux.
+- **« Que construire ? »** : un conseiller classe les chantiers possibles par efficacité. Pour chacun : les voix
+  gagnées à l’inauguration (mesurées sur le vrai sondage, au niveau national et dans chaque région), les attentes
+  satisfaites, les effets économiques, le coût total et annuel (en points de déficit) et la date d’inauguration,
+  avant ou après l’élection. Les mêmes données s’affichent avant de lancer n’importe quel chantier.
+- **De l’argent, pas de capital** : dans l’onglet Pays, chantiers, plans régionaux et aides aux investisseurs se
+  paient en milliards, ajoutés au déficit. Un plan régional par région et par an.
+- **Une pastille** sur l’onglet Pays compte les décisions qui vous attendent (investisseur, grand projet à trancher,
+  région qui s’impatiente) ; un bandeau les rappelle sur le plateau.
 - **Vivante** : les flux circulent sur les routes, les rails, les lignes électriques et les routes maritimes ;
   les villes grossissent ou maigrissent ; un halo signale celles qui souffrent. À chaque fin de trimestre, la carte
   rejoue les événements localisés. Les **points chauds** listent ce qui demande votre attention, avec une piste.
