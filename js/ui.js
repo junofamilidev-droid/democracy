@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v37';
+  const SAVE_KEY = 'mandat-save-v38';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -124,6 +124,7 @@
     { id: 'budget', name: 'Budget', icon: 'budget' },
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
+    { id: 'famille', name: 'Vie privée', icon: 'familles' },
     { id: 'pays', name: 'Pays', icon: 'map' },
     { id: 'monde', name: 'Europe et monde', icon: 'globe' }
   ];
@@ -1815,6 +1816,128 @@
       ...ds.map(d => `<button class="pw-trade good link" data-action="open-policy" data-id="${d.host}">${I('link')} ${esc(M.DEAL[d.id].name)}</button>`)];
     return bits.length ? `<div class="pw-trades">${bits.join('')}</div>` : '';
   }
+  // ------------------------------------------------------------------ portraits dessinés (vie privée)
+  const SKIN = ['#f3d6c3', '#e9bf9f', '#d5a07b', '#b57d57', '#8b5a3c', '#5c3a27'];
+  const HAIRC = ['#1d1814', '#3a2a20', '#6a4630', '#a7774a', '#d5b27a', '#9a4628'];
+  const EYEC = ['#4a3526', '#5d7d44', '#46739f', '#6b5b45'];
+  const CLOTH = ['#1f2a44', '#3b4049', '#5a2e3a', '#2f4a3a'];
+  const KIDCLOTH = ['#e07a3f', '#3f8fd1', '#3aa37a', '#c44f7a'];
+  let portraitN = 0;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  function hexMix(a, b, t) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+  function portrait(L, age, opt = {}) {
+    const id = 'pt' + (++portraitN), kid = age < 16, f = L.sex === 'f';
+    const sk = SKIN[L.skin] || SKIN[1], skD = hexMix(sk, '#3b2216', 0.28), skL = hexMix(sk, '#ffffff', 0.18);
+    const gray = clamp((age - 48) / 22, 0, 0.85);
+    const hc = hexMix(HAIRC[L.hc] || HAIRC[1], '#a9a9a9', gray), hcD = hexMix(hc, '#000000', 0.25);
+    const baby = age < 3, w = (baby ? 30 : kid ? 27 : 27 + L.face * 1.6) + (f ? 0 : 1.5), cx = 60, cy = kid ? 66 : 64;
+    const top = kid ? 30 : 26, chin = kid ? 98 : 103, jaw = f || kid ? 0.55 : 0.68;
+    const half = sgn => `${cx + sgn * w * 0.78},${top} ${cx + sgn * w},${top + 14} ${cx + sgn * w},${cy - 8} C${cx + sgn * w},${cy + 12} ${cx + sgn * (w - 3)},${cy + 24} ${cx + sgn * w * jaw},${chin - 7} C${cx + sgn * w * 0.32},${chin - 1} ${cx + sgn * 6},${chin} ${cx},${chin}`;
+    const face = `M${cx},${top} C${half(1)} C${cx - 6},${chin} ${cx - w * 0.32},${chin - 1} ${cx - w * jaw},${chin - 7} C${cx - (w - 3)},${cy + 24} ${cx - w},${cy + 12} ${cx - w},${cy - 8} C${cx - w},${top + 14} ${cx - w * 0.78},${top} ${cx},${top} Z`;
+    let g = `<defs><radialGradient id="${id}f" cx="45%" cy="40%" r="70%"><stop offset="0" stop-color="${skL}"/><stop offset=".7" stop-color="${sk}"/><stop offset="1" stop-color="${skD}"/></radialGradient>
+      <linearGradient id="${id}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hexMix(hc, '#ffffff', 0.12)}"/><stop offset="1" stop-color="${hcD}"/></linearGradient>
+      <clipPath id="${id}c"><circle cx="60" cy="70" r="66"/></clipPath></defs>`;
+    g += `<g clip-path="url(#${id}c)"><rect width="120" height="140" fill="${opt.bg || 'var(--surface-2)'}"/>`;
+    const H = baby ? (f ? 4 : 0) : L.hair % 5;
+    // cheveux de derrière (coupes longues)
+    if (f && (H === 0 || H === 3)) g += `<path d="M${cx - w - 6},${cy - 14} C${cx - w - 12},${cy + 30} ${cx - w - 6},${cy + 52} ${cx - w + 4},${cy + 60} L${cx + w - 4},${cy + 60} C${cx + w + 6},${cy + 52} ${cx + w + 12},${cy + 30} ${cx + w + 6},${cy - 14} Z" fill="url(#${id}h)"/>`;
+    if (f && H === 1) g += `<path d="M${cx - w - 5},${cy - 14} C${cx - w - 8},${cy + 14} ${cx - w - 4},${cy + 26} ${cx - w + 6},${cy + 30} L${cx + w - 6},${cy + 30} C${cx + w + 4},${cy + 26} ${cx + w + 8},${cy + 14} ${cx + w + 5},${cy - 14} Z" fill="url(#${id}h)"/>`;
+    if (f && H === 2) g += `<circle cx="${cx}" cy="${top - 4}" r="11" fill="url(#${id}h)"/>`;
+    // corps et vêtements
+    const cl = kid ? KIDCLOTH[L.clothes % 4] : CLOTH[L.clothes % 4];
+    g += `<rect x="${cx - 10}" y="${chin - 14}" width="20" height="30" fill="${skD}"/>`;
+    g += `<path d="M6,142 C8,120 26,${chin + 9} 46,${chin + 6} L74,${chin + 6} C94,${chin + 9} 112,120 114,142 Z" fill="${cl}"/>`;
+    if (!kid && !f) g += `<path d="M48,${chin + 6} L60,${chin + 24} L72,${chin + 6} Z" fill="#f4f4f2"/><path d="M58,${chin + 10} L62,${chin + 10} L64,${chin + 30} L60,${chin + 35} L56,${chin + 30} Z" fill="${['#8a2b2b', '#2b4d8a', '#3d3d3d', '#6b4a8a'][L.clothes % 4]}"/><path d="M46,${chin + 6} L57,${chin + 30} L50,${chin + 34} Z M74,${chin + 6} L63,${chin + 30} L70,${chin + 34} Z" fill="${hexMix(cl, '#000000', 0.25)}"/>`;
+    if (!kid && f) g += `<path d="M49,${chin + 6} L60,${chin + 20} L71,${chin + 6} Z" fill="${skD}"/><path d="M46,${chin + 6} L58,${chin + 26} L52,${chin + 32} Z M74,${chin + 6} L62,${chin + 26} L68,${chin + 32} Z" fill="${hexMix(cl, '#ffffff', 0.15)}"/><circle cx="60" cy="${chin + 18}" r="1.6" fill="#e9d9a8"/>`;
+    if (kid) g += `<path d="M50,${chin + 6} Q60,${chin + 13} 70,${chin + 6}" fill="none" stroke="${hexMix(cl, '#000000', 0.25)}" stroke-width="2"/>`;
+    // oreilles et visage
+    g += `<ellipse cx="${cx - w - 1}" cy="${cy}" rx="4.5" ry="7.5" fill="${sk}"/><ellipse cx="${cx + w + 1}" cy="${cy}" rx="4.5" ry="7.5" fill="${sk}"/>`;
+    g += `<path d="${face}" fill="url(#${id}f)"/>`;
+    // rides
+    if (age > 44 && !kid) { const o = clamp((age - 44) / 30, 0.15, 0.6); g += `<g fill="none" stroke="${skD}" stroke-width="0.9" stroke-linecap="round" opacity="${o}"><path d="M${cx - 12},${top + 12} Q${cx},${top + 10} ${cx + 12},${top + 12}"/><path d="M${cx - 9},${top + 16} Q${cx},${top + 14.5} ${cx + 9},${top + 16}"/><path d="M${cx - 9},${cy + 12} Q${cx - 12},${cy + 19} ${cx - 10},${cy + 25}"/><path d="M${cx + 9},${cy + 12} Q${cx + 12},${cy + 19} ${cx + 10},${cy + 25}"/>${age > 58 ? `<path d="M${cx - 16},${cy + 3} Q${cx - 11},${cy + 6} ${cx - 6},${cy + 3}"/><path d="M${cx + 16},${cy + 3} Q${cx + 11},${cy + 6} ${cx + 6},${cy + 3}"/>` : ''}</g>`; }
+    // joues
+    if (f || kid) g += `<ellipse cx="${cx - 15}" cy="${cy + 13}" rx="6" ry="3.5" fill="#e07a7a" opacity=".16"/><ellipse cx="${cx + 15}" cy="${cy + 13}" rx="6" ry="3.5" fill="#e07a7a" opacity=".16"/>`;
+    // yeux
+    const ey = cy - 2, er = kid ? 1.2 : 1;
+    [-1, 1].forEach(sg => { const ex = cx + sg * 11;
+      g += `<ellipse cx="${ex}" cy="${ey}" rx="${6.4 * er}" ry="${3.5 * er}" fill="#fbfaf6"/><circle cx="${ex}" cy="${ey + 0.3}" r="${2.9 * er}" fill="${EYEC[L.eye] || EYEC[0]}"/><circle cx="${ex}" cy="${ey + 0.3}" r="${1.35 * er}" fill="#141414"/><circle cx="${ex - 0.9}" cy="${ey - 0.8}" r="0.8" fill="#fff"/>`;
+      g += `<path d="M${ex - 6.6 * er},${ey} Q${ex},${ey - 5.2 * er} ${ex + 6.6 * er},${ey}" fill="none" stroke="${f ? '#2a1d17' : skD}" stroke-width="${f ? 1.5 : 1.1}"/>`;
+      g += `<path d="M${ex - 6 * sg - (sg > 0 ? 0 : 0)},${ey - 8.5} Q${ex},${ey - 11.5} ${ex + 7 * sg},${ey - 9}" fill="none" stroke="${hcD}" stroke-width="${f ? 1.6 : 2.6}" stroke-linecap="round"/>`; });
+    // nez et bouche
+    const nw = 3 + (L.nose || 0) * 0.9;
+    g += `<path d="M${cx - 1},${ey + 4} Q${cx - 3},${ey + 12} ${cx - nw},${ey + 15} Q${cx},${ey + 18} ${cx + nw},${ey + 15}" fill="none" stroke="${skD}" stroke-width="1.2" stroke-linecap="round" opacity=".75"/>`;
+    const my = kid ? cy + 22 : cy + 24, lip = hexMix(sk, f ? '#b8414a' : '#9c5048', f ? 0.6 : 0.4);
+    g += `<path d="M${cx - 8},${my} Q${cx - 4},${my - 3} ${cx},${my - 1.6} Q${cx + 4},${my - 3} ${cx + 8},${my} Q${cx},${my + 1.2} ${cx - 8},${my} Z" fill="${lip}"/><path d="M${cx - 8},${my} Q${cx},${my + 6} ${cx + 8},${my} Q${cx},${my + 1.6} ${cx - 8},${my} Z" fill="${hexMix(lip, '#ffffff', 0.12)}"/>`;
+    // barbe
+    if (!f && !kid && L.beard) {
+      if (L.beard === 1) g += `<path d="M${cx - w + 2},${cy + 6} C${cx - w + 2},${cy + 28} ${cx - 12},${chin} ${cx},${chin} C${cx + 12},${chin} ${cx + w - 2},${cy + 28} ${cx + w - 2},${cy + 6} C${cx + w - 6},${cy + 20} ${cx + 10},${my - 4} ${cx},${my - 4} C${cx - 10},${my - 4} ${cx - w + 6},${cy + 20} ${cx - w + 2},${cy + 6} Z" fill="${hc}" opacity=".22"/>`;
+      if (L.beard === 2) g += `<path d="M${cx - w + 1},${cy + 4} C${cx - w},${cy + 30} ${cx - 14},${chin + 4} ${cx},${chin + 4} C${cx + 14},${chin + 4} ${cx + w},${cy + 30} ${cx + w - 1},${cy + 4} C${cx + w - 6},${cy + 18} ${cx + 12},${my - 5} ${cx},${my - 5} C${cx - 12},${my - 5} ${cx - w + 6},${cy + 18} ${cx - w + 1},${cy + 4} Z M${cx - 9},${my + 0.5} Q${cx},${my + 7} ${cx + 9},${my + 0.5} Q${cx},${my + 3} ${cx - 9},${my + 0.5} Z" fill="url(#${id}h)" fill-rule="evenodd"/>`;
+      if (L.beard >= 2) g += `<path d="M${cx - 10},${my - 1.5} Q${cx},${my - 7} ${cx + 10},${my - 1.5} Q${cx},${my - 4} ${cx - 10},${my - 1.5} Z" fill="${hc}"/>`;
+    }
+    // cheveux de devant
+    const cap = (hl, side) => `M${cx - w - 3},${cy - 4} C${cx - w - 5},${top - 2} ${cx - w * 0.5},${top - 10} ${cx},${top - 10} C${cx + w * 0.5},${top - 10} ${cx + w + 5},${top - 2} ${cx + w + 3},${cy - 4} C${cx + w},${cy - 16} ${cx + w * 0.55 + side},${top + hl} ${cx + side},${top + hl - 2} C${cx - w * 0.4 + side},${top + hl} ${cx - w},${cy - 18} ${cx - w - 3},${cy - 4} Z`;
+    if (f) {
+      if (H === 4) g += `<path d="${cap(10, 6)}" fill="url(#${id}h)"/>`;
+      else g += `<path d="${cap(8, H === 3 ? -6 : 5)}" fill="url(#${id}h)"/>` + (H === 0 || H === 3 ? `<path d="M${cx - w - 3},${cy - 6} C${cx - w - 1},${cy + 14} ${cx - w + 3},${cy + 28} ${cx - w + 1},${cy + 40} L${cx - w - 6},${cy + 40} C${cx - w - 9},${cy + 20} ${cx - w - 7},${cy} ${cx - w - 3},${cy - 6} Z M${cx + w + 3},${cy - 6} C${cx + w + 1},${cy + 14} ${cx + w - 3},${cy + 28} ${cx + w - 1},${cy + 40} L${cx + w + 6},${cy + 40} C${cx + w + 9},${cy + 20} ${cx + w + 7},${cy} ${cx + w + 3},${cy - 6} Z" fill="url(#${id}h)"/>` : '');
+    } else {
+      if (H === 2) g += `<path d="M${cx - w - 3},${cy - 2} C${cx - w - 3},${cy - 16} ${cx - w + 2},${cy - 22} ${cx - w + 6},${cy - 22} L${cx - w + 4},${cy - 4} Z M${cx + w + 3},${cy - 2} C${cx + w + 3},${cy - 16} ${cx + w - 2},${cy - 22} ${cx + w - 6},${cy - 22} L${cx + w - 4},${cy - 4} Z" fill="url(#${id}h)"/><path d="M${cx - 10},${top + 4} Q${cx},${top} ${cx + 10},${top + 4}" stroke="${skL}" stroke-width="3" opacity=".5" fill="none"/>`;
+      else if (H === 4) g += `<path d="${cap(6, 0)}" fill="url(#${id}h)"/>` + Array.from({ length: 9 }, (_, i) => `<circle cx="${cx - w + 2 + i * (w * 2 - 4) / 8}" cy="${top - 4 + (i % 2) * 3}" r="5.5" fill="url(#${id}h)"/>`).join('');
+      else g += `<path d="${cap(H === 3 ? 13 : H === 1 ? 7 : 8, H === 1 ? -9 : 0)}" fill="url(#${id}h)"/>`;
+    }
+    if (L.glasses && !kid) g += `<g fill="#ffffff" fill-opacity=".1" stroke="#262626" stroke-width="1.5"><rect x="${cx - 19}" y="${ey - 6}" width="15" height="11" rx="4"/><rect x="${cx + 4}" y="${ey - 6}" width="15" height="11" rx="4"/></g><path d="M${cx - 4},${ey - 1} Q${cx},${ey - 3} ${cx + 4},${ey - 1}" stroke="#262626" stroke-width="1.4" fill="none"/>`;
+    g += `</g><circle cx="60" cy="70" r="65" fill="none" stroke="${opt.ring || 'var(--line)'}" stroke-width="${opt.ring ? 4 : 2}"/>`;
+    return `<svg class="portrait ${opt.cls || ''}" viewBox="-6 4 132 132" role="img" aria-label="${esc(opt.label || 'Portrait')}">${g}</svg>`;
+  }
+  // ------------------------------------------------------------------ vue : vie privée
+  const LOOK_OPTS = [['skin', 'Teint'], ['hair', 'Coiffure'], ['hc', 'Cheveux'], ['eye', 'Yeux'], ['face', 'Visage'], ['nose', 'Nez'], ['clothes', 'Tenue']];
+  function meter3(label, v, inv) { const cls = inv ? (v > 0.7 ? 'lv-bad' : v > 0.45 ? 'lv-mid' : 'lv-good') : lvlClass(v); return `<div class="fam-m"><span>${label}</span><span class="meter ${cls}"><i style="width:${v * 100}%"></i></span><b class="num">${Math.round(v * 100)}</b></div>`; }
+  function viewFamille() {
+    const F = M.famStats(S); if (!F) return '<div class="page"><section class="panel"><p class="small muted">Vie privée indisponible dans cette partie.</p></section></div>';
+    const me = F.me, L = me.look, sp = F.spouse, edit = !!ui.famEdit, f = L.sex === 'f';
+    const stressTxt = me.stress > 0.8 ? 'au bord de l’épuisement' : me.stress > 0.6 ? 'sous forte pression' : me.stress > 0.35 ? 'tendu mais solide' : 'serein';
+    const hero = `<section class="panel fam-hero">
+      <div class="fam-me">${portrait(L, me.age, { cls: 'xl', ring: M.party(S, S.partyId).color, label: me.name })}
+        <div><div class="label">${f ? 'La cheffe du gouvernement' : 'Le chef du gouvernement'}</div><h2>${esc(me.name)}</h2>
+          <p class="small muted">${me.age} ans · ${esc(M.party(S, S.partyId).name)} · ${stressTxt}</p>
+          ${meter3('Stress', me.stress, true)}${meter3('Santé', me.health)}${sp && sp.stage !== 'ex' ? meter3('Harmonie du couple', S.fam.harmony) : ''}
+          <div class="fam-acts"><button class="btn sm" data-action="fam-edit">${I('user')} ${edit ? 'Terminer' : 'Modifier mon apparence'}</button></div></div></div>
+      ${edit ? `<div class="fam-edit"><div class="seg-row"><button class="seg-b ${!f ? 'on' : ''}" data-action="fam-look" data-id="sex" data-v="m">Homme</button><button class="seg-b ${f ? 'on' : ''}" data-action="fam-look" data-id="sex" data-v="f">Femme</button><button class="seg-b" data-action="fam-rename">Autre prénom</button></div>
+        <div class="fam-opts">${LOOK_OPTS.map(([k, l]) => `<button class="chip" data-action="fam-look" data-id="${k}">${l} ›</button>`).join('')}<button class="chip ${L.glasses ? 'on' : ''}" data-action="fam-look" data-id="glasses">Lunettes</button>${!f ? `<button class="chip" data-action="fam-look" data-id="beard">Barbe ›</button>` : ''}</div>
+        <p class="small muted">Chaque bouton fait défiler les variantes.</p></div>` : ''}
+      <p class="small muted fam-note">Le stress monte avec les crises, les grèves et les mauvais sondages ; trop haut, il use la santé et le couple. Les choix de vie privée pèsent peu sur l’opinion, mais ils comptent.</p>
+    </section>`;
+    let couple;
+    if (!sp || sp.stage === 'ex') {
+      couple = `<section class="panel"><div class="panel-head"><h3>${sp ? 'Refaire sa vie' : 'Rencontres'}</h3><p>${sp ? `Depuis votre séparation d’avec ${esc(sp.first)}, la presse guette chacune de vos sorties.` : 'Vous êtes célibataire. Trois personnes croisées récemment vous ont marqué : à vous de choisir avec qui vous afficher.'}</p></div>
+        <div class="seg-row"><span class="small muted">Vous cherchez :</span><button class="seg-b ${S.fam.wantSex === 'f' ? 'on' : ''}" data-action="fam-want" data-id="f">une femme</button><button class="seg-b ${S.fam.wantSex === 'm' ? 'on' : ''}" data-action="fam-want" data-id="m">un homme</button></div>
+        <div class="suitors">${F.suitors.map((c, k) => `<article class="suitor">${portrait(c.look, c.age, { cls: 'lg', label: c.first })}
+          <h4>${esc(c.first)} ${esc(c.last)}</h4><small>${c.age} ans · ${esc(c.jobName)}</small>
+          <span class="pill">${esc(c.traitName)}</span>
+          <p class="small">${esc(c.jobDesc)} ${esc(c.traitDesc)}</p>
+          <button class="btn sm primary" data-action="fam-meet" data-id="${k}" ${S.capital < 1 ? 'disabled' : ''}>Faire connaissance <span class="cost">${I('capital')}1</span></button></article>`).join('')}</div></section>`;
+    } else {
+      const si = F.spouseInfo;
+      couple = `<section class="panel"><div class="panel-head"><h3>${sp.stage === 'marie' ? (sp.sex === 'f' ? 'Votre épouse' : 'Votre époux') : 'Votre couple'}</h3><p>${sp.stage === 'marie' ? `Mariés en ${M.quarterLabel(sp.wedding)}.` : `Ensemble depuis ${M.quarterLabel(sp.since)}.`}</p></div>
+        <div class="fam-spouse">${portrait(sp.look, sp.age, { cls: 'lg', label: sp.first })}
+          <div><h4>${esc(sp.first)} ${esc(sp.last)}</h4><small>${sp.age} ans · ${esc(si.jobName)} · <b>${esc(si.traitName)}</b></small>
+            <p class="small">${esc(si.jobDesc)} ${esc(si.traitDesc)}</p>
+            <div class="fam-acts">
+              ${sp.stage === 'couple' ? `<button class="btn sm primary" data-action="fam-propose" ${F.canPropose ? '' : 'disabled'} title="${F.canPropose ? '' : 'Possible après deux trimestres ensemble'}">Demander en mariage</button>` : ''}
+              <button class="btn sm" data-action="fam-public" ${F.pubWait ? 'disabled' : ''}>Apparaître ensemble en public${F.pubWait ? ` · dans ${F.pubWait} trim.` : ''}</button>
+              <label class="small"><input type="checkbox" data-action="fam-toggle" data-id="privacy" ${S.fam.privacy ? 'checked' : ''}> Protéger notre vie privée</label>
+              ${sp.stage === 'marie' ? `<label class="small"><input type="checkbox" data-action="fam-toggle" data-id="wantKids" ${S.fam.wantKids ? 'checked' : ''}> Nous voulons un enfant${F.kids.length ? ' de plus' : ''}</label>` : ''}
+            </div></div></div></section>`;
+    }
+    const kids = F.kids.length ? `<section class="panel"><div class="panel-head"><h3>Vos enfants</h3><p>Ils grandissent sous l’œil des caméras : fiertés et frasques font l’actualité.</p></div>
+      <div class="kids">${F.kids.map(k => `<article class="kid">${portrait(k.look, k.age, { cls: 'md', label: k.first })}<div><h4>${esc(k.first)}</h4><small>${k.age === 0 ? 'nouveau-né' : k.age + ' an' + (k.age > 1 ? 's' : '')}${k.adopted ? ' · adopté' + (k.sex === 'f' ? 'e' : '') : ''} · ${esc(k.traitName)}</small><p class="small muted">${esc(k.traitDesc)}</p>
+        ${k.school ? `<div class="fam-acts"><span class="small"><b>Entrée au collège</b> :</span><button class="btn sm" data-action="fam-school" data-id="${k.id}" data-v="public">Public</button><button class="btn sm" data-action="fam-school" data-id="${k.id}" data-v="prive">Privé</button></div>` : k.schoolChoice ? `<small class="muted">Collège ${k.schoolChoice === 'prive' ? 'privé' : 'public'}</small>` : ''}</div></article>`).join('')}</div></section>` : '';
+    const ev = S.fam.events.slice(0, 8);
+    return `<div class="page">${hero}
+      <div class="fam-actions panel"><div><b>Une soirée en famille</b><small>Le stress baisse, le couple et les enfants vous retrouvent. Une fois par trimestre.</small></div><button class="btn primary" data-action="fam-time" ${F.timeDone || S.capital < 1 ? 'disabled' : ''}>${F.timeDone ? 'Déjà fait ce trimestre' : 'Rentrer tôt ce soir'} <span class="cost">${I('capital')}1</span></button></div>
+      ${couple}${kids}
+      ${ev.length ? `<section class="panel"><div class="panel-head"><h3>Chronique familiale</h3></div><ul class="clean fam-log">${ev.map(e => `<li class="${e.kind}"><span class="ag-q">${M.quarterLabel(e.turn)}</span><span>${esc(e.text)}</span></li>`).join('')}</ul></section>` : ''}
+    </div>`;
+  }
   // ------------------------------------------------------------------ vue : Europe et monde
   function viewMonde() {
     const tab = ui.mondeTab || 'europe';
@@ -2124,7 +2247,7 @@
     const d = S.debate;
     const opp = S.opposition;
     const head = `<div class="tv-top"><span class="tv-live">${I('tv')} En direct</span><span>Grand débat télévisé · question ${d.i + 1} / ${d.qs.length}</span></div>
-      <div class="tv-duel"><span class="tv-c" style="--pc:${M.party(S, S.partyId).color}"><span class="avatar">VOUS</span><b>Vous</b></span><span class="tv-vs">face à</span><span class="tv-c" style="--pc:${M.party(S, opp.party).color}"><span class="avatar" style="background:${M.party(S, opp.party).color}">${esc(initials(opp.leader))}</span><b>${esc(opp.leader)}</b></span></div>`;
+      <div class="tv-duel"><span class="tv-c" style="--pc:${M.party(S, S.partyId).color}">${S.fam ? portrait(S.fam.me.look, S.fam.me.age, { cls: 'tv', ring: M.party(S, S.partyId).color }) : '<span class="avatar">VOUS</span>'}<b>${S.fam ? esc(S.fam.me.first + ' ' + S.fam.me.last) : 'Vous'}</b></span><span class="tv-vs">face à</span><span class="tv-c" style="--pc:${M.party(S, opp.party).color}"><span class="avatar" style="background:${M.party(S, opp.party).color}">${esc(initials(opp.leader))}</span><b>${esc(opp.leader)}</b></span></div>`;
     if (!d.themed) { const q = M.DEB[d.qs[d.i]]; return head + `<h2 class="tv-q">${esc(q.q)}</h2><div class="options">${q.answers.map((a, i) => `<button class="option" data-action="debate" data-i="${i}"><span class="opt-n">${I('mic')}</span><span><b>${esc(a.label)}</b></span></button>`).join('')}</div>`; }
     const q = d.qs[d.i], iss = M.ISSUE[q.issue];
     return head + `<div class="tv-theme">${I(iss.icon)} ${esc(iss.name)} <small>une des premières préoccupations des électeurs</small></div>
@@ -2404,7 +2527,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, entreprises: viewEntreprises };
+  const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, entreprises: viewEntreprises, famille: viewFamille };
   function render() {
     hideTip();
     const main = app.querySelector('.main');
@@ -2611,6 +2734,16 @@
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
       case 'ent-tab': ui.entTab = id; break;
       case 'monde-tab': ui.mondeTab = id; break;
+      case 'fam-edit': ui.famEdit = !ui.famEdit; break;
+      case 'fam-look': M.famSetLook(S, id, el.dataset.v); save(); break;
+      case 'fam-rename': M.famRename(S); save(); break;
+      case 'fam-want': M.famWant(S, id); save(); break;
+      case 'fam-meet': { const r = M.famMeet(S, +id); if (r && r.error) toast(r.error); save(); break; }
+      case 'fam-propose': { const r = M.famPropose(S); if (r && r.error) toast(r.error); else if (r && r.ok) toast(r.yes ? 'Elle a dit oui !'.replace('Elle', S.fam.spouse.sex === 'f' ? 'Elle' : 'Il') : 'Pas encore…'); save(); break; }
+      case 'fam-time': { const r = M.famTime(S); if (r && r.error) toast(r.error); else toast('Une soirée loin des dossiers : le stress retombe.'); save(); break; }
+      case 'fam-public': { const r = M.famPublic(S); if (r && r.error) toast(r.error); save(); break; }
+      case 'fam-toggle': M.famToggle(S, id); save(); break;
+      case 'fam-school': M.famSchool(S, id, el.dataset.v); save(); break;
       case 'open-mix': ui.sheet = { type: 'theme', id: 'ecologie' }; break;
       case 'prog-toggle': { const r = M.programToggle(S, id); if (r && !r.ok && r.error) toast(r.error); save(); break; }
       case 'ss-vote': { const r = M.ssVote(S, ui.ondam ?? 0.025, el.dataset.mode); if (r.error) toast(r.error); else toast(r.passed ? 'Loi de financement de la Sécurité sociale adoptée.' : 'Loi de financement rejetée.'); ui.ondam = 0.025; save(); break; }

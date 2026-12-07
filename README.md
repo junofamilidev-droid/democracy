@@ -153,6 +153,12 @@ influence ; cliquer ouvre une fiche pour agir.
 - **Le mix électrique** : nucléaire, hydraulique, éolien, solaire, biomasse, gaz, charbon et importations, avec son
   évolution depuis le début du mandat. Un résumé figure sur le plateau (domaine Écologie), le détail dans les fiches
   Nucléaire et Renouvelables.
+- **Vie privée** (onglet « Vie privée ») : votre personnage, homme ou femme, avec un portrait dessiné dont vous
+  réglez l’apparence. Célibataire au départ, vous choisissez avec qui vous afficher parmi trois personnes (portrait,
+  métier, caractère), puis le mariage, les enfants (naissance ou adoption), leurs fiertés et leurs frasques, le choix
+  du collège. Le stress monte avec les crises et les mauvais sondages ; trop haut, il use la santé (malaise) et le
+  couple (séparation). Une soirée en famille l’apaise, une apparition publique peut séduire. Les effets sur l’opinion
+  restent discrets.
 - **Budget défendu par les ministres** : chacun réclame son enveloppe, la Cour des comptes juge l’efficacité de chaque ministère.
 - **Une seule vérité : des chiffres réels**. Le plateau montre, pour chaque domaine, ses chiffres essentiels (déficit,
   chômage, croissance, pauvreté, espérance de vie, émissions, confiance…) juste au-dessus des mesures qui agissent dessus.

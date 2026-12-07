@@ -495,6 +495,7 @@
     Object.values(s.cabinet || {}).forEach(m => m.sympathy.forEach(gid => parts[gid].push({ kind: 'minister', id: m.id, label: 'Ministre : ' + m.name, value: 0.04 })));
     s.promises.forEach(pid => PROM[pid].groups.forEach(gid => parts[gid].push({ kind: 'promise', id: pid, label: 'Promesse : ' + PROM[pid].name, value: 0.06 })));
     programMoodParts(s, parts);
+    famMoodParts(s, parts);
     return parts;
   }
   function moods(s) {
@@ -1270,7 +1271,7 @@
     updateOpposition(s);
     const pl = poll(s);
     s.poll = pl.value;
-    euInit(s); geoInit(s); locInit(s); physInit(s);
+    euInit(s); geoInit(s); locInit(s); physInit(s); famInit(s);
     publishPolls(s);
     s.headlines = MEDIA.map(m => ({ media: m.id, text: `${pty(s, s.partyId).name} prend les commandes du pays`, tone: 0 }));
     log(s, 'info', `Vous prenez la tête du gouvernement au nom de ${pty(s, s.partyId).name}. Place aux négociations de coalition.`);
@@ -1851,6 +1852,7 @@
     if (s.eu && !s.forecast && !s.gameOver) euTurn(s, report);
     if (s.geo && !s.forecast && !s.gameOver) geoTurn(s, report);
     if (s.loc && !s.forecast && !s.gameOver) locTurn(s, report);
+    if (s.fam && !s.forecast && !s.gameOver) famTurn(s, report);
     report.deltaPoll = s.poll - before.poll;
     if (!s.forecast) {
       const last = s.history[s.history.length - 1];
@@ -3851,6 +3853,191 @@
       fleet: closing, closedN: P.closed, builtN: P.built, unit: P.unit, nucCap: nucCapacity(s), nucObj: s.pol.nucleaire, nucEff: s.eff.nucleaire, margin: winterMargin(s), margin0: P.margin0, price: powerPrice(s), price0: P.price0, gasCap: P.gasCap, prol };
   }
 
+  // --------------------------------------------------------------------------- vie privée : vous, votre couple, vos enfants
+  // une couche légère : stress et santé, harmonie du couple, naissances, petits événements ; effets discrets sur l'opinion
+  const F_FIRST = ['Claire', 'Sophie', 'Inès', 'Nadia', 'Camille', 'Élise', 'Léa', 'Hélène', 'Sarah', 'Julia', 'Manon', 'Chloé', 'Amira', 'Laura', 'Anna', 'Lucie', 'Émilie', 'Margaux', 'Valentina', 'Elena', 'Carmen', 'Lena', 'Sofia', 'Alice'];
+  const M_FIRST = ['Thomas', 'Julien', 'Hugo', 'Bruno', 'Olivier', 'Paul', 'Karim', 'Antoine', 'Marc', 'Lucas', 'Matteo', 'Pablo', 'Jonas', 'Louis', 'Adrien', 'Samuel', 'Nicolas', 'Léo', 'Rafael', 'Simon', 'Mathis', 'Noé'];
+  const PJOBS = [
+    { id: 'medecin', f: 'Médecin hospitalière', m: 'Médecin hospitalier', grp: { retraites: 0.01 }, desc: 'Connaît l’hôpital de l’intérieur et ne mâche pas ses mots sur les urgences.' },
+    { id: 'entreprise', f: 'Cheffe d’entreprise', m: 'Chef d’entreprise', grp: { entrepreneurs: 0.012 }, conflict: 0.05, desc: 'Une réussite qui rassure les milieux d’affaires… et intéresse les journalistes d’investigation.' },
+    { id: 'prof', f: 'Professeure des écoles', m: 'Professeur des écoles', grp: { fonctionnaires: 0.012, familles: 0.005 }, desc: 'Une vie loin des ors du pouvoir, appréciée des enseignants.' },
+    { id: 'artiste', f: 'Comédienne', m: 'Comédien', grp: { jeunes: 0.01, progressistes: 0.006 }, glam: 0.02, desc: 'Un visage connu du grand public : chaque apparition fait la une des magazines.' },
+    { id: 'avocat', f: 'Avocate', m: 'Avocat', grp: { classeMoyenne: 0.006 }, conflict: 0.02, desc: 'Plaide aux assises ; certains clients pourraient vous embarrasser.' },
+    { id: 'agri', f: 'Agricultrice', m: 'Agriculteur', grp: { ruraux: 0.014 }, desc: 'Une exploitation en zone rurale : un lien précieux avec les campagnes.' },
+    { id: 'asso', f: 'Militante associative', m: 'Militant associatif', grp: { ecologistes: 0.01, precaires: 0.006 }, desc: 'Un engagement de toujours pour le climat et contre la pauvreté ; parfois plus à gauche que vous.' },
+    { id: 'chercheur', f: 'Chercheuse', m: 'Chercheur', grp: { progressistes: 0.006, jeunes: 0.004 }, desc: 'Une sommité de la physique, plus à l’aise dans son laboratoire que sous les projecteurs.' }
+  ];
+  const PTRAITS = [
+    { id: 'discret', f: 'Discrète', m: 'Discret', desc: 'Fuit les caméras : les apparitions publiques lui pèsent.', pub: 0.4, harm: 0.01 },
+    { id: 'charisme', f: 'Charismatique', m: 'Charismatique', desc: 'Les foules l’adorent : un atout en campagne.', pub: 1.6, harm: 0 },
+    { id: 'ambition', f: 'Ambitieuse', m: 'Ambitieux', desc: 'Rêve d’un rôle public ; peut vous faire de l’ombre.', pub: 1.2, harm: -0.01, scandal: 0.03 },
+    { id: 'tendre', f: 'Attentionnée', m: 'Attentionné', desc: 'Votre meilleur soutien dans les tempêtes : le stress pèse moins.', pub: 1, harm: 0.02, calm: 0.02 },
+    { id: 'franc', f: 'Franc-parler', m: 'Franc-parler', desc: 'Dit tout haut ce qu’il ou elle pense, parfois devant les micros.', pub: 1.1, harm: 0, scandal: 0.02 }
+  ];
+  const KTRAITS = [
+    { id: 'studieux', name: 'Studieux', desc: 'Premier de la classe.' }, { id: 'rebelle', name: 'Rebelle', desc: 'Conteste tout, surtout vous.' },
+    { id: 'sportif', name: 'Sportif', desc: 'Passionné de compétition.' }, { id: 'artiste', name: 'Artiste', desc: 'Musique, dessin, théâtre.' }, { id: 'politique', name: 'Passionné de politique', desc: 'Suit tous vos débats.' }
+  ];
+  const PJ = Object.fromEntries(PJOBS.map(j => [j.id, j])), PT = Object.fromEntries(PTRAITS.map(t => [t.id, t])), KT = Object.fromEntries(KTRAITS.map(t => [t.id, t]));
+  const pick = (s, a) => a[Math.floor(rand(s) * a.length)];
+  function famLook(s, sex, base) {
+    const skin = base && rand(s) < 0.7 ? clamp(base.skin + Math.round(gauss(s) * 0.6), 0, 5) : Math.floor(rand(s) * 6);
+    return { sex, skin, hair: Math.floor(rand(s) * 5), hc: Math.floor(rand(s) * 6), eye: Math.floor(rand(s) * 4), face: Math.floor(rand(s) * 3), nose: Math.floor(rand(s) * 3), glasses: rand(s) < 0.25, beard: sex === 'm' && rand(s) < 0.35 ? 1 + Math.floor(rand(s) * 3) : 0, clothes: Math.floor(rand(s) * 4) };
+  }
+  function famName(s, sex) { return pick(s, sex === 'f' ? F_FIRST : M_FIRST); }
+  function famInit(s) {
+    const sex = rand(s) < 0.5 ? 'm' : 'f';
+    s.fam = { me: { first: famName(s, sex), age: 52, look: famLook(s, sex), stress: 0.3, health: 0.9 }, spouse: null, suitors: [], kids: [], harmony: 0.6, famTurn: -9, pubTurn: -9, privacy: false, wantKids: false, events: [], wantSex: sex === 'm' ? 'f' : 'm' };
+    s.fam.me.last = (s.leaderLast = s.leaderLast || pick(s, LAST_NAMES));
+    famSuitors(s);
+  }
+  function famSuitors(s) {
+    const F = s.fam, sex = F.wantSex;
+    F.suitors = [0, 1, 2].map(() => {
+      const age = clamp(Math.round(F.me.age - 8 + gauss(s) * 7), 32, 66);
+      const job = pick(s, PJOBS), tr = pick(s, PTRAITS);
+      let last = pick(s, LAST_NAMES); if (last === F.me.last) last = pick(s, LAST_NAMES.filter(x => x !== F.me.last));
+      return { first: famName(s, sex), last, sex, age, look: famLook(s, sex), job: job.id, trait: tr.id };
+    });
+  }
+  function famEv(s, text, kind = 'info') { s.fam.events.unshift({ turn: s.turn, text, kind }); if (s.fam.events.length > 30) s.fam.events.pop(); log(s, kind === 'bad' ? 'crise' : kind === 'good' ? 'bonus' : 'info', text); }
+  function famLabel(p, k) { return (k === 'job' ? PJ[p.job] : PT[p.trait])[p.sex]; }
+  // choix et actions du joueur
+  function famSetLook(s, key, val) {
+    const L = s.fam.me.look;
+    if (key === 'sex') { L.sex = val === 'f' ? 'f' : 'm'; if (L.sex === 'f') L.beard = 0; s.fam.me.first = famName(s, L.sex); return { ok: true }; }
+    const max = { skin: 6, hair: 5, hc: 6, eye: 4, face: 3, nose: 3, beard: 4, clothes: 4 };
+    if (key === 'glasses') { L.glasses = !L.glasses; return { ok: true }; }
+    if (!max[key]) return { ok: false };
+    if (key === 'beard' && L.sex === 'f') return { ok: false };
+    L[key] = (L[key] + 1) % max[key]; return { ok: true };
+  }
+  function famRename(s) { s.fam.me.first = famName(s, s.fam.me.look.sex); return { ok: true }; }
+  function famWant(s, sex) { if (s.fam.spouse) return { ok: false }; s.fam.wantSex = sex === 'f' ? 'f' : 'm'; famSuitors(s); return { ok: true }; }
+  function famMeet(s, k) {
+    const F = s.fam, c = F.suitors[k];
+    if (!c || F.spouse) return { ok: false };
+    if (s.capital < 1) return { ok: false, error: 'Capital politique insuffisant (1 requis).' };
+    s.capital -= 1;
+    F.spouse = { ...c, stage: 'couple', since: s.turn };
+    F.suitors = []; F.harmony = 0.65;
+    famEv(s, `Vous vous affichez avec ${c.first} ${c.last}, ${famLabel(c, 'job').toLowerCase()}. La presse people s’emballe.`);
+    return { ok: true };
+  }
+  function famPropose(s) {
+    const F = s.fam, p = F.spouse;
+    if (!p || p.stage !== 'couple' || s.turn - p.since < 2) return { ok: false, error: 'Laissez à votre relation le temps de mûrir (deux trimestres).' };
+    const yes = F.harmony > 0.45 || rand(s) < 0.5;
+    if (!yes) { F.harmony = clamp(F.harmony - 0.1, 0, 1); famEv(s, `${p.first} vous demande d’attendre encore un peu avant de se marier.`); return { ok: true, yes }; }
+    p.stage = 'marie'; p.wedding = s.turn; F.harmony = clamp(F.harmony + 0.15, 0, 1);
+    s.capital = clamp(s.capital + 2, 0, 60);
+    ['familles', 'conservateurs', 'retraites'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) + 0.015; });
+    famEv(s, `Mariage avec ${p.first} ${p.last} : une cérémonie simple, des images qui font le tour du pays.`, 'good');
+    s.mood = moods(s).m; s.poll = poll(s).value;
+    return { ok: true, yes };
+  }
+  function famTime(s) {
+    const F = s.fam;
+    if (F.famTurn === s.turn) return { ok: false, error: 'Déjà fait ce trimestre.' };
+    if (s.capital < 1) return { ok: false, error: 'Capital politique insuffisant (1 requis).' };
+    s.capital -= 1; F.famTurn = s.turn;
+    F.me.stress = clamp(F.me.stress - 0.1, 0, 1); F.harmony = clamp(F.harmony + 0.07, 0, 1);
+    F.kids.forEach(k => { k.bond = clamp((k.bond ?? 0.6) + 0.06, 0, 1); });
+    return { ok: true };
+  }
+  function famPublic(s) {
+    const F = s.fam, p = F.spouse;
+    if (!p) return { ok: false, error: 'Vous n’avez personne à vos côtés.' };
+    if (s.turn - F.pubTurn < 2) return { ok: false, error: 'Une apparition tous les deux trimestres au plus : au-delà, cela sent la mise en scène.' };
+    F.pubTurn = s.turn;
+    const T = PT[p.trait], J = PJ[p.job], k = (T.pub || 1) * (F.privacy ? 0.6 : 1) * (0.6 + 0.8 * F.harmony);
+    Object.entries(J.grp).forEach(([g, v]) => { s.moodTemp[g] = (s.moodTemp[g] || 0) + 1.5 * v * k; });
+    if (F.kids.some(x => x.age < 18)) { s.moodTemp.familles = (s.moodTemp.familles || 0) + 0.012 * k; }
+    if (T.id === 'discret') F.harmony = clamp(F.harmony - 0.05, 0, 1);
+    s.capital = clamp(s.capital + 1, 0, 60);
+    famEv(s, `Apparition publique avec ${p.first}${F.kids.length ? ' et les enfants' : ''} : ${k > 1.1 ? 'les photos font sensation' : k < 0.7 ? 'l’exercice paraît un peu forcé' : 'une image rassurante'}.`);
+    s.mood = moods(s).m; s.poll = poll(s).value;
+    return { ok: true };
+  }
+  function famToggle(s, key) { if (key === 'privacy' || key === 'wantKids') { s.fam[key] = !s.fam[key]; return { ok: true }; } return { ok: false }; }
+  function famSchool(s, kid, choice) {
+    const F = s.fam, k = F.kids.find(x => x.id === kid); if (!k || !k.school) return { ok: false };
+    k.school = null; k.schoolChoice = choice;
+    if (choice === 'prive') { s.moodTemp.fonctionnaires = (s.moodTemp.fonctionnaires || 0) - 0.015; s.moodTemp.conservateurs = (s.moodTemp.conservateurs || 0) + 0.008; famEv(s, `${k.first} entre au collège privé. Les syndicats enseignants dénoncent « un aveu d’échec de l’école publique ».`); }
+    else { s.moodTemp.fonctionnaires = (s.moodTemp.fonctionnaires || 0) + 0.01; famEv(s, `${k.first} entre au collège public du quartier : un geste salué par les enseignants.`); }
+    s.mood = moods(s).m; s.poll = poll(s).value;
+    return { ok: true };
+  }
+  // le temps passe : âge, stress, couple, naissances, adolescence
+  function famTurn(s, report) {
+    const F = s.fam; if (!F) return;
+    const ev = (title, text, good) => (report.events = report.events || []).push({ kind: 'fam', title, text, cost: 0, good });
+    const crisis = s.crisis ? s.crisis.level || 0 : 0, sp = F.spouse && F.spouse.stage !== 'ex' ? F.spouse : null;
+    const calm = sp ? (PT[sp.trait].calm || 0) : 0;
+    F.me.stress = clamp(F.me.stress + 0.055 + 0.05 * crisis + (s.poll < 0.35 ? 0.03 : 0) + 0.02 * Object.keys(s.strikes || {}).length - 0.04 - 0.03 * (sp ? F.harmony : 0) - calm + 0.03 * (0.35 - F.me.stress), 0.05, 1);
+    if (sp) {
+      F.harmony = clamp(F.harmony - 0.035 - (F.me.stress > 0.7 ? 0.03 : 0) + (PT[sp.trait].harm || 0), 0, 1);
+      if (rand(s) < (PT[sp.trait].scandal || 0) + (PJ[sp.job].conflict || 0) * (F.privacy ? 0.4 : 1) * 0.5) {
+        const conflict = PJ[sp.job].conflict && rand(s) < 0.5;
+        ['classeMoyenne', 'conservateurs'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) - 0.012; });
+        F.harmony = clamp(F.harmony - 0.05, 0, 1);
+        famEv(s, conflict ? `Une enquête de presse pointe un possible conflit d’intérêts lié à l’activité de ${sp.first}. L’opposition demande des explications.` : `${sp.first} critique publiquement une de vos réformes dans une interview. Les éditorialistes se régalent.`, 'bad');
+      }
+      if (F.harmony < 0.15 && rand(s) < 0.35) {
+        sp.stage = 'ex'; F.spouse = { ...sp, stage: 'ex', until: s.turn };
+        s.capital = clamp(s.capital - 3, 0, 60); ['familles', 'conservateurs'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) - 0.02; });
+        famEv(s, `Séparation : ${sp.first} quitte la résidence officielle. Les magazines en font leur couverture pendant des semaines.`, 'bad');
+        ev('Séparation', `${sp.first} et vous annoncez votre séparation. Le pays découvre les coulisses d’une vie de pouvoir.`, false);
+      }
+    }
+    // burn-out
+    if (F.me.stress > 0.85 && rand(s) < 0.25) {
+      F.me.health = clamp(F.me.health - 0.1, 0, 1); F.me.stress = 0.55; s.capital = clamp(s.capital - 5, 0, 60);
+      famEv(s, 'Malaise lors d’un déplacement : vos médecins vous imposent une semaine de repos. L’opposition s’interroge sur votre capacité à gouverner.', 'bad');
+      ev('Alerte de santé', 'Épuisé, vous faites un malaise en public. Une semaine de repos forcé.', false);
+    }
+    if (s.turn % 4 === 0) {
+      F.me.age++; if (F.spouse) F.spouse.age++;
+      F.me.health = clamp(F.me.health - 0.005 * Math.max(0, F.me.age - 55) - 0.04 * Math.max(0, F.me.stress - 0.6), 0.2, 1);
+      F.kids.forEach(k => {
+        k.age++;
+        if (k.age === 11 && !k.schoolChoice) k.school = true;
+        if (k.age >= 14 && k.age <= 19 && rand(s) < (k.trait === 'rebelle' ? 0.35 : 0.1)) {
+          const bad = k.trait === 'rebelle' || rand(s) < 0.4;
+          if (bad) { ['conservateurs', 'retraites'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) - 0.008; }); famEv(s, `${k.first}, ${k.age} ans, est photographié${k.sex === 'f' ? 'e' : ''} dans une manifestation contre votre gouvernement. Les réseaux sociaux s’enflamment.`, 'bad'); }
+          else { s.moodTemp.jeunes = (s.moodTemp.jeunes || 0) + 0.01; famEv(s, `${k.first} ${k.trait === 'sportif' ? 'remporte un championnat national junior' : k.trait === 'artiste' ? 'monte sur scène au festival de son lycée' : k.trait === 'politique' ? 'prend la parole avec aplomb dans un débat de jeunes' : 'obtient son bac avec mention très bien'} : un joli moment de fierté.`, 'good'); }
+        }
+      });
+      // naissances et adoptions
+      if (F.wantKids && F.spouse && F.spouse.stage === 'marie' && F.kids.length < 4) {
+        const young = F.spouse.sex === 'f' ? F.spouse.age < 44 : F.me.look.sex === 'f' && F.me.age < 44;
+        const p = young ? 0.45 : 0.25;
+        if (rand(s) < p) {
+          const sex = rand(s) < 0.5 ? 'f' : 'm';
+          const kid = { id: 'k' + (F.kids.length + 1) + s.turn, first: famName(s, sex), sex, age: 0, look: famLook(s, sex, rand(s) < 0.5 ? F.me.look : F.spouse.look), trait: pick(s, KTRAITS).id, bond: 0.7, adopted: !young };
+          kid.look.beard = 0; kid.look.glasses = false;
+          F.kids.push(kid);
+          ['familles', 'retraites'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) + 0.015; });
+          s.capital = clamp(s.capital + 1, 0, 60); F.harmony = clamp(F.harmony + 0.1, 0, 1);
+          const txt = young ? `Naissance de ${kid.first} : le pays se réjouit, les messages affluent.` : `Vous adoptez ${kid.first} : un long parcours qui s’achève, salué avec émotion.`;
+          famEv(s, txt, 'good'); ev(young ? 'Naissance' : 'Adoption', txt, true);
+        }
+      }
+    }
+  }
+  function famMoodParts(s, parts) {
+    const F = s.fam; if (!F || !F.spouse || F.spouse.stage === 'ex') return;
+    const sp = F.spouse, k = sp.stage === 'marie' ? 1 : 0.5;
+    if (F.harmony > 0.5) parts.familles.push({ kind: 'family', label: 'Votre vie de famille', value: 0.012 * k });
+    Object.entries(PJ[sp.job].grp).forEach(([g, v]) => { if (parts[g]) parts[g].push({ kind: 'family', label: `${sp.first}, ${famLabel(sp, 'job').toLowerCase()}`, value: v * k * (F.privacy ? 0.5 : 1) }); });
+  }
+  function famStats(s) {
+    const F = s.fam; if (!F) return null;
+    return { F, me: { ...F.me, name: F.me.first + ' ' + F.me.last }, spouse: F.spouse, suitors: F.suitors.map(c => ({ ...c, jobName: famLabel(c, 'job'), traitName: famLabel(c, 'trait'), jobDesc: PJ[c.job].desc, traitDesc: PT[c.trait].desc })),
+      spouseInfo: F.spouse ? { jobName: famLabel(F.spouse, 'job'), traitName: famLabel(F.spouse, 'trait'), jobDesc: PJ[F.spouse.job].desc, traitDesc: PT[F.spouse.trait].desc } : null,
+      kids: F.kids.map(k => ({ ...k, traitName: KT[k.trait].name, traitDesc: KT[k.trait].desc })), canPropose: !!(F.spouse && F.spouse.stage === 'couple' && s.turn - F.spouse.since >= 2), timeDone: F.famTurn === s.turn, pubWait: Math.max(0, 2 - (s.turn - F.pubTurn)) };
+  }
+
   // --------------------------------------------------------------------------- géopolitique et grands rendez-vous
   // objectif de l'OTAN : 2 % du PIB en 2027, 3,5 % en 2035 ; guerre aux portes de l'Union ; terres rares chinoises ; gaz ; grands événements
   const GAS_MULT = { usa: 0.8, sud: 0.85, spot: 1.3 };
@@ -4850,7 +5037,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;
