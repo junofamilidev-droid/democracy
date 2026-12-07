@@ -1719,3 +1719,35 @@ body.immersive .main { padding: 0; background: var(--atl-sea-b); overflow: hidde
 .eb-chip { padding: 2px 9px; border-radius: 99px; border: 1.5px solid var(--pc); font: 700 .74rem var(--font-body); color: var(--pc); } .eb-chip.new { background: var(--pc); color: #fff; }
 .eb-arrow { text-align: center; color: var(--muted); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .eb-row, .eb-reg span, .eb-loc, .eb-hemi circle { animation: none; opacity: 1; } .eb-bar { animation: none; width: var(--w); } }
+
+/* Loi de financement de la Sécurité sociale, Conseil de l'Union */
+.ss-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 12px; }
+@media (max-width: 720px) { .ss-opts { grid-template-columns: 1fr; } }
+.ss-opt { display: grid; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; }
+.ss-opt.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--surface); }
+.ss-oh { display: grid; gap: 1px; margin-bottom: 4px; } .ss-oh small { color: var(--muted); font-size: .76rem; }
+.ss-opt .kv { font-size: .78rem; } .ss-opt .kv b { font-size: .78rem; text-align: right; }
+.ss-buttons { display: grid; gap: 2px; margin-top: 8px; } .ss-buttons p { margin: 0; color: var(--muted); }
+.eu-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin: 8px 0; }
+.eu-choices .opt { display: grid; gap: 3px; text-align: left; } .eu-choices .opt small { font-size: .74rem; color: var(--muted); font-weight: 400; }
+.eu-impact { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 6px 0 10px; background: var(--surface-2); } .eu-impact p { margin: 4px 0; }
+
+.hot-sec { display: grid; gap: 6px; } .hot-sec + .hot-sec { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+.hot-h { display: flex; align-items: center; gap: 7px; font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); } .hot-h svg { width: 15px; height: 15px; } .hot-h b { font-weight: 750; }
+.hot-h em { margin-left: auto; font: 700 .72rem var(--font-data); font-style: normal; background: var(--surface-2); padding: 1px 7px; border-radius: 99px; }
+.hot-sec.dec .hot-h { color: #C8363A; } .hot-sec.dec .hot-h em { background: #E5484D; color: #fff; }
+.hot-sec:not(.dec) .atl-hotlist .ic { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+
+/* Course à l'IA */
+.ai { display: grid; gap: 14px; } .ai .panel { margin: 0; }
+.ai-hero { display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 24px; align-items: center; }
+@media (max-width: 900px) { .ai-hero { grid-template-columns: repeat(3, 1fr); } .ai-hero p { grid-column: 1 / -1; } }
+.ai-rank { display: grid; } .ai-rank small { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); } .ai-rank b { font: 800 2.6rem var(--font-display); font-stretch: 75%; line-height: 1; } .ai-rank sup { font-size: .45em; } .ai-rank span { font-size: .78rem; }
+.ai-race { display: grid; gap: 5px; }
+.ai-row { display: grid; grid-template-columns: 22px 150px minmax(0, 1fr) 44px; gap: 8px; align-items: center; font-size: .86rem; opacity: 0; animation: ebrow .3s ease-out forwards; animation-delay: calc(var(--i) * .06s); }
+.ai-row.me { font-weight: 750; } .ai-row.me .ai-name { color: var(--accent); } .ai-pos { font: 600 .78rem var(--font-data); color: var(--muted); }
+.ai-name small { font-size: .62rem; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 3px; }
+.ai-track { height: 12px; background: var(--surface-2); border-radius: 4px; overflow: hidden; } .ai-bar { display: block; height: 100%; width: 0; background: var(--c); border-radius: 4px; animation: ebbar .9s cubic-bezier(.2, .8, .2, 1) forwards; animation-delay: calc(var(--i) * .06s + .2s); }
+.ai-parts { display: grid; gap: 6px; }
+.ai-part { display: grid; grid-template-columns: 32px minmax(0, 1fr) 60px auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); }
+.ai-part > span:nth-child(2) { display: grid; } .ai-part small { color: var(--muted); font-size: .76rem; } .ai-pi { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: var(--surface); } .ai-pi svg { width: 17px; height: 17px; }

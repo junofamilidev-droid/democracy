@@ -212,7 +212,7 @@
     { const B = euBig(), k = s.gdp / (s.gdp0 || s.gdp), susp = s.eu && s.eu.fundsSusp; const pac = B.pac * k, coh = B.coh * k * (susp ? 0.5 : 1), c = B.contrib * k;
       revenue += pac + coh; lines.revenue.push({ id: '_eu_pac', name: 'Union : aides agricoles (PAC)', value: pac }, { id: '_eu_coh', name: 'Union : fonds de cohésion' + (susp ? ' (moitié suspendue)' : ''), value: coh });
       spending += c; lines.spending.push({ id: '_eu_contrib', name: 'Contribution au budget de l’Union', value: c }); }
-    euLawsActive(s).forEach(P => { if (!P.money) return; const v = P.money * scale; if (v > 0) { revenue += v; lines.revenue.push({ id: '_eu_' + P.id, name: 'Union : ' + P.name, value: v }); } else { spending -= v; lines.spending.push({ id: '_eu_' + P.id, name: 'Union : ' + P.name, value: -v }); } });
+    euLawsActive(s).forEach(P => { if (!P.money) return; const v = P.money * scale * euK(s, P.id); if (v > 0) { revenue += v; lines.revenue.push({ id: '_eu_' + P.id, name: 'Union : ' + P.name, value: v }); } else { spending -= v; lines.spending.push({ id: '_eu_' + P.id, name: 'Union : ' + P.name, value: -v }); } });
     { const bs = s.builds ? buildSpend(s) : 0; if (bs > 0.05) { spending += bs; lines.spending.push({ id: '_builds', name: 'Chantiers lancés sur la carte', value: bs }); } }
     { const gp = s.projects ? projectSpend(s) : 0; if (gp > 0.05) { spending += gp; lines.spending.push({ id: '_projets', name: 'Grands projets (chantiers)', value: gp }); }
       const op = s.projects ? projectOperating(s) : 0; if (op > 0.05) { spending += op; lines.spending.push({ id: '_projets_op', name: 'Grands équipements : entretien et loyers', value: op }); } }
@@ -394,7 +394,7 @@
       if (Math.abs(tg) > 1e-4) { parts.entreprises.push({ kind: 'macro', label: 'Concurrence fiscale des voisins', value: -0.8 * tg }); parts.competitivite.push({ kind: 'macro', label: 'Concurrence fiscale des voisins', value: -0.5 * tg }); }
       const el = elecFlows(s); if (el.vol > 0.005) parts.energie.push({ kind: 'macro', label: 'Ventes d’électricité aux voisins', value: 0.05 * el.vol });
     }
-    euLawsActive(s).forEach(P => Object.entries(P.fx || {}).forEach(([k, w]) => parts[k].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w })));
+    euLawsActive(s).forEach(P => Object.entries(P.fx || {}).forEach(([k, w]) => parts[k].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w * euK(s, P.id) })));
     (s.projects || []).forEach(p => {
       const g = GP[p.id];
       if (p.state === 'done') Object.entries(g.fx).forEach(([k, w]) => parts[k].push({ kind: 'project', id: p.id, label: 'Grand projet : ' + g.name, value: w * projectYield(p) }));
@@ -486,7 +486,7 @@
     activeMeasures(s).forEach(m => Object.entries(m.grp).forEach(([g, w]) => parts[g].push({ kind: 'crisis', id: m.id, label: 'Urgence : ' + m.name, value: w * m.fade })));
     if (s.crisis && s.crisis.rally > 0.02) GROUPS.forEach(g => parts[g.id].push({ kind: 'crisis', label: 'Union nationale face à la crise', value: 0.03 * s.crisis.rally }));
     if (s.svc) Object.entries(SVC).forEach(([id, sv]) => { const st = s.svc[id]; const v = st < 1 ? -0.3 * (1 - st) : 0.1 * (st - 1); if (Math.abs(v) > 0.002) sv.grp.forEach(g => parts[g].push({ kind: 'service', id, label: `${st < 1 ? 'Dégradation' : 'Amélioration'} du service : ${sv.name}`, value: v })); });
-    euLawsActive(s).forEach(P => Object.entries(P.grp || {}).forEach(([g, w]) => parts[g].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w })));
+    euLawsActive(s).forEach(P => Object.entries(P.grp || {}).forEach(([g, w]) => parts[g].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w * euK(s, P.id) })));
     Object.entries(s.strikes || {}).forEach(([id, st]) => { const m = MOV[id]; parts[m.group].push({ kind: 'strike', id, label: m.title, value: -0.05 * st.int }); Object.entries(m.annoy).forEach(([g, w]) => parts[g].push({ kind: 'strike', id, label: m.title + ' (usagers excédés)', value: w * st.int })); });
     (s.accomp || []).forEach(a => parts[a.grp].push({ kind: 'accomp', id: a.host, label: 'Accompagnement : ' + POL[a.host].name, value: a.relief }));
     if (s.penEro) { parts.retraites.push({ kind: 'macro', label: 'Pensions sous-indexées', value: -3 * s.penEro }); parts.precaires.push({ kind: 'macro', label: 'Pensions sous-indexées', value: -0.8 * s.penEro }); }
@@ -1279,7 +1279,7 @@
     const pl = poll(s);
     s.poll = pl.value;
     s.share0 = 0.53; s.lastByRegion = pl.byRegion.slice();
-    euInit(s); geoInit(s); locInit(s); physInit(s); if (opts.family) famInit(s); // vie privée : mise de côté pour l'instant
+    euInit(s); geoInit(s); locInit(s); aiInit(s); physInit(s); if (opts.family) famInit(s); // vie privée : mise de côté pour l'instant
     geoLegacyInit(s); s.cong0 = congestionAvg(s); s.mapEv = []; netInit(s); s.exp0 = tradeStats(s).exports; s.invest = { offer: null, sites: [], at: -6 }; s.builds = []; s.regMem = {}; s.regPop = {}; s.terrFx = { cong: {}, link: {}, docs: {}, skill: {}, port: 0 };
     publishPolls(s);
     s.headlines = MEDIA.map(m => ({ media: m.id, text: `${pty(s, s.partyId).name} prend les commandes du pays`, tone: 0 }));
@@ -1867,6 +1867,7 @@
     if (s.eu && !s.forecast && !s.gameOver) euTurn(s, report);
     if (s.geo && !s.forecast && !s.gameOver) geoTurn(s, report);
     if (s.loc && !s.forecast && !s.gameOver) locTurn(s, report);
+    if (s.ai && !s.gameOver) aiTurn(s, report);
     if (s.net && !s.gameOver) { netTurn(s, report); buildsTurn(s, report); if (!s.forecast) { investTurn(s, report); needsTurn(s); if (s.turn % 4 === 0) migrationsYear(s); } }
     if (s.fam && !s.forecast && !s.gameOver) famTurn(s, report);
     report.deltaPoll = s.poll - before.poll;
@@ -4402,6 +4403,56 @@
     regionNeeds(s).filter(n => s.turn - n.since >= 8).forEach(n => out.push({ kind: 'need', reg: n.reg, text: `${REGIONS.find(r => r.id === n.reg).name} s’impatiente : ${n.text.charAt(0).toLowerCase() + n.text.slice(1)}` }));
     return out;
   }
+  // --------------------------------------------------------------------------- loi de financement de la Sécurité sociale : ce que change chaque choix
+  function ssPreview(s, ondam) {
+    const f = finances(s), base = f.lines.spending.filter(l => SS_HEALTH.includes(l.id)).reduce((a, l) => a + l.value, 0);
+    const F0 = s.ssF || 1, F1 = clamp(F0 * (1 + (ondam - 0.025)), 0.85, 1.2);
+    const moodOf = F => ({ retraites: 0.6, fonctionnaires: 0.5, familles: 0.3 });
+    const grp = Object.fromEntries(Object.entries(moodOf()).map(([g, w]) => [g, w * (F1 - 1) * (F1 < 1 ? 1.6 : 1) - w * (F0 - 1) * (F0 < 1 ? 1.6 : 1)]));
+    const sup = ssSupport(s, ondam);
+    return { money: base * (F1 / F0 - 1), hop: (F1 / F0 - 1), grp, prob: sup.prob, yes: sup.yes, base };
+  }
+  // --------------------------------------------------------------------------- la course à l'intelligence artificielle
+  // un indice de 0 à 100 : puissance de calcul, talents, recherche, champions, diffusion dans les entreprises
+  const AI_BASE = { usa: 100, chine: 62, royaumeuni: 36, france: 30, allemagne: 29, coree: 27, canada: 25, japon: 23, inde: 20, italie: 15, espagne: 15, emirats: 18 };
+  const AI_NAME = { usa: 'États-Unis', chine: 'Chine', royaumeuni: 'Royaume-Uni', france: 'France', allemagne: 'Allemagne', coree: 'Corée du Sud', canada: 'Canada', japon: 'Japon', inde: 'Inde', italie: 'Italie', espagne: 'Espagne', emirats: 'Émirats arabes unis' };
+  const AI_GROW = { usa: 3.2, chine: 4.6, royaumeuni: 1.6, coree: 1.8, canada: 1.3, japon: 1.2, inde: 2.4, emirats: 2.2, france: 1.4, allemagne: 1.4, italie: 1.0, espagne: 1.1 };
+  function aiParts(s) {
+    const st = s.indStart || {}, d = k => (s.ind[k] ?? 0.5) - (st[k] ?? s.ind[k] ?? 0.5);
+    const num = s.firms ? s.firms.find(f => f.id === 'numeris') : null, qx = s.firms ? s.firms.find(f => f.id === 'quantix') : null;
+    const dc = ((s.invest && s.invest.sites) || []).filter(x => /données|puces/.test(x.kind)).length;
+    const ph = s.phys ? (s.phys.price0 - powerPrice(s).value) : 0;
+    return [
+      { id: 'calcul', name: 'Puissance de calcul', icon: 'energie', v: 6 * dc + 0.12 * ph + (projectDone(s, 'stockage') ? 2 : 0) + (projectDone(s, 'reacteurs') ? 2 : 0), how: 'Électricité bon marché, centres de données attirés sur la carte', pol: 'nucleaire' },
+      { id: 'talents', name: 'Talents', icon: 'universites', v: 22 * pe(s, 'universites') + 12 * d('education') + (LEV.immig_selection ? 0.08 * lv(s, 'immig_selection') : 0), how: 'Universités, école, immigration choisie', pol: 'universites' },
+      { id: 'recherche', name: 'Recherche', icon: 'recherche', v: 26 * pe(s, 'recherche') + 30 * d('innovation'), how: 'Budget de la recherche publique, innovation', pol: 'recherche' },
+      { id: 'champions', name: 'Champions nationaux', icon: 'tech', v: (num && !num.dead ? (num.stage === 'champion' ? 4 : num.stage === 'multi' ? 7 : 0) + 6 * ((num.h ?? 0.5) - 0.5) : -4) + (qx && !qx.dead ? 3 * ((qx.h ?? 0.5) - 0.5) : 0), how: 'Faire grandir les jeunes pousses du numérique', pol: 'numerique' },
+      { id: 'adoption', name: 'Diffusion dans les entreprises', icon: 'entreprises', v: 60 * (((s.macro && s.macro.ai) ?? 0.15) - 0.15) + 25 * d('tech'), how: 'État numérique, aides à l’équipement des entreprises', pol: 'numerique' }
+    ];
+  }
+  function aiMine(s) { const id = (CUR || COUNTRY.france).id; return clamp((AI_BASE[id] ?? 20) * (s.ai ? s.ai.mult : 1) + aiParts(s).reduce((a, p) => a + p.v, 0), 1, 250); }
+  function aiInit(s) { s.ai = { w: { ...AI_BASE }, mult: 1, hist: [], rank0: null }; s.ai.rank0 = aiRanking(s).find(r => r.me).rank; }
+  function aiRanking(s) {
+    const me = (CUR || COUNTRY.france).id;
+    return Object.keys(AI_BASE).map(id => ({ id, name: AI_NAME[id], v: id === me ? aiMine(s) : (s.ai ? s.ai.w[id] : AI_BASE[id]), me: id === me, eu: ['france', 'allemagne', 'italie', 'espagne'].includes(id) }))
+      .sort((a, b) => b.v - a.v).map((x, i) => ({ ...x, rank: i + 1 }));
+  }
+  function aiTurn(s, report) {
+    const A = s.ai; if (!A) return;
+    const me = (CUR || COUNTRY.france).id, before = aiRanking(s);
+    Object.keys(A.w).forEach(id => { if (id === me) return; const nb = NEIGHBORS.find(n => n.realId === id); const eco = nb && s.nb ? (s.nb[nb.id].eco - nb.eco) : 0; A.w[id] = clamp(A.w[id] + (AI_GROW[id] + 6 * eco + gauss(s) * 0.6) / 4, 1, 250); });
+    A.mult *= 1 + (AI_GROW[me] ?? 1.2) / 4 / 100;
+    if (s.turn % 4 === 0) { A.hist.push({ turn: s.turn, v: Object.fromEntries(aiRanking(s).map(r => [r.id, round(r.v, 1)])) }); if (A.hist.length > 24) A.hist.shift(); }
+    const after = aiRanking(s), r0 = before.find(r => r.me).rank, r1 = after.find(r => r.me).rank;
+    if (!s.forecast && r1 !== r0) {
+      const other = r1 < r0 ? before[r1 - 1] : after[r0 - 1];
+      log(s, r1 < r0 ? 'bonus' : 'crise', r1 < r0 ? `Course à l’IA : votre pays dépasse ${other.name} et passe au ${r1}e rang mondial.` : `Course à l’IA : ${other.name} vous dépasse, votre pays recule au ${r1}e rang mondial.`);
+    }
+  }
+  function aiStats(s) {
+    const R = aiRanking(s), me = R.find(r => r.me), euR = R.filter(r => r.eu);
+    return { R, me, euRank: euR.findIndex(r => r.me) + 1, parts: aiParts(s), hist: (s.ai && s.ai.hist) || [], rank0: s.ai ? s.ai.rank0 : me.rank, base: AI_BASE[(CUR || COUNTRY.france).id] ?? 20 };
+  }
   function territoryStats(s) {
     const G = geoOf();
     const proj = Object.entries(G.projects || {}).filter(([id]) => GP[id]).map(([id, geo]) => { const p = projectActive(s, id); return { id, geo, name: GP[id].name, host: GP[id].host, state: p ? p.state : null, prog: p ? p.prog || 0 : 0, legacy: p && p.legacy, delays: p ? p.delays : 0, overrun: p ? p.overrun : 1 }; });
@@ -4556,14 +4607,14 @@
   // position spontanée d'un partenaire sur un texte (sans vous)
   function euLean(P, m) { return sigmoid(7 * similarity(P.axis, m.ideo)); }
   function euPactOk(s, m) { return m.rel >= 0.4 && m.favor >= -1 && !m.pact; }
-  function euForecast(s, stance, lobby, pacts) {
+  function euForecast(s, stance, lobby, pacts, mode) {
     const P = EUP[s.euCouncil.pid];
     const dir = stance === 'pour' ? 1 : stance === 'contre' ? -1 : 0;
     const asked = (pacts || []).filter(Boolean);
     const rows = euMembers(s).map(m => {
       if (m.me) return { ...m, p: stance === 'pour' ? 1 : 0, lean: null };
       const lean = euLean(P, m);
-      const z = 7 * similarity(P.axis, m.ideo) + 2 * (m.rel - 0.5) * dir + (lobby ? 1.2 * dir : 0) + 0.5 * m.favor * dir;
+      const z = 7 * similarity(P.axis, m.ideo) + 2 * (m.rel - 0.5) * dir + (lobby ? 1.2 * dir : 0) + 0.5 * m.favor * dir + (mode === 'amend' ? 0.9 : 0) + (mode === 'optout' ? -0.3 : 0);
       let p = sigmoid(z);
       const pact = dir && asked.includes(m.id) && euPactOk(s, m);
       if (pact) p = dir > 0 ? Math.max(p, 0.92) : Math.min(p, 0.08);
@@ -4572,16 +4623,21 @@
     const totPop = rows.reduce((a, r) => a + r.pop, 0), totSt = rows.reduce((a, r) => a + r.states, 0);
     let prob = 0; const n = rows.length;
     for (let mask = 0; mask < (1 << n); mask++) { let w = 0, st = 0, pr = 1; rows.forEach((r, i) => { const v = (mask >> i) & 1; pr *= v ? r.p : 1 - r.p; if (v) { w += r.pop; st += r.states; } }); if (w / totPop >= 0.65 - 1e-9 && st >= 15) prob += pr; }
-    const ep = s.eu ? sigmoid(8 * similarity(P.axis, epIdeo(s)) + 1) : 1;
+    const ep = s.eu ? sigmoid(8 * similarity(P.axis, epIdeo(s)) + 1 + (mode === 'amend' ? 0.7 : 0)) : 1;
     const yes = rows.reduce((a, r) => a + r.pop * r.p, 0) / totPop, yesSt = rows.reduce((a, r) => a + r.states * r.p, 0);
     return { rows, yes, yesSt, totSt, prob, ep, total: prob * ep };
   }
-  function euDecide(s, stance, lobby, pacts) {
+  function euDecide(s, stance, lobby, pacts, mode) {
+    if (mode === 'amend' || mode === 'optout') stance = 'pour';
+    if (mode === 'amend' && s.capital < 3 + (lobby ? (euPresiding(s) ? 2 : 4) : 0)) return { ok: false, error: 'Capital politique insuffisant pour amender le texte (3 requis).' };
+    if (mode === 'optout' && s.rel.union < 0.35) return { ok: false, error: 'Relation avec l’Union trop dégradée pour obtenir une dérogation.' };
+    if (mode === 'amend') s.capital -= 3;
     if (!s.euCouncil || !s.euCouncil.pid) return { ok: false };
     const cost = euPresiding(s) ? 2 : 4;
     if (lobby && s.capital < cost) return { ok: false, error: `Capital politique insuffisant (${cost} requis).` };
     if (lobby) s.capital -= cost;
-    const E = s.eu, P = EUP[s.euCouncil.pid], f = euForecast(s, stance, lobby, pacts);
+    const E = s.eu, P = EUP[s.euCouncil.pid], f = euForecast(s, stance, lobby, pacts, mode);
+    const kk = mode === 'amend' ? 0.5 : mode === 'optout' ? 0.3 : 1;
     let pop = 0, st = 0, tot = 0;
     const votes = [];
     f.rows.forEach(r => { tot += r.pop; const v = r.me ? stance === 'pour' : rand(s) < r.p; r.v = v; if (v) { pop += r.pop; st += r.states; } if (!r.me) votes.push(`${r.name} ${v ? 'pour' : 'contre'}`); });
@@ -4590,9 +4646,9 @@
     const adopted = council && parl;
     s.euVoted = s.euVoted || []; s.euVoted.push(P.id);
     if (adopted) {
-      (s.euLaws = s.euLaws || {})[P.id] = s.turn;
-      Object.entries(P.rel || {}).forEach(([k, v]) => { s.rel[k] = clamp(s.rel[k] + v, 0, 1); });
-      if (P.rate) s.ratePremiums.push({ value: P.rate, turns: 999 });
+      (s.euLaws = s.euLaws || {})[P.id] = s.turn; (s.euLawK = s.euLawK || {})[P.id] = kk;
+      Object.entries(P.rel || {}).forEach(([k, v]) => { s.rel[k] = clamp(s.rel[k] + v * kk, 0, 1); });
+      if (P.rate) s.ratePremiums.push({ value: P.rate * kk, turns: 999 });
     }
     if (E) {
       const side = r => r.lean > 0.5 ? 'pour' : 'contre';
@@ -4614,7 +4670,9 @@
     }
     const withMajority = (stance === 'pour') === council;
     if (stance !== 'abstention') s.rel.union = clamp(s.rel.union + (withMajority ? 0.03 : -0.03), 0, 1);
-    const why = adopted ? 'adoptée' : !council ? 'rejetée par le Conseil' : 'rejetée par le Parlement européen';
+    if (mode === 'optout') s.rel.union = clamp(s.rel.union - 0.04, 0, 1);
+    if (mode === 'amend') s.rel.union = clamp(s.rel.union + 0.01, 0, 1);
+    const why = (adopted ? 'adoptée' : !council ? 'rejetée par le Conseil' : 'rejetée par le Parlement européen') + (mode === 'amend' ? ' (version allégée que vous avez proposée)' : mode === 'optout' ? ' (avec une dérogation pour votre pays)' : '');
     log(s, adopted ? 'vote-ok' : 'vote-ko', `Conseil de l’Union : « ${P.name} » ${why} (${Math.round(pop / tot * 100)} % de la population, ${st} États sur 27). Votes : ${votes.join(', ')}.`);
     s.euCouncil = null;
     s.mood = moods(s).m; s.poll = poll(s).value;
@@ -4625,6 +4683,14 @@
     else if (s.eu && s.eu.blocRel[id] !== undefined) s.eu.blocRel[id] = clamp(s.eu.blocRel[id] + d, 0, 1);
   }
   function euLawsActive(s) { return Object.keys(s.euLaws || {}).map(id => EUP[id]); }
+  function euK(s, id) { return (s.euLawK || {})[id] ?? 1; }
+  function euPostpone(s) {
+    if (!s.euCouncil || !s.euCouncil.pid) return { ok: false };
+    if (s.capital < 2) return { ok: false, error: 'Capital politique insuffisant (2 requis).' };
+    s.capital -= 2; s.rel.union = clamp(s.rel.union - 0.03, 0, 1);
+    log(s, 'info', `Conseil de l’Union : à votre demande, « ${EUP[s.euCouncil.pid].name} » est renvoyé à l’an prochain. Vos partenaires s’agacent.`);
+    s.euCouncil = null; return { ok: true };
+  }
   // élections européennes : votre famille politique profite ou pâtit de votre popularité
   function euElection(s, report) {
     const E = s.eu, B = euBig(), my = E.myGroup = nearestGroup(govPosition(s));
@@ -5414,7 +5480,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, paysPending, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, paysPending, ssPreview, aiStats, euPostpone, euK, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

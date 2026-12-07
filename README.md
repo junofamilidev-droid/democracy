@@ -151,6 +151,9 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
 - **Le Conseil de l’Union** : un texte passe avec 15 États sur 27 représentant 65 % de la population, puis doit être
   approuvé par le Parlement européen. Vous votez face à l’Allemagne, l’Italie, l’Espagne (ou la France) et à trois blocs
   d’États (pays frugaux, Europe centrale et orientale, Benelux et Méditerranée).
+- **Six choix au Conseil** : voter pour, contre, s’abstenir, proposer une version allégée (effets divisés par deux,
+  plus de chances d’adoption), voter pour avec une dérogation pour votre pays (30 % des effets, relation avec l’Union
+  dégradée), ou demander un report d’un an. Chaque choix affiche ce qu’il change pour vous.
 - **Les alliances** : soutenir un partenaire sur un texte qui compte pour lui crée une dette de reconnaissance qu’il
   rendra plus tard ; lors d’un vote, vous pouvez échanger vos soutiens : il vote avec vous, vous devrez voter comme lui
   au Conseil suivant. Une promesse trahie ruine la relation.
@@ -196,6 +199,10 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
 - **Le mix électrique** : nucléaire, hydraulique, éolien, solaire, biomasse, gaz, charbon et importations, avec son
   évolution depuis le début du mandat. Un résumé figure sur le plateau (domaine Écologie), le détail dans les fiches
   Nucléaire et Renouvelables.
+- **La course à l’IA** (onglet Entreprises) : un indice compare votre pays aux États-Unis, à la Chine, au Royaume-Uni,
+  à vos voisins européens et aux autres puissances ; il dépend de l’électricité et des centres de données, des
+  talents, de la recherche, de vos champions du numérique et de la diffusion dans les entreprises. Chaque pilier
+  indique où agir ; les dépassements font l’actualité.
 - **Budget défendu par les ministres** : chacun réclame son enveloppe, la Cour des comptes juge l’efficacité de chaque ministère.
 - **Une seule vérité : des chiffres réels**. Le plateau montre, pour chaque domaine, ses chiffres essentiels (déficit,
   chômage, croissance, pauvreté, espérance de vie, émissions, confiance…) juste au-dessus des mesures qui agissent dessus.
