@@ -58,6 +58,18 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
 - **Vivante** : les flux circulent sur les routes, les rails, les lignes électriques et les routes maritimes ;
   les villes grossissent ou maigrissent ; un halo signale celles qui souffrent. À chaque fin de trimestre, la carte
   rejoue les événements localisés. Les **points chauds** listent ce qui demande votre attention, avec une piste.
+- **Notes de cabinet** : quand quelque chose de grave arrive (droits de douane contre vos exportations,
+  levée de sanctions, groupes violents repérés par le renseignement, attentat, émeutes, cyberattaque,
+  risque de coupures, dégradation de la note, procédure européenne, crise mondiale), le ministre concerné
+  vous adresse une note sur papier à en-tête : objet, contexte, chiffres clés, options numérotées qui
+  ouvrent directement le bon réglage. Les seize dernières se relisent en tête du Journal.
+- **Commerce extérieur** (onglet Entreprises) : le solde et sa part du PIB, ventes et achats, taux de
+  couverture, courbe trimestrielle ; une cascade « pourquoi votre solde a bougé » qui chiffre chaque cause
+  en Md€ (compétitivité, énergie importée, accords, surtaxes, demande intérieure…) avec un bouton pour agir ;
+  un graphique en papillon filière par filière (achats à gauche, ventes à droite, solde, évolution, surtaxes
+  et accords) ; les partenaires avec leur poids, la relation, les tensions et les accords à négocier.
+- **Filières** : une fiche par filière avec emplois, courbe, évolution, salaire, solde extérieur et
+  entreprises suivies ; les filières tournées vers le marché intérieur sont regroupées à part.
 
 ## Ce que le jeu ajoute au genre
 

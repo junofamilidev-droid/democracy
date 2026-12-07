@@ -1260,6 +1260,7 @@
     { const i0 = incomes(s); s.inc0 = { poverty: i0.poverty, median: i0.median, s8020: i0.s8020 }; }
     s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value]));
     s.trade0 = Object.fromEntries(tradeSectors(s).map(r => [r.id, r.bal]));
+    { const t0 = tradeStats(s); s.tradeT0 = { x: t0.exports, m: t0.imports, gdp: s.gdp, elec: s.nb ? elecFlows(s).revenue : 0 }; }
     s.u0 = clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3);
     actorsInit(s); firmsInit(s);
     s.em0 = emissions(s).value;
@@ -1300,7 +1301,8 @@
       grp: (() => { const b = poll(s).byGroup; return Object.fromEntries(Object.entries(b).map(([k, v]) => [k, round(v, 3)])); })(), greve: round((s.mood.fonctionnaires || 0) + (s.mood.ouvriers || 0), 3), ind: Object.fromEntries(INDICATORS.map(i => [i.id, round(s.ind[i.id], 4)])),
       ...(() => { const fg = {}, ft = {}; try { figures(s).forEach(f => { fg[f.id] = round(f.value, 3); if (f.target != null) ft[f.id] = round(f.target, 3); }); risksAll(s).forEach(r => { fg['risques.' + r.id] = round(r.risk * 100, 1); }); movementStats(s).forEach(m => { fg['mouvements.' + m.id] = round(Math.min(1, m.tension) * 100, 1); }); } catch (e) { /* chiffres indisponibles avant le calibrage */ } return { fg, ft }; })(),
       fl: Object.fromEntries([...fin.lines.revenue.map(l => [l.id, round(l.value, 2)]), ...fin.lines.spending.map(l => [l.id, round(-l.value, 2)])]),
-      pl: Object.fromEntries(POLICIES.map(p => [p.id, round(s.pol[p.id], 4)]))
+      pl: Object.fromEntries(POLICIES.map(p => [p.id, round(s.pol[p.id], 4)])),
+      ...(() => { try { const ts = tradeStats(s); return { tr: { x: round(ts.exports, 1), m: round(ts.imports, 1), s: Object.fromEntries(tradeSectors(s).map(r => [r.id, round(r.bal, 1)])) }, sj: Object.fromEntries(sectorStats(s).rows.map(r => [r.id, round(r.jobs, 4)])) }; } catch (e) { return {}; } })()
     });
   }
 
@@ -2290,6 +2292,7 @@
     M_.effRate = M_.effRate + (marketRate(s) - M_.effRate) * clamp(0.96 / polVal('dette', s.eff.dette), 0.05, 0.5);
     housingTurn(s, report);
     eventsTurn(s, report);
+    if (!s.forecast) memoWatch(s, report);
     if (M_.rating >= 4 && !s.dilemma && !s.emergency && !activeMeasures(s).some(m => m.id === 'bce') && rand(s) < (M_.rating === 5 ? 0.4 : 0.08)) { s.emergencyPending = true; report.auctionFail = true; log(s, 'crise', 'Adjudication ratée : les investisseurs boudent la dette du pays.'); }
   }
   function ratingReview(s, report) {
@@ -2301,6 +2304,7 @@
     const from = M_.rating;
     M_.rating += Math.sign(t - M_.rating);
     report.rating = { from, to: M_.rating };
+    memoRating(s, report, from, M_.rating);
     const why = `dette à ${Math.round(s.debt / s.gdp * 100)} % du PIB, déficit à ${(-s.lastBalance / s.gdp * 100).toFixed(1).replace('.', ',')} %, croissance à ${((M_.growth || 0) * 100).toFixed(1).replace('.', ',')} %`;
     if (M_.rating > from) { s.ind.confiance = clamp(s.ind.confiance - 0.02, 0, 1); log(s, 'crise', `Les agences dégradent la note du pays : ${RATINGS[from]} → ${RATINGS[M_.rating]} (${why}).`); }
     else log(s, 'bonus', `Les agences relèvent la note du pays : ${RATINGS[from]} → ${RATINGS[M_.rating]} (${why}).`);
@@ -2535,6 +2539,41 @@
     const gap = t.imports - rows.reduce((a, r) => a + r.imp, 0);
     const ind = rows.find(r => r.id === 'industrie'); ind.imp += gap; ind.bal = ind.exp - ind.imp;
     return rows.map(r => ({ ...r, bal0: s.trade0 ? s.trade0[r.id] : null }));
+  }
+
+  // pourquoi le solde a bougé depuis le début du mandat : chaque cause en Md€ par an, à taille d'économie d'aujourd'hui
+  const POW_AVEC = { atlantique: 'les États-Unis', orient: 'la Chine', sud: 'les pays émergents', union: 'l’Union' }, POW_DE = { atlantique: 'des États-Unis', orient: 'de la Chine', sud: 'des pays émergents', union: 'de l’Union' };
+  function tradeDrivers(s) {
+    const T0 = s.tradeT0, t = tradeStats(s), sc = s.gdp / GDP0, st = s.indStart || {};
+    if (!T0) return null;
+    const k = s.gdp / T0.gdp, start = (T0.x - T0.m) * k, now = t.balance;
+    const EXP = (CUR && CUR.exp) || 0.3, IMP = (CUR && CUR.imp) || 0.33, big = IMP * GDP0 * sc, xt = tradeExtras(s);
+    const rows = [];
+    const add = (label, value, kind, act) => { if (Math.abs(value) >= 0.05) rows.push({ label, value, kind, act }); };
+    add('Compétitivité de vos exportateurs', EXP * GDP0 * sc * 1.6 * (s.ind.exportations - (st.exportations ?? 0.47)), 'exp', { action: 'open-eco', id: 'ind:exportations' });
+    const LEVER_OF = { 'Gaz et pétrole importés': { action: 'open-policy', id: 'renouvelables' }, 'Voitures électriques importées': { action: 'open-policy', id: 'protectionnisme' }, 'Droits de douane': { action: 'open-policy', id: 'protectionnisme' }, 'Industrie nationale': { action: 'open-sector', id: 'industrie' }, 'Filière automobile nationale': { action: 'open-sector', id: 'automobile' }, 'Préférence nationale': { action: 'open-policy', id: 'protectionnisme' }, 'Accords de libre-échange': { action: 'open-policy', id: 'protectionnisme' }, 'Demande intérieure (croissance)': null, 'Consommation des ménages': null };
+    t.parts.demand.forEach(p => add((p.label === 'Consommation des ménages' ? (p.value > 0 ? 'Ménages plus aisés' : 'Ménages moins aisés') : (p.value > 0 ? 'Économie plus dynamique' : 'Économie au ralenti')) + (p.value > 0 ? ' : plus d’achats à l’étranger' : ' : moins d’achats à l’étranger'), -big * p.value, 'demand', LEVER_OF[p.label]));
+    t.parts.leak.forEach(p => add(p.label, -big * p.value, 'imp', LEVER_OF[p.label]));
+    activeDeals(s).forEach(d => { const D_ = DEAL[d.id]; add('Accord avec ' + POW_AVEC[D_.power] + ' : ventes', D_.get.exp * sc * d.ramp, 'deal', { action: 'open-policy', id: d.host }); add('Accord avec ' + POW_AVEC[D_.power] + ' : achats', -D_.give.imp * sc * d.ramp, 'deal', { action: 'open-policy', id: d.host }); });
+    (s.retal || []).forEach(x => { const base = (TRADE_SECT.find(q => q.id === x.sector) || { e: 0 }).e * sc; add('Surtaxe ' + POW_DE[x.power] + ' sur votre ' + TS_NAME[x.sector], -base * powerShare(x.power) * x.level, 'retal', { action: 'open-policy', id: 'protectionnisme' }); });
+    if (s.nb) add('Ventes d’électricité aux voisins', elecFlows(s).revenue - T0.elec * k, 'exp', { action: 'view', id: 'pays' });
+    const known = rows.reduce((a, r) => a + r.value, 0), rest = now - start - known;
+    if (Math.abs(rest) >= 0.5) rows.push({ label: 'Prix mondiaux, demande étrangère et autres', value: rest, kind: 'world' });
+    rows.sort((a, b) => b.value - a.value);
+    return { start, now, rows, cover: t.exports / t.imports, cover0: T0.x / T0.m, gdpPct: now / s.gdp, gdpPct0: (T0.x - T0.m) / T0.gdp };
+  }
+  // les grands partenaires : poids dans vos ventes, relation, surtaxes et accords
+  function tradePartners(s) {
+    const t = tradeStats(s), deals = activeDeals(s);
+    return POWERS.map(P => {
+      const share = powerShare(P.id) / POWERS.reduce((a, q) => a + powerShare(q.id), 0);
+      const lev = LEVERS.filter(l => l.deal && DEAL[l.deal].power === P.id);
+      return { id: P.id, name: P.name, share, sales: t.exports * share, rel: s.rel ? s.rel[P.id] : 0.5, prov: P.id === 'union' ? 0 : provocation(s, P.id),
+        retal: (s.retal || []).filter(x => x.power === P.id).map(x => ({ sector: x.sector, name: TS_NAME[x.sector], since: x.since })),
+        deals: deals.filter(d => DEAL[d.id].power === P.id).map(d => ({ id: d.id, ramp: d.ramp, label: DEAL[d.id].get.label, host: d.host })),
+        offers: lev.filter(l => !deals.some(d => d.lever === l.id)).map(l => ({ id: l.deal, host: l.host, label: DEAL[l.deal].get.label, give: DEAL[l.deal].give.label })),
+        why: RETALIATION[P.id] ? RETALIATION[P.id].why : null };
+    });
   }
 
   // --------------------------------------------------------------------------- revenus des ménages, par dixième de la population
@@ -3072,13 +3111,14 @@
   function bigCrisisTurn(s, report) {
     if (s.forecast || s.noRandom) return;
     if (s.bigNext === undefined) s.bigNext = 10 + Math.floor(rand(s) * 7);
-    if (s.turn === s.bigNext - 2 && !s.bigWarn) { s.bigWarn = true; log(s, 'crise', 'Les économistes et les services de renseignement s’inquiètent : une crise majeure menace dans les prochains mois. Les pays solides la traverseront mieux.'); (report.events = report.events || []).push({ kind: 'big_warn', title: 'Nuages à l’horizon', text: 'Une crise majeure menace dans les prochains mois. Dette, dépendance au gaz, banques fragiles, relations tendues : chaque faiblesse sera exploitée.', cost: 0 }); }
+    if (s.turn === s.bigNext - 2 && !s.bigWarn) { s.bigWarn = true; log(s, 'crise', 'Les économistes et les services de renseignement s’inquiètent : une crise majeure menace dans les prochains mois. Les pays solides la traverseront mieux.'); (report.events = report.events || []).push({ kind: 'big_warn', title: 'Nuages à l’horizon', text: 'Une crise majeure menace dans les prochains mois. Dette, dépendance au gaz, banques fragiles, relations tendues : chaque faiblesse sera exploitée.', cost: 0 }); memo(s, report, { from: 'economie', office: 'Cellule de prospective', level: 'confidentiel', subject: 'Une crise majeure se prépare', lines: ['Les signaux s’accumulent : économistes, banques centrales et services de renseignement anticipent un choc majeur dans les six prochains mois.', 'Nous ignorons encore sa nature exacte. Les pays qui l’aborderont avec une dette maîtrisée, une énergie sûre, des banques solides et de bonnes relations avec leurs partenaires en souffriront beaucoup moins.'], figs: [['Dette publique', Math.round(s.debt / s.gdp * 100) + ' % du PIB', s.debt / s.gdp > 1 ? 'bad' : ''], ['Croissance', fpM(s.macro.growth || 0), (s.macro.growth || 0) < 0.008 ? 'bad' : '']], recs: [{ label: 'Préparer le budget', action: 'view', id: 'budget', why: 'Se ménager des marges avant le choc.' }, { label: 'Voir les risques', action: 'view', id: 'pays', why: 'Points chauds du pays.' }] }); }
     if (s.turn < s.bigNext) return;
     const k = Math.min(2, 1 + 0.08 * s.turn / 4);
     const C = pickWeighted(s, BIG_CRISES.map(c => [c, c.w(s)]));
     C.apply(s, k);
     s.bigNext = s.turn + 12 + Math.floor(rand(s) * 7); s.bigWarn = false; s.bigLast = { id: C.id, turn: s.turn };
     log(s, 'crise', `${C.title} : ${C.text}`);
+    memo(s, report, { from: 'economie', office: 'Cellule interministérielle de crise', level: 'urgent', subject: C.title, lines: [C.text, k > 1.2 ? 'Le monde est plus instable qu’au début de votre mandat : le choc est plus violent.' : 'Le choc touchera l’activité, l’emploi et les comptes publics dans les trimestres qui viennent.', 'Le pays attend de l’exécutif qu’il protège les plus exposés sans perdre le contrôle des finances.'], figs: [['Intensité du choc', k > 1.4 ? 'très forte' : k > 1.15 ? 'forte' : 'sérieuse', 'bad']], recs: [{ label: 'Mesures de crise', action: 'view', id: 'plateau', why: 'Plan d’urgence, union nationale, mesures exceptionnelles.' }] });
     (report.events = report.events || []).push({ kind: 'big_' + C.id, title: C.title, text: C.text + (k > 1.2 ? ' Le monde est plus instable qu’au début de votre mandat : le choc est plus violent.' : ''), cost: 0 });
   }
   // --------------------------------------------------------------------------- le temps long : ce qui n'arrive qu'au mandat suivant
@@ -3196,16 +3236,92 @@
     const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
     return { exp, imp, loss, expT: sum(exp) - sum(loss), impT: sum(imp) };
   }
+  // --------------------------------------------------------------------------- notes de cabinet : quand quelque chose de grave arrive, un ministre vous écrit
+  // { from: ministère, office, level (urgent | confidentiel | info), subject, lines, figs: [[libellé, valeur, ton]], recs: [{ label, action, id, why }] }
+  function memo(s, report, m) {
+    if (s.forecast || !report) return;
+    report.memos = report.memos || [];
+    if (report.memos.length >= 2 || report.memos.some(x => x.subject === m.subject)) return;
+    const n = (s.memoN = (s.memoN || 0) + 1), x = { n, turn: s.turn, ...m };
+    report.memos.push(x); s.memoLog = [x, ...(s.memoLog || [])].slice(0, 16);
+  }
+  const fmdM = v => (Math.abs(v) < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v).toLocaleString('fr-FR')) + '\u00a0Md€';
+  const fpM = v => (v * 100).toFixed(1).replace('.', ',') + ' %';
+  const SEC_OF_TRADE = { agri: 'agriculture', industrie: 'industrie', automobile: 'automobile', aeronautique: 'aeronautique', pharma: 'pharma', energie: 'energie', numerique: 'numerique', tourisme: 'tourisme', finance: 'finance' };
+  const POW_ART = { atlantique: ['Les États-Unis', 1], orient: ['La Chine', 0], sud: ['Les pays émergents', 1], union: ['L’Union européenne', 0] };
+  function memoTrade(s, report, pid, sector, kind) {
+    const [Nm, pl] = POW_ART[pid] || [POW[pid].name, 0], P = POW[pid], sc = s.gdp / GDP0, base = (TRADE_SECT.find(t => t.id === sector) || { e: 0 }).e * sc, share = powerShare(pid), loss = base * share * 0.25;
+    const row = tradeSectors(s).find(r => r.id === sector), srow = sectorStats(s).rows.find(r => r.id === SEC_OF_TRADE[sector]);
+    const jobs = srow && row && row.exp > 0 ? srow.jobs * 1e6 * clamp(loss / row.exp, 0, 1) * 0.5 : 0;
+    const dealLev = LEVERS.find(l => l.deal && DEAL[l.deal].power === pid), hasDeal = activeDeals(s).some(d => DEAL[d.id].power === pid);
+    if (kind === 'lift') return memo(s, report, { from: 'economie', office: 'Direction générale du Trésor', level: 'info', subject: `${Nm} ${pl ? 'lèvent leurs' : 'lève ses'} surtaxes`,
+      lines: [`${Nm} ${pl ? 'renoncent' : 'renonce'} aux surtaxes qui frappaient notre filière ${TS_NAME[sector]}. Les commandes devraient reprendre dès le trimestre prochain.`, `Il serait opportun de consolider cette détente par un accord durable, avant qu’un nouvel incident ne relance la tension.`],
+      figs: [['Ventes retrouvées', '+' + fmdM(loss) + ' par an', 'good'], ['Relation avec ' + P.name, Math.round(s.rel[pid] * 100) + ' / 100', '']],
+      recs: dealLev && !hasDeal ? [{ label: 'Préparer un accord commercial', action: 'open-policy', id: dealLev.host, why: DEAL[dealLev.deal].get.label }] : [] });
+    memo(s, report, { from: 'economie', office: 'Direction générale du Trésor', level: 'urgent', subject: kind === 'up' ? `Escalade commerciale : ${Nm.charAt(0).toLowerCase() + Nm.slice(1)} frappe${pl ? 'nt' : ''} une deuxième filière` : `${Nm} surtaxe${pl ? 'nt' : ''} nos exportations`,
+      lines: [`${Nm} ${pl ? 'imposent' : 'impose'} une surtaxe de 25 % sur notre filière ${TS_NAME[sector]}, en réponse à nos propres mesures (${RETALIATION[pid].why}).`,
+        `Nos exportateurs perdent leur compétitivité sur ce marché. Les premières annulations de commandes sont attendues dans les semaines qui viennent ; les régions qui vivent de cette filière seront les premières touchées.`,
+        `Trois voies s’offrent à vous : négocier, riposter, ou amortir le choc. Une riposte expose à l’escalade ; retirer la mesure qui les a fâchés est le plus sûr moyen d’obtenir la levée.`],
+      figs: [['Ventes perdues', '−' + fmdM(loss) + ' par an', 'bad'], ['Emplois menacés', '≈ ' + (Math.round(jobs / 1000) || 1).toLocaleString('fr-FR') + ' 000', 'bad'], [`Poids de ${P.name} dans nos ventes`, Math.round(share * 100) + ' %', ''], ['Relation', Math.round(s.rel[pid] * 100) + ' / 100', s.rel[pid] < 0.45 ? 'bad' : '']],
+      recs: [...(dealLev ? [{ label: hasDeal ? 'Revoir l’accord commercial en vigueur' : 'Négocier un accord commercial', action: 'open-policy', id: dealLev.host, why: 'Un accord apaise la relation et ouvre de nouveaux débouchés.' }] : []),
+        { label: 'Revoir notre protection commerciale', action: 'open-policy', id: 'protectionnisme', why: 'Baisser nos propres droits de douane calme le jeu ; les monter riposte.' },
+        { label: 'Voir la filière touchée', action: 'open-sector', id: SEC_OF_TRADE[sector] || 'industrie', why: 'Emplois, régions et soutiens possibles.' }] });
+  }
+  const RISK_MEMO = {
+    attentat: { from: 'securite', office: 'Direction générale de la sécurité intérieure', subject: 'Attentat sur le territoire national', lines: ['Un attentat a frappé le pays. Les services de secours sont mobilisés, la vigilance est portée au niveau maximal.', 'Les premiers éléments de l’enquête désignent un réseau suivi depuis plusieurs mois. Le pays attend une réponse ferme, sans renoncer à l’État de droit.'] },
+    emeutes: { from: 'securite', office: 'Direction générale de la police nationale', subject: 'Violences urbaines dans plusieurs agglomérations', lines: ['Plusieurs nuits de violences touchent des quartiers populaires ; des bâtiments publics ont été incendiés.', 'La présence policière ramènera le calme à court terme. Les causes profondes, elles, tiennent à l’emploi des jeunes, au logement et à l’école.'], recs: ['police', 'apprentissage', 'logement_social'] },
+    cyber: { from: 'institutions', office: 'Agence nationale de la sécurité des systèmes d’information', subject: 'Cyberattaque majeure contre des services publics', lines: ['Des hôpitaux et des administrations sont paralysés par une attaque informatique, attribuée à un groupe soutenu par un État étranger.', 'La remise en état prendra des semaines. Sans protection renforcée des systèmes publics, d’autres attaques suivront.'] },
+    banque: { from: 'fiscalite', office: 'Direction générale du Trésor', subject: 'Crise bancaire : un établissement vacille', lines: ['Un grand établissement bancaire ne parvient plus à se refinancer. Le risque de contagion au reste du système est réel.', 'L’État devra peut-être garantir les dépôts. La confiance des marchés dans nos comptes publics sera scrutée.'] },
+    blackout: { from: 'ecologie', office: 'Gestionnaire du réseau électrique', subject: 'Délestages sur le réseau électrique', lines: ['La production ne suffit plus à couvrir la demande de pointe : des coupures tournantes ont été organisées.', 'Tant que la marge de production restera négative, chaque vague de froid fera courir le même risque.'] },
+    fuite_capitaux: { from: 'fiscalite', office: 'Direction générale du Trésor', subject: 'Sorties massives de capitaux', lines: ['Les investisseurs retirent leurs placements du pays à un rythme inédit depuis des années.', 'Nos taux d’emprunt montent. Un signal clair sur la trajectoire des finances publiques s’impose.'] }
+  };
+  function memoRisk(s, report, id) {
+    const T = RISK_MEMO[id], r = risksAll(s).find(x => x.id === id); if (!T || !r) return;
+    const recs = (T.recs || r.levers || []).filter(p => POL[p]).slice(0, 3).map(p => ({ label: POL[p].name, action: 'open-policy', id: p, why: 'Aujourd’hui : ' + fmtPol(p, s.pol[p]) }));
+    memo(s, report, { from: T.from, office: T.office, level: 'urgent', subject: T.subject, lines: T.lines,
+      figs: [['Risque que cela se reproduise', pctM(r.risk), r.risk > 0.4 ? 'bad' : ''], ...r.parts.slice(0, 2).map(p => [p.label, (p.value >= 0 ? '+' : '−') + Math.round(Math.abs(p.value) * 100) + ' pts', p.value > 0 ? 'bad' : 'good'])], recs });
+  }
+  const pctM = v => Math.round(v * 100) + ' %';
+  // une menace qui monte : le service compétent vous prévient avant qu'elle ne se réalise
+  const WATCH = {
+    attentat: { at: 0.5, from: 'securite', office: 'Direction générale de la sécurité intérieure', level: 'confidentiel', subject: 'Des groupes violents se structurent',
+      lines: ['Nos services observent la structuration de plusieurs groupes violents, en lien avec des réseaux à l’étranger. Des projets d’action ont été détectés ces dernières semaines.', 'La probabilité d’un passage à l’acte dans les prochains mois est jugée élevée. Les moyens du renseignement intérieur ne permettent plus de suivre tous les profils.'], recs: ['surveillance', 'police', 'reinsertion'] },
+    emeutes: { at: 0.55, from: 'securite', office: 'Renseignement territorial', level: 'confidentiel', subject: 'Tensions explosives dans les quartiers',
+      lines: ['Les remontées des préfectures signalent une tension inhabituelle dans plusieurs quartiers : chômage des jeunes, incidents avec les forces de l’ordre, rumeurs de mobilisation.', 'Un incident local pourrait suffire à déclencher des violences dans plusieurs villes.'], recs: ['apprentissage', 'police', 'logement_social'] },
+    blackout: { at: 0.45, from: 'ecologie', office: 'Gestionnaire du réseau électrique', level: 'urgent', subject: 'Risque de coupures cet hiver',
+      lines: ['Nos prévisions montrent que la production ne couvrira pas la demande en cas de grand froid. Des délestages sont possibles.', 'Prolonger des réacteurs, accélérer les renouvelables ou sécuriser des importations réduirait le risque.'], recs: ['nucleaire', 'renouvelables'] },
+    fuite_capitaux: { at: 0.45, from: 'fiscalite', office: 'Agence de financement de l’État', level: 'confidentiel', subject: 'Les marchés doutent de notre signature',
+      lines: ['Les investisseurs réduisent leurs positions sur notre dette. Les écarts de taux avec nos voisins se creusent depuis plusieurs semaines.', 'Si rien ne change, une dégradation de la note et une hausse brutale de la charge de la dette sont à craindre.'] }
+  };
+  function memoWatch(s, report) {
+    s.memoAt = s.memoAt || {};
+    risksAll(s).forEach(r => {
+      const W = WATCH[r.id]; if (!W || r.risk < W.at) return;
+      if (s.memoAt[r.id] !== undefined && s.turn - s.memoAt[r.id] < 12) return;
+      s.memoAt[r.id] = s.turn;
+      const recs = (W.recs || r.levers || []).filter(p => POL[p]).slice(0, 3).map(p => ({ label: POL[p].name, action: 'open-policy', id: p, why: 'Aujourd’hui : ' + fmtPol(p, s.pol[p]) }));
+      memo(s, report, { ...W,
+        figs: [['Probabilité dans l’année', pctM(r.risk), 'bad'], ...r.parts.filter(p => p.value > 0).sort((a, b) => b.value - a.value).slice(0, 2).map(p => [p.label, '+' + Math.round(p.value * 100) + ' pts', 'bad'])], recs });
+    });
+  }
+  function memoRating(s, report, from, to) {
+    const down = to > from;
+    memo(s, report, { from: 'fiscalite', office: 'Direction générale du Trésor', level: down ? 'urgent' : 'info', subject: down ? `Dégradation de la note souveraine : ${RATINGS[from]} → ${RATINGS[to]}` : `Relèvement de la note souveraine : ${RATINGS[from]} → ${RATINGS[to]}`,
+      lines: down ? ['Les agences de notation viennent d’abaisser la note de notre dette. Les investisseurs exigeront des taux plus élevés à chaque nouvel emprunt.', 'Chaque cran perdu renchérit la charge de la dette pour des années. Un signal crédible sur le déficit est nécessaire pour stopper la glissade.']
+        : ['Les agences saluent la trajectoire de nos finances publiques. Nos emprunts coûteront moins cher.', 'Ce crédit retrouvé élargit nos marges de manœuvre budgétaires.'],
+      figs: [['Dette publique', Math.round(s.debt / s.gdp * 100) + ' % du PIB', s.debt / s.gdp > 1 ? 'bad' : ''], ['Déficit', fpM(-s.lastBalance / s.gdp), -s.lastBalance / s.gdp > 0.03 ? 'bad' : 'good'], ['Taux d’emprunt à dix ans', fpM(marketRate(s)), '']],
+      recs: down ? [{ label: 'Ouvrir le budget', action: 'view', id: 'budget', why: 'Dépenses, recettes et trajectoire.' }] : [] });
+  }
   function tradeTurn(s, report) {
     s.retal = s.retal || [];
     const ev = (kind, title, text) => (report.events = report.events || []).push({ kind, title, text, cost: 0 });
     Object.keys(RETALIATION).forEach(pid => {
       const prov = provocation(s, pid), cur = s.retal.filter(x => x.power === pid), P = POW[pid];
       if (cur.length) {
-        if (prov < 0.08 && rand(s) < 0.35) { s.retal = s.retal.filter(x => x.power !== pid); log(s, 'bonus', `${P.name} lève ses sanctions commerciales.`); ev('trade_end', 'Fin des représailles', `${P.name} lève ses droits de douane sur vos produits.`); }
+        if (prov < 0.08 && rand(s) < 0.35) { s.retal = s.retal.filter(x => x.power !== pid); memoTrade(s, report, pid, cur[0].sector, 'lift'); log(s, 'bonus', `${P.name} lève ses sanctions commerciales.`); ev('trade_end', 'Fin des représailles', `${P.name} lève ses droits de douane sur vos produits.`); }
         else if (prov > (cur[0].prov || 0) + 0.12 && cur.length < 2) {
           const sec = RETALIATION[pid].sectors.find(x => !cur.some(c => c.sector === x));
-          if (sec) { s.retal.push({ power: pid, sector: sec, level: 0.25, since: s.turn, prov }); log(s, 'crise', `Escalade : ${P.name} frappe aussi votre filière ${TS_NAME[sec]}.`); ev('trade_war', 'Escalade commerciale', `${P.name} taxe désormais aussi votre ${TS_NAME[sec]}.`); }
+          if (sec) { s.retal.push({ power: pid, sector: sec, level: 0.25, since: s.turn, prov }); log(s, 'crise', `Escalade : ${P.name} frappe aussi votre filière ${TS_NAME[sec]}.`); memoTrade(s, report, pid, sec, 'up'); ev('trade_war', 'Escalade commerciale', `${P.name} taxe désormais aussi votre ${TS_NAME[sec]}.`); }
         }
         return;
       }
@@ -3215,7 +3331,7 @@
           const sec = RETALIATION[pid].sectors[0];
           s.retal.push({ power: pid, sector: sec, level: 0.25, since: s.turn, prov });
           (s.retalCd = s.retalCd || {})[pid] = s.turn;
-          log(s, 'crise', `Représailles : ${P.name} répond à vos mesures (${RETALIATION[pid].why}) en taxant votre filière ${TS_NAME[sec]}.`);
+          log(s, 'crise', `Représailles : ${P.name} répond à vos mesures (${RETALIATION[pid].why}) en taxant votre filière ${TS_NAME[sec]}.`); memoTrade(s, report, pid, sec, 'new');
           ev('trade_war', 'Guerre commerciale', `${P.name} impose 25 % de droits de douane sur votre ${TS_NAME[sec]}. Les usines et les régions qui en vivent vont le sentir.`);
         }
       }
@@ -4743,6 +4859,7 @@
         s.rel.union = clamp(s.rel.union - 0.03, 0, 1); s.ratePremiums.push({ value: 0.001, turns: 8 });
         const txt = `Déficit de ${(def * 100).toFixed(1).replace('.', ',')} % du PIB, au-delà des 3 % autorisés. Trajectoire imposée : −${(step * 100).toFixed(1).replace('.', ',')} pt par an pendant ${years} an${years > 1 ? 's' : ''}${flex.length ? ` (rythme allégé grâce à : ${flex.join(', ')})` : ''}.`;
         log(s, 'crise', 'L’Union ouvre une procédure pour déficit excessif. ' + txt);
+        memo(s, report, { from: 'fiscalite', office: 'Secrétariat général des affaires européennes', level: 'urgent', subject: 'Bruxelles ouvre une procédure pour déficit excessif', lines: [`Notre déficit atteint ${fpM(def)} du PIB, au-delà des 3 % autorisés par les traités. La Commission nous impose une trajectoire de retour.`, `Chaque année, elle vérifiera que nous tenons le rythme. Un premier écart vaut mise en demeure, un second une amende et la suspension de fonds européens.`, flex.length ? `Nos réformes nous valent un rythme allégé (${flex.join(', ')}).` : `Engager des réformes structurelles, investir ou renforcer la défense nous vaudrait un rythme plus souple.`], figs: [['Déficit', fpM(def), 'bad'], ['Effort demandé', '−' + (step * 100).toFixed(1).replace('.', ',') + ' pt par an', ''], ['Durée', years + ' an' + (years > 1 ? 's' : ''), '']], recs: [{ label: 'Ouvrir le budget', action: 'view', id: 'budget', why: 'Ramener le déficit vers la trajectoire.' }, { label: 'Suivre la procédure', action: 'view', id: 'monde', why: 'Trajectoire, échéances, sanctions possibles.' }] });
         (report.events = report.events || []).push({ kind: 'edp_open', title: 'Procédure pour déficit excessif', text: txt, cost: 0 });
       }
       return;
@@ -4765,12 +4882,14 @@
       s.ratePremiums.push({ value: 0.0015, turns: 8 });
       const txt = `Le déficit (${(adj * 100).toFixed(1).replace('.', ',')} %) dépasse la trajectoire promise (${(target * 100).toFixed(1).replace('.', ',')} %). La Commission vous met en demeure : un nouvel écart l’an prochain entraînera une amende et la suspension de fonds européens.`;
       log(s, 'crise', 'Mise en demeure de l’Union. ' + txt);
+      memo(s, report, { from: 'fiscalite', office: 'Secrétariat général des affaires européennes', level: 'urgent', subject: 'Mise en demeure de la Commission européenne', lines: [`Notre déficit (${fpM(adj)}) dépasse la trajectoire promise (${fpM(target)}).`, 'Un nouvel écart l’an prochain entraînera une amende et la suspension de la moitié des fonds de cohésion. Les marchés l’ont déjà intégré dans nos taux.'], figs: [['Écart à la trajectoire', '+' + ((adj - target) * 100).toFixed(1).replace('.', ',') + ' pt', 'bad'], ['Amende possible', fmdM(0.001 * s.gdp), 'bad']], recs: [{ label: 'Ouvrir le budget', action: 'view', id: 'budget', why: 'Il faut réduire le déficit avant la prochaine revue.' }] });
       (report.events = report.events || []).push({ kind: 'edp_warn', title: 'Mise en demeure', text: txt, cost: 0 });
     } else {
       const fine = 0.001 * s.gdp; s.debt += fine; E.fundsSusp = true; s.ratePremiums.push({ value: 0.002, turns: 8 });
       P.fines = (P.fines || 0) + fine;
       const txt = `Deuxième écart consécutif : amende de ${fine.toFixed(1).replace('.', ',')} Md€ et suspension de la moitié des fonds de cohésion tant que la trajectoire n’est pas respectée.`;
       log(s, 'crise', 'Sanctions de l’Union. ' + txt);
+      memo(s, report, { from: 'fiscalite', office: 'Secrétariat général des affaires européennes', level: 'urgent', subject: 'Sanctions européennes', lines: [txt, 'Nos partenaires nous regardent désormais avec méfiance, et les marchés exigent une prime de risque plus élevée sur notre dette.'], figs: [['Amende', fmdM(fine), 'bad'], ['Relation avec l’Union', Math.round(s.rel.union * 100) + ' / 100', 'bad']], recs: [{ label: 'Ouvrir le budget', action: 'view', id: 'budget', why: 'Revenir sur la trajectoire lève les sanctions.' }] });
       (report.events = report.events || []).push({ kind: 'edp_fine', title: 'Sanctions européennes', text: txt, cost: fine });
     }
   }
@@ -5242,6 +5361,7 @@
       if (rand(s) < r.p) {
         const fx = typeof R.fx === 'function' ? R.fx(s) : R.fx;
         hit(r.id, R.name, R.text, fx, typeof R.cost === 'function' ? R.cost(s) : (R.cost || 0));
+        memoRisk(s, report, r.id);
         if (R.svc && s.svc) Object.entries(R.svc).forEach(([k, v]) => { s.svc[k] = clamp(s.svc[k] + v, 0.4, 1.6); });
         if (R.regTemp) Object.entries(R.regTemp).forEach(([k, v]) => { s.regionTemp[k] = (s.regionTemp[k] || 0) + v; });
         if (R.infl) M_.infl = clamp(M_.infl + R.infl, -0.01, 0.15);
@@ -5485,7 +5605,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, paysPending, ssPreview, aiStats, euPostpone, euK, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, paysPending, ssPreview, aiStats, euPostpone, euK, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;
