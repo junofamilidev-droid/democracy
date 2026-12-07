@@ -28,10 +28,11 @@
   const OTHER_REVENUE = 700; // cotisations et recettes diverses (Md€/an, à PIB initial)
   const START_YEAR = 2027;
 
+  const CAP_MAX = 90;
   const DIFFICULTY = {
-    facile:    { label: 'Facile',    thr: -0.05, capital: 1.5, debt: 0.95, start: 26 },
-    normal:    { label: 'Normal',    thr: 0,     capital: 0,   debt: 1.10, start: 20 },
-    difficile: { label: 'Difficile', thr: 0.05,  capital: -1,  debt: 1.30, start: 14 }
+    facile:    { label: 'Facile',    thr: -0.05, capital: 1.5, debt: 0.95, start: 36 },
+    normal:    { label: 'Normal',    thr: 0,     capital: 0,   debt: 1.10, start: 30 },
+    difficile: { label: 'Difficile', thr: 0.05,  capital: -1,  debt: 1.30, start: 22 }
   };
 
   const POL = Object.fromEntries(POLICIES.map(p => [p.id, p]));
@@ -1349,7 +1350,7 @@
         s.cabinet[cat] = neu;
         s.candidates.push(genPerson(s));
         s.ind.confiance = clamp(s.ind.confiance - 0.03, 0, 1);
-        s.capital = clamp(s.capital - 3, 0, 60);
+        s.capital = clamp(s.capital - 3, 0, CAP_MAX);
         m.sympathy.forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) - 0.06; });
         report.resignations.push({ cat, name: m.name, by: neu.name });
         if (m.rival) { s.rival.inCabinet = false; s.rival.infl = clamp(s.rival.infl + 0.2, 0, 1); }
@@ -1624,7 +1625,7 @@
   function applyEffects(s, fx) {
     if (!fx) return;
     if (fx.money) s.debt -= fx.money;
-    if (fx.capital) s.capital = clamp(s.capital + fx.capital, 0, 60);
+    if (fx.capital) s.capital = clamp(s.capital + fx.capital, 0, CAP_MAX);
     if (fx.loyalty) s.loyalty = clamp(s.loyalty + fx.loyalty, 0, 1);
     if (fx.rate) s.ratePremiums.push({ value: fx.rate.value, turns: fx.rate.turns });
     Object.entries(fx.ind || {}).forEach(([k, v]) => { s.ind[k] = clamp(s.ind[k] + v, 0.01, 0.99); });
@@ -1709,7 +1710,7 @@
       result.seats = { ...s.seats };
       s.term++;
       if (s.opposition) { const op = s.opposition.party; s.opposition.names[op] = genPersonFor(s, op).name; s.opposition.leader = s.opposition.names[op]; s.opposition.credibility = clamp(s.opposition.credibility + 0.25, 0, 0.9); log(s, 'election', `L’opposition se donne un nouveau chef : ${s.opposition.leader}, qui promet de « tourner la page ».`); }
-      s.capital = clamp(s.capital + 10, 0, 60);
+      s.capital = clamp(s.capital + 10, 0, CAP_MAX);
       s.loyalty = clamp(s.loyalty + 0.15, 0, 1);
       log(s, 'election', `Réélection avec ${(share * 100).toFixed(1)} % des voix. Début du mandat n° ${s.term}.`);
     } else {
@@ -1771,7 +1772,7 @@
     s.debt -= fin.balance / 4;
     s.lastBalance = fin.balance; s.lastPrimary = fin.balance + fin.interest;
     if (s.lev.regle_or && fin.balance / s.gdp < -0.03) {
-      s.capital = clamp(s.capital - 2, 0, 60); s.ind.confiance = clamp(s.ind.confiance - 0.004, 0, 1);
+      s.capital = clamp(s.capital - 2, 0, CAP_MAX); s.ind.confiance = clamp(s.ind.confiance - 0.004, 0, 1);
       if (!s.goldLog || s.turn - s.goldLog >= 4) { s.goldLog = s.turn; log(s, 'crise', 'Règle d’or violée : le déficit dépasse 3 % du PIB. L’opposition et la Cour des comptes vous le reprochent.'); }
     }
     macroTurn(s, report);
@@ -1822,11 +1823,13 @@
     s.legacyIn = [...(s.legacyIn || []), Object.fromEntries(LEGACY.map(L => [L.id, L.input(s)]))].slice(-32);
     // capital et fidélité
     const coh = coherence(s), hw = honeymoon(s);
-    let gain = 4 + 10 * (s.poll - 0.4) + 6 * (s.ind.confiance - 0.5) + DIFFICULTY[s.difficulty].capital + 3 * (coh - 0.5) * hw + 7 * (s.crisis ? s.crisis.rally : 0);
-    Object.keys(s.situations).forEach(id => { gain += SIT[id].capital || 0; });
-    gain -= 2 * Object.keys(s.strikes || {}).length;
-    gain = Math.max(1, gain);
-    s.capital = clamp(s.capital + gain, 0, 60);
+    const cp = [['Base du trimestre', 6.5], ['Popularité', 10 * (s.poll - 0.4)], ['Confiance dans les institutions', 6 * (s.ind.confiance - 0.5)], ['Difficulté', DIFFICULTY[s.difficulty].capital], ['Fidélité à votre ligne', 3 * (coh - 0.5) * hw], ['Union face à la crise', 7 * (s.crisis ? s.crisis.rally : 0)],
+      ['Situations du pays', Object.keys(s.situations).reduce((a, id) => a + (SIT[id].capital || 0), 0)], ['Grèves en cours', -2 * Object.keys(s.strikes || {}).length]];
+    let gain = cp.reduce((a, x) => a + x[1], 0);
+    if (gain < 3) cp.push(['Minimum garanti', 3 - gain]);
+    gain = Math.max(3, gain);
+    s.capParts = cp.filter(x => Math.abs(x[1]) >= 0.05).map(x => [x[0], round(x[1], 1)]);
+    s.capital = clamp(s.capital + gain, 0, CAP_MAX);
     report.capitalGain = gain;
     updateCabinet(s, report);
     if (!s.forecast) ministersTurn(s, report);
@@ -1902,7 +1905,7 @@
         log(s, 'crise', `Motion de censure adoptée par ${c.yes} voix. Le gouvernement est renversé.`);
         return report;
       }
-      s.capital = clamp(s.capital + 4, 0, 60);
+      s.capital = clamp(s.capital + 4, 0, CAP_MAX);
       s.loyalty = clamp(s.loyalty + 0.08, 0, 1);
       s.survivedCensure = true;
       log(s, 'info', `Motion de censure rejetée (${c.yes} voix sur ${MAJORITY} nécessaires). La majorité fait bloc.`);
@@ -2177,7 +2180,7 @@
     if (won) {
       s.pol[r.pid] = r.to;
       s.ind.confiance = clamp(s.ind.confiance + 0.03, 0, 1);
-      s.capital = clamp(s.capital + 5, 0, 60);
+      s.capital = clamp(s.capital + 5, 0, CAP_MAX);
       GROUPS.forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) + 0.02; });
       s.stats.billsPassed++;
       unlock(s, 'referendum');
@@ -2361,7 +2364,7 @@
       if (worst && worst.e < 0.5) { s.ind.confiance = clamp(s.ind.confiance - 0.01, 0, 1); log(s, 'crise', `Rapport de la Cour des comptes : le ministère ${MINISTRIES.find(x => x.id === worst.c).name.toLowerCase()} est épinglé, à peine ${Math.round(worst.e * 100)} % de l’argent y serait bien employé.`); }
       log(s, 'vote-ok', `Loi de finances ${L.year} adoptée${mode === 'force' ? ' sans vote' : ` par ${yes} voix`}.`);
     } else {
-      s.capital = clamp(s.capital - 4, 0, 60); s.loyalty = clamp(s.loyalty - 0.03, 0, 1); s.ind.confiance = clamp(s.ind.confiance - 0.02, 0, 1);
+      s.capital = clamp(s.capital - 4, 0, CAP_MAX); s.loyalty = clamp(s.loyalty - 0.03, 0, 1); s.ind.confiance = clamp(s.ind.confiance - 0.02, 0, 1);
       log(s, 'vote-ko', `Loi de finances ${L.year} rejetée (${yes} voix) : le budget de l’an dernier est reconduit. Un camouflet.`);
     }
     s.budgetLaw = null;
@@ -2963,7 +2966,7 @@
     const ok = st.value >= st.goal - 1e-9;
     s.dessein.results.push({ turn: s.turn, goal: st.goal, value: st.value, ok });
     st.groups.forEach(g => { extra[g] = (extra[g] || 0) + (ok ? 0.04 : -0.03); });
-    if (ok) { s.capital = clamp(s.capital + 8, 0, 60); s.ind.confiance = clamp(s.ind.confiance + 0.02, 0, 1); }
+    if (ok) { s.capital = clamp(s.capital + 8, 0, CAP_MAX); s.ind.confiance = clamp(s.ind.confiance + 0.02, 0, 1); }
     else s.ind.confiance = clamp(s.ind.confiance - 0.015, 0, 1);
     log(s, ok ? 'bonus' : 'crise', `Grand dessein « ${st.name} » : ${ok ? 'étape franchie' : 'étape manquée'} (${round(st.value, 1)}${st.unit} pour un objectif de ${st.goal}).`);
     return { name: st.name, unit: st.unit, goal: st.goal, value: st.value, ok };
@@ -3267,7 +3270,7 @@
     if (passed) {
       s.ssF = clamp((s.ssF || 1) * (1 + (ondam - 0.025)), 0.85, 1.2);
       log(s, 'vote-ok', `Loi de financement de la Sécurité sociale ${L.year} adoptée : dépenses de santé ${ondam > 0.026 ? 'en nette hausse' : ondam < 0.024 ? 'tenues serré' : 'au rythme habituel'}.`);
-    } else { s.capital = clamp(s.capital - 2, 0, 60); log(s, 'vote-ko', `Loi de financement de la Sécurité sociale ${L.year} rejetée : les dépenses de santé suivent leur pente habituelle.`); }
+    } else { s.capital = clamp(s.capital - 2, 0, CAP_MAX); log(s, 'vote-ko', `Loi de financement de la Sécurité sociale ${L.year} rejetée : les dépenses de santé suivent leur pente habituelle.`); }
     s.ssLaw = null;
     return { ok: true, passed };
   }
@@ -3502,7 +3505,7 @@
       else { s.ind.confiance = clamp(s.ind.confiance - 0.03, 0, 1); if (s.rival) s.rival.infl = clamp(s.rival.infl + 0.05, 0, 1); log(s, 'crise', `Déclassement : le pays sort du club des sept premières puissances économiques (${me.rank}e mondial). L’opposition parle de déclin.`); (report.events = report.events || []).push({ kind: 'club_out', title: 'Déclassement', text: `Le pays tombe au ${me.rank}e rang mondial et perd sa place au sommet des grandes puissances.`, cost: 0 }); }
     }
     // sommet annuel des grandes puissances
-    if (club && s.turn % 4 === 0 && !s.forecast) { s.capital = clamp(s.capital + 2, 0, 60); POWERS.forEach(p => { s.rel[p.id] = clamp(s.rel[p.id] + 0.02, 0, 1); }); log(s, 'bonus', 'Sommet des grandes puissances : votre voix compte, vos relations s’améliorent.'); }
+    if (club && s.turn % 4 === 0 && !s.forecast) { s.capital = clamp(s.capital + 2, 0, CAP_MAX); POWERS.forEach(p => { s.rel[p.id] = clamp(s.rel[p.id] + 0.02, 0, 1); }); log(s, 'bonus', 'Sommet des grandes puissances : votre voix compte, vos relations s’améliorent.'); }
   }
   function worldRanking(s) {
     const list = WORLD.map(w => ({ id: w.id, name: w.name, gdp: s.world ? s.world[w.id] : w.gdp, base: w.gdp }));
@@ -3711,7 +3714,7 @@
         const txt = `Votre camp détient désormais ${held.n} ${C.word === 'Land' ? 'Länder' : 'régions'} sur ${REGIONS.length} (${g ? `+${g}` : 'aucun gain'}${l ? `, −${l}` : ''}).`;
         log(s, l > g ? 'crise' : 'election', `Élections ${C.word === 'communauté autonome' ? 'autonomiques' : 'régionales'} : ${txt}`);
         (report.events = report.events || []).push({ kind: 'loc_elec', title: `Élections ${C.word === 'communauté autonome' ? 'autonomiques' : 'régionales'}`, text: txt, cost: 0, good: g >= l });
-        s.capital = clamp(s.capital + 2 * (g - l), 0, 60);
+        s.capital = clamp(s.capital + 2 * (g - l), 0, CAP_MAX);
       }
       if (C.upper >= 1) upperFromRegions(s);
     }
@@ -3946,7 +3949,7 @@
     const yes = F.harmony > 0.45 || rand(s) < 0.5;
     if (!yes) { F.harmony = clamp(F.harmony - 0.1, 0, 1); famEv(s, `${p.first} vous demande d’attendre encore un peu avant de se marier.`); return { ok: true, yes }; }
     p.stage = 'marie'; p.wedding = s.turn; F.harmony = clamp(F.harmony + 0.15, 0, 1);
-    s.capital = clamp(s.capital + 2, 0, 60);
+    s.capital = clamp(s.capital + 2, 0, CAP_MAX);
     ['familles', 'conservateurs', 'retraites'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) + 0.015; });
     famEv(s, `Mariage avec ${p.first} ${p.last} : une cérémonie simple, des images qui font le tour du pays.`, 'good');
     s.mood = moods(s).m; s.poll = poll(s).value;
@@ -3970,7 +3973,7 @@
     Object.entries(J.grp).forEach(([g, v]) => { s.moodTemp[g] = (s.moodTemp[g] || 0) + 1.5 * v * k; });
     if (F.kids.some(x => x.age < 18)) { s.moodTemp.familles = (s.moodTemp.familles || 0) + 0.012 * k; }
     if (T.id === 'discret') F.harmony = clamp(F.harmony - 0.05, 0, 1);
-    s.capital = clamp(s.capital + 1, 0, 60);
+    s.capital = clamp(s.capital + 1, 0, CAP_MAX);
     famEv(s, `Apparition publique avec ${p.first}${F.kids.length ? ' et les enfants' : ''} : ${k > 1.1 ? 'les photos font sensation' : k < 0.7 ? 'l’exercice paraît un peu forcé' : 'une image rassurante'}.`);
     s.mood = moods(s).m; s.poll = poll(s).value;
     return { ok: true };
@@ -4001,14 +4004,14 @@
       }
       if (F.harmony < 0.15 && rand(s) < 0.35) {
         sp.stage = 'ex'; F.spouse = { ...sp, stage: 'ex', until: s.turn };
-        s.capital = clamp(s.capital - 3, 0, 60); ['familles', 'conservateurs'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) - 0.02; });
+        s.capital = clamp(s.capital - 3, 0, CAP_MAX); ['familles', 'conservateurs'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) - 0.02; });
         famEv(s, `Séparation : ${sp.first} quitte la résidence officielle. Les magazines en font leur couverture pendant des semaines.`, 'bad');
         ev('Séparation', `${sp.first} et vous annoncez votre séparation. Le pays découvre les coulisses d’une vie de pouvoir.`, false);
       }
     }
     // burn-out
     if (F.me.stress > 0.85 && rand(s) < 0.25) {
-      F.me.health = clamp(F.me.health - 0.1, 0, 1); F.me.stress = 0.55; s.capital = clamp(s.capital - 5, 0, 60);
+      F.me.health = clamp(F.me.health - 0.1, 0, 1); F.me.stress = 0.55; s.capital = clamp(s.capital - 5, 0, CAP_MAX);
       famEv(s, 'Malaise lors d’un déplacement : vos médecins vous imposent une semaine de repos. L’opposition s’interroge sur votre capacité à gouverner.', 'bad');
       ev('Alerte de santé', 'Épuisé, vous faites un malaise en public. Une semaine de repos forcé.', false);
     }
@@ -4034,7 +4037,7 @@
           kid.look.beard = 0; kid.look.glasses = false;
           F.kids.push(kid);
           ['familles', 'retraites'].forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) + 0.015; });
-          s.capital = clamp(s.capital + 1, 0, 60); F.harmony = clamp(F.harmony + 0.1, 0, 1);
+          s.capital = clamp(s.capital + 1, 0, CAP_MAX); F.harmony = clamp(F.harmony + 0.1, 0, 1);
           const txt = young ? `Naissance de ${kid.first} : le pays se réjouit, les messages affluent.` : `Vous adoptez ${kid.first} : un long parcours qui s’achève, salué avec émotion.`;
           famEv(s, txt, 'good'); ev(young ? 'Naissance' : 'Adoption', txt, true);
         }
@@ -4190,7 +4193,7 @@
       I_.sites.push({ kind: O.kind, sector: O.sector, jobs: O.jobs, city: c.id, reg: c.reg, turn: s.turn, aid: cost });
       s.regionTemp[c.reg] = (s.regionTemp[c.reg] || 0) + 0.04;
       if (s.loc && s.loc.reg[c.reg]) s.loc.reg[c.reg].rel = clamp(s.loc.reg[c.reg].rel + 0.08, 0, 1);
-      s.capital = clamp(s.capital + 3, 0, 60);
+      s.capital = clamp(s.capital + 3, 0, CAP_MAX);
       log(s, 'bonus', `${O.kind} à ${c.name} : ${O.name} choisit votre pays, ${nf(O.jobs)} emplois à la clé${cost > 0.05 ? ` (${cost.toFixed(1).replace('.', ',')} Md€ d’aides)` : ''}.`);
       s.mood = moods(s).m; s.poll = poll(s).value;
       return { ok: true, won: true };
@@ -4275,7 +4278,7 @@
     if (x.type === 'port') { L.port += 0.08; mem(A.reg, 0.025); s.ind.exportations = clamp(s.ind.exportations + 0.005, 0.01, 0.99); }
     if (x.type === 'eolien') { s.pol.renouvelables = clamp(s.pol.renouvelables + 0.02, 0, 1); s.eff.renouvelables = clamp(s.eff.renouvelables + 0.02, 0, 1); mem(A.reg, 0.01); }
     if (x.type === 'digue') { (s.protect = s.protect || {})[x.zone] = true; mem(A.reg, 0.02); }
-    s.capital = clamp(s.capital + 1, 0, 60);
+    s.capital = clamp(s.capital + 1, 0, CAP_MAX);
     const txt = `${T.name} ${Bc ? `${A.name}–${Bc.name}` : `de ${A.name}`} mis${T.name.startsWith('Ligne') || T.name.startsWith('Autoroute') || T.name.startsWith('Extension') || T.name.startsWith('Protection') || T.name.startsWith('Université') ? 'e' : ''} en service.`;
     if (!s.forecast) { log(s, 'bonus', txt + ' Les habitants s’en souviendront dans les urnes.'); (report.events = report.events || []).push({ kind: 'build', title: 'Inauguration', text: txt, cost: 0, good: true }); }
     needsCheck(s);
@@ -4315,7 +4318,7 @@
       if (needMet(s, n) && !s.needDone[n.key]) {
         s.needDone[n.key] = s.turn; delete s.needSince[n.key];
         if (s.loc && s.loc.reg[n.reg]) s.loc.reg[n.reg].rel = clamp(s.loc.reg[n.reg].rel + 0.1, 0, 1);
-        (s.regMem = s.regMem || {})[n.reg] = (s.regMem[n.reg] || 0) + 0.03; s.capital = clamp(s.capital + 2, 0, 60);
+        (s.regMem = s.regMem || {})[n.reg] = (s.regMem[n.reg] || 0) + 0.03; s.capital = clamp(s.capital + 2, 0, CAP_MAX);
         if (!s.forecast) log(s, 'bonus', `${REGIONS.find(r => r.id === n.reg).name} : attente satisfaite (${n.text.split(' :')[0].charAt(0).toLowerCase() + n.text.split(' :')[0].slice(1)}). Le président de région salue l’effort.`);
       }
     });
@@ -4471,8 +4474,8 @@
         const st = s.indStart || {}, ready = G.ready[E.id] ?? 0;
         const score = 0.3 + ready + 0.5 * (s.ind.securite - (st.securite ?? 0.5)) + 0.5 * (s.ind.infrastructures - (st.infrastructures ?? 0.5)) - 0.12 * Object.keys(s.strikes || {}).length - (overheat(s) > 0.05 ? 0.1 : 0) + gauss(s) * 0.08;
         G.done[E.id] = score >= 0.45 ? 'succes' : score < 0.25 ? 'fiasco' : 'mitige';
-        if (G.done[E.id] === 'succes') { s.capital = clamp(s.capital + 5, 0, 60); s.ind.confiance = clamp(s.ind.confiance + 0.03, 0, 1); s.ind.tourisme = clamp(s.ind.tourisme + 0.04, 0, 1); GROUPS.forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) + 0.02; }); POWERS.forEach(p => { s.rel[p.id] = clamp(s.rel[p.id] + 0.02, 0, 1); }); }
-        if (G.done[E.id] === 'fiasco') { s.capital = clamp(s.capital - 4, 0, 60); s.ind.confiance = clamp(s.ind.confiance - 0.03, 0, 1); s.ind.tourisme = clamp(s.ind.tourisme - 0.02, 0, 1); }
+        if (G.done[E.id] === 'succes') { s.capital = clamp(s.capital + 5, 0, CAP_MAX); s.ind.confiance = clamp(s.ind.confiance + 0.03, 0, 1); s.ind.tourisme = clamp(s.ind.tourisme + 0.04, 0, 1); GROUPS.forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) + 0.02; }); POWERS.forEach(p => { s.rel[p.id] = clamp(s.rel[p.id] + 0.02, 0, 1); }); }
+        if (G.done[E.id] === 'fiasco') { s.capital = clamp(s.capital - 4, 0, CAP_MAX); s.ind.confiance = clamp(s.ind.confiance - 0.03, 0, 1); s.ind.tourisme = clamp(s.ind.tourisme - 0.02, 0, 1); }
         const txt = G.done[E.id] === 'succes' ? 'Une réussite saluée dans le monde entier : fierté nationale, touristes, image du pays au plus haut.' : G.done[E.id] === 'fiasco' ? 'Transports saturés, incidents de sécurité, grèves : la presse étrangère se moque, le pays est humilié.' : 'Un bilan en demi-teinte : de belles images, mais des retards et des polémiques.';
         log(s, G.done[E.id] === 'fiasco' ? 'crise' : G.done[E.id] === 'succes' ? 'bonus' : 'info', `${E.name} : ${txt}`);
         (report.events = report.events || []).push({ kind: 'big_' + E.id, title: E.name, text: txt, cost: 0, good: G.done[E.id] !== 'fiasco' });
@@ -4605,8 +4608,8 @@
       // la mémoire des votes : soutenir un partenaire sur un texte qui compte pour lui crée une dette de reconnaissance
       if (stance !== 'abstention') f.rows.forEach(r => { if (r.me || r.pactNow || Math.abs(r.lean - 0.5) < 0.2) return; const same = stance === side(r); E.favor[r.id] = clamp((E.favor[r.id] || 0) + (same ? 1 : -1), -3, 3); setRel(s, r.id, same ? 0.015 : -0.015); });
       if (s.euCouncil.pres) {
-        if (adopted) { s.capital = clamp(s.capital + 4, 0, 60); s.ind.confiance = clamp(s.ind.confiance + 0.02, 0, 1); s.rel.union = clamp(s.rel.union + 0.05, 0, 1); log(s, 'bonus', `Présidence réussie : le texte que vous avez porté est adopté. Votre stature européenne grandit.`); }
-        else { s.capital = clamp(s.capital - 2, 0, 60); log(s, 'crise', 'Échec de la présidence : le texte que vous avez mis à l’ordre du jour est rejeté.'); }
+        if (adopted) { s.capital = clamp(s.capital + 4, 0, CAP_MAX); s.ind.confiance = clamp(s.ind.confiance + 0.02, 0, 1); s.rel.union = clamp(s.rel.union + 0.05, 0, 1); log(s, 'bonus', `Présidence réussie : le texte que vous avez porté est adopté. Votre stature européenne grandit.`); }
+        else { s.capital = clamp(s.capital - 2, 0, CAP_MAX); log(s, 'crise', 'Échec de la présidence : le texte que vous avez mis à l’ordre du jour est rejeté.'); }
       }
     }
     const withMajority = (stance === 'pour') === council;
@@ -4642,7 +4645,7 @@
     E.ep = seats; E.epLast = s.turn;
     euCommission(s);
     const C = E.com;
-    s.capital = clamp(s.capital + clamp(Math.round(d / 3), -4, 4), 0, 60);
+    s.capital = clamp(s.capital + clamp(Math.round(d / 3), -4, 4), 0, CAP_MAX);
     const txt = `${EPG[C.lead].name} arrive en tête (${seats[C.lead]} sièges). La nouvelle Commission s’appuie sur ${C.coal.map(id => EPG[id].short).join(', ')} (${C.seats} sièges sur 720). Votre famille politique (${EPG[my].short}) ${d >= 0 ? 'gagne' : 'perd'} ${Math.abs(d)} siège${Math.abs(d) > 1 ? 's' : ''}.`;
     log(s, 'election', 'Élections européennes : ' + txt);
     (report.events = report.events || []).push({ kind: 'ep_election', title: 'Élections européennes', text: txt, cost: 0, good: d >= 0 });
@@ -4679,7 +4682,7 @@
     if (escape) { log(s, 'info', 'Récession européenne : la Commission active la clause dérogatoire générale, la trajectoire est suspendue cette année.'); P.d0 += P.step; return; }
     if (def <= 0.03) {
       E.edpHist.push({ since: P.since, until: s.turn }); E.edp = null; E.fundsSusp = false;
-      s.rel.union = clamp(s.rel.union + 0.05, 0, 1); s.capital = clamp(s.capital + 2, 0, 60); s.ratePremiums.push({ value: -0.001, turns: 8 });
+      s.rel.union = clamp(s.rel.union + 0.05, 0, 1); s.capital = clamp(s.capital + 2, 0, CAP_MAX); s.ratePremiums.push({ value: -0.001, turns: 8 });
       log(s, 'bonus', `La Commission clôt la procédure pour déficit excessif : le déficit est revenu à ${(def * 100).toFixed(1).replace('.', ',')} % du PIB.`);
       (report.events = report.events || []).push({ kind: 'edp_close', title: 'Procédure close', text: 'Le déficit est repassé sous 3 % : l’Union lève la procédure, les marchés apprécient.', cost: 0, good: true });
       return;
@@ -4775,7 +4778,7 @@
       log(s, 'info', `${g.name} : chantier lancé (${p.funding === 'ppp' ? 'partenariat public-privé' : p.funding === 'ue' ? 'cofinancé par l’Union' : 'financé par l’État'}).`);
       return { ok: true };
     }
-    if (action === 'abandon') { p.state = 'abandoned'; p.end = s.turn; s.ind.confiance = clamp(s.ind.confiance - (p.prog > 0 ? 0.02 : 0.005), 0, 1); if (p.prog > 0) s.capital = clamp(s.capital - 2, 0, 60); log(s, p.prog > 0 ? 'crise' : 'info', `Projet abandonné : ${g.name}.`); return { ok: true }; }
+    if (action === 'abandon') { p.state = 'abandoned'; p.end = s.turn; s.ind.confiance = clamp(s.ind.confiance - (p.prog > 0 ? 0.02 : 0.005), 0, 1); if (p.prog > 0) s.capital = clamp(s.capital - 2, 0, CAP_MAX); log(s, p.prog > 0 ? 'crise' : 'info', `Projet abandonné : ${g.name}.`); return { ok: true }; }
     return { ok: false, error: 'Action impossible à ce stade.' };
   }
   function projectsTurn(s, report) {
@@ -4796,7 +4799,7 @@
       if (s.eff.anticorruption < 0.3 && rand(s) < 0.03) { p.overrun *= 1.1; log(s, 'crise', `${g.name} : soupçons de surfacturation, le coût dérape.`); }
       if (p.prog >= 1) {
         p.state = 'done'; p.end = s.turn;
-        s.capital = clamp(s.capital + 4, 0, 60);
+        s.capital = clamp(s.capital + 4, 0, CAP_MAX);
         log(s, 'bonus', `Inauguration : ${g.name}${p.delays ? ` (avec ${p.delays} trimestre${p.delays > 1 ? 's' : ''} de retard, coût final ${Math.round(pCost(p) * p.overrun)} Md€)` : ', dans les temps'}.`);
         (report.events = report.events || []).push({ kind: 'gp_' + p.id, title: 'Inauguration', text: g.name, cost: 0, good: true });
       }
@@ -4959,7 +4962,7 @@
       m.record = [...(m.record || []), { turn: s.turn, met, of: n, goals: m.goals.map(g => ({ label: g.label, met: g.met })) }].slice(-4);
       m.loyalty = clamp(m.loyalty + 0.05 * met - 0.03 * (n - met), 0, 1);
       const mi = MINISTRIES.find(x => x.id === cat).name;
-      if (met === n) { s.capital = clamp(s.capital + 2, 0, 60); m.comp = clamp(m.comp + 0.02, 0, 1); log(s, 'bonus', `${m.name} (${mi}) tient sa feuille de route : ${m.goals.map(g => `${g.label.toLowerCase()} ${fmtFig(g, g.final)}`).join(', ')}.`); }
+      if (met === n) { s.capital = clamp(s.capital + 2, 0, CAP_MAX); m.comp = clamp(m.comp + 0.02, 0, 1); log(s, 'bonus', `${m.name} (${mi}) tient sa feuille de route : ${m.goals.map(g => `${g.label.toLowerCase()} ${fmtFig(g, g.final)}`).join(', ')}.`); }
       else if (met === 0) { s.ind.confiance = clamp(s.ind.confiance - 0.005, 0, 1); log(s, 'crise', `${m.name} (${mi}) manque ses objectifs : ${m.goals.map(g => `${g.label.toLowerCase()} ${fmtFig(g, g.final)} au lieu de ${fmtFig(g, g.target)}`).join(', ')}.`); }
       (report.ministers = report.ministers || []).push({ cat, name: m.name, met, of: n });
       assignGoals(s, cat, m);
@@ -5171,7 +5174,7 @@
         if (R.svc && s.svc) Object.entries(R.svc).forEach(([k, v]) => { s.svc[k] = clamp(s.svc[k] + v, 0.4, 1.6); });
         if (R.regTemp) Object.entries(R.regTemp).forEach(([k, v]) => { s.regionTemp[k] = (s.regionTemp[k] || 0) + v; });
         if (R.infl) M_.infl = clamp(M_.infl + R.infl, -0.01, 0.15);
-        if (R.capital) s.capital = clamp(s.capital + R.capital, 0, 60);
+        if (R.capital) s.capital = clamp(s.capital + R.capital, 0, CAP_MAX);
         if (R.rival && s.rival) s.rival.infl = clamp(s.rival.infl + R.rival, 0, 1);
         if (R.cycle) M_.cycle += R.cycle;
         if (R.rally) GROUPS.forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) + R.rally; });
@@ -5309,7 +5312,7 @@
       E.measures = E.measures.filter(m => s.turn - m.at < CM[m.id].turns);
       if (s.turn >= E.until) {
         const ok = level <= E.level0 * 0.7;
-        if (ok) { s.ind.confiance = clamp(s.ind.confiance + 0.03, 0, 1); s.capital = clamp(s.capital + 5, 0, 60); log(s, 'bonus', 'Fin de l’état d’urgence : la crise reflue, on salue votre sang-froid.'); }
+        if (ok) { s.ind.confiance = clamp(s.ind.confiance + 0.03, 0, 1); s.capital = clamp(s.capital + 5, 0, CAP_MAX); log(s, 'bonus', 'Fin de l’état d’urgence : la crise reflue, on salue votre sang-froid.'); }
         else { s.ind.confiance = clamp(s.ind.confiance - 0.04, 0, 1); s.loyalty = clamp(s.loyalty - 0.05, 0, 1); if (s.rival) s.rival.infl = clamp(s.rival.infl + 0.08, 0, 1); log(s, 'crise', 'Fin de l’état d’urgence sans sortie de crise : les pouvoirs exceptionnels n’ont pas suffi, on vous le reproche.'); }
         s.lingering = E.measures; s.emergency = null;
         if (report) report.emergencyEnd = ok ? 'ok' : 'ko';
@@ -5351,7 +5354,7 @@
     const c = canDeclareEmergency(s); if (!c.ok) return { ok: false, error: c.why };
     s.emergency = { since: s.turn, until: s.turn + 4, level0: s.crisis.level, measures: [] };
     s.emergencyTerm = s.term;
-    s.capital = clamp(s.capital + 12, 0, 60);
+    s.capital = clamp(s.capital + 12, 0, CAP_MAX);
     log(s, 'crise', 'État d’urgence économique et sociale : gouvernement par ordonnances pendant un an, procédures accélérées, mesures exceptionnelles.');
     return { ok: true };
   }
@@ -5411,7 +5414,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, paysPending, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, paysPending, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v43';
+  const SAVE_KEY = 'mandat-save-v44';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -140,7 +140,7 @@
         <div class="tick"><span class="k">Inflation</span><span class="v ${S.macro.infl > 0.04 ? 'down' : ''}">${nf1.format(S.macro.infl * 100)}<small>%</small></span></div>
         <div class="tick"><span class="k">Solde${S.eu && S.eu.edp ? ` <em class="edp-tag ${S.eu.edp.strikes >= 2 ? 'bad' : ''}" title="Procédure européenne pour déficit excessif${S.eu.edp.strikes ? ' : ' + (S.eu.edp.strikes >= 2 ? 'sanctions en cours' : 'mise en demeure') : ''}">UE</em>` : ''}</span><span class="v ${fin.balance < 0 ? 'down' : 'up'}">${sign(fin.balance, md)}</span></div>
         <div class="tick"><span class="k">Dette</span><span class="v ${ratio > 1.3 ? 'down' : ''}">${pct(ratio)}<small>du PIB</small></span></div>
-        <div class="tick cap"><span class="k">${I('capital')} Capital politique</span><span class="v">${nf0.format(S.capital)}</span></div>
+        <div class="tick cap" title="${esc('Capital politique : ' + nf0.format(S.capital) + ' sur ' + M.CAP_MAX + '. Il paie les lois et les gestes politiques.' + (S.capParts ? '\nGain du dernier trimestre :\n' + S.capParts.map(x => (x[1] >= 0 ? '+' : '−') + nf1.format(Math.abs(x[1])) + '  ' + x[0]).join('\n') : ''))}"><span class="k">${I('capital')} Capital politique</span><span class="v">${nf0.format(S.capital)}<small>/${M.CAP_MAX}</small></span></div>
       </div>
       <div class="clock" title="Trimestres avant l’élection">
         <span class="k">Élection dans ${rem} trimestre${rem > 1 ? 's' : ''}</span>
