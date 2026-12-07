@@ -16,6 +16,22 @@ L’écran principal est un **plateau** : chaque ministère est un îlot coloré
 reste visible dans une colonne à gauche. Survoler un élément allume en vert ou en rouge tout ce qu’il
 influence ; cliquer ouvre une fiche pour agir.
 
+Trois onglets principaux : le **Plateau**, les **Entreprises** et le **Pays**. Les autres (ligne politique,
+statistiques, opinion, budget, parlement, gouvernement, Europe et monde) restent en retrait dans la barre.
+
+L’onglet **Pays** ouvre sur une **carte vivante** : le contour réel du pays, ses grandes villes et quatre couches.
+- **Transports** : autoroutes, lignes à grande vitesse, ports, saturation des transports autour des grandes villes
+  et grands projets tracés sur la carte (pointillés quand ils sont possibles ou à l’étude, progression du chantier,
+  doré une fois en service). Les vrais projets de chaque pays : Grand Paris Express, canal Seine-Nord, LGV
+  Bordeaux–Toulouse ; SuedLink, tunnel du Fehmarn ; pont de Messine, métro C de Rome ; corridor méditerranéen…
+  Certains sont déjà en chantier au début de la partie, avec leurs retards et leurs surcoûts.
+- **Énergie** : centrales nucléaires (qui s’éteignent en fin de vie), flux d’électricité, échanges avec les
+  voisins, mix électrique et projets énergétiques.
+- **Entreprises** : chaque entreprise dans son bassin d’emploi, cliquable.
+- **Situation** : vote, pouvoir local, chômage, logement, médecins, région par région.
+Les événements du trimestre qui ont un lieu (usine qui ferme, chantier en retard, élection régionale, centrale
+arrêtée…) s’allument sur la carte et dans la colonne de droite.
+
 ## Ce que le jeu ajoute au genre
 
 - **Un Parlement qui vote.** Chaque changement devient un projet de loi voté en fin de trimestre.

@@ -18,6 +18,9 @@ ${read('js/icons.js')}
 ${read('js/data.js')}
 </script>
 <script>
+${read('js/geo.js')}
+</script>
+<script>
 ${read('js/engine.js')}
 </script>
 <script>

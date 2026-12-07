@@ -1449,3 +1449,64 @@ button.kpi:hover { border-color: var(--accent); }
 .fam-log li.bad { background: var(--bad-soft); } .fam-log li.good { background: var(--good-soft); }
 .tv-c .portrait { margin: 0 auto 4px; }
 @media (max-width: 560px) { .portrait.xl { width: 110px; height: 110px; } .fam-m { grid-template-columns: 110px 1fr 32px; } }
+
+/* Navigation : trois onglets principaux, les autres en retrait */
+.tool.main { color: var(--band-ink); font-size: .95rem; font-weight: 700; padding-left: 16px; padding-right: 16px; }
+.tool.main .ico { width: 19px; height: 19px; }
+.tool-sep { width: 1px; align-self: stretch; margin: 9px 8px; background: rgba(255,255,255,.18); flex: none; }
+.tool.minor { font-size: .8rem; font-weight: 600; padding-left: 9px; padding-right: 9px; gap: 5px; }
+.tool.minor .ico { width: 15px; height: 15px; opacity: .8; }
+@media (max-width: 1560px) { .tool.minor { padding-left: 7px; padding-right: 7px; font-size: .78rem; } }
+/* Carte vivante */
+:root { --terr-dot: #d4d9e4; --terr-land: #eef1f7; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --terr-dot: #2b3550; --terr-land: #151c2e; } }
+:root[data-theme="dark"] { --terr-dot: #2b3550; --terr-land: #151c2e; }
+.terr { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .terr { grid-template-columns: 1fr; } }
+.terr-map { margin: 0; }
+.terr-bar { display: grid; gap: 6px; margin-bottom: 6px; } .terr-bar .seg-row.sub .seg-b { font-size: .74rem; padding: 3px 10px; }
+.terr-svg { width: 100%; height: auto; max-height: 78vh; display: block; }
+.terr-land { fill: var(--terr-land); stroke: var(--line); stroke-width: 1.2; }
+.terr-dot-btn { cursor: pointer; } .terr-dot-btn:hover { opacity: .75; }
+.terr-road { stroke: #8e98ad; stroke-width: 1.4; stroke-linecap: round; opacity: .7; }
+.terr-rail { stroke: #7c5cd6; stroke-width: 2.2; stroke-linecap: round; opacity: .85; }
+.terr-cong { opacity: .28; pointer-events: all; }
+.terr-proj { fill: none; stroke-width: 4; stroke-linecap: round; cursor: pointer; }
+.terr-proj.idea { stroke: var(--muted); stroke-dasharray: 2 6; stroke-width: 3; opacity: .7; }
+.terr-proj.plan { stroke: var(--accent); stroke-dasharray: 6 5; }
+.terr-proj.run { stroke: var(--accent); stroke-dasharray: 6 5; opacity: .45; }
+.terr-proj.prog { stroke: var(--accent); stroke-dasharray: none; }
+.terr-proj.ring.prog { stroke-dasharray: unset; }
+.terr-proj.done { stroke: var(--gold); }
+.terr-proj.pin { fill: var(--surface); stroke-width: 2.5; } .terr-proj.pin.done { fill: var(--gold); }
+.terr-proj.site { stroke-width: 2.5; fill: none; }
+.terr-proj:hover { stroke-width: 6; }
+.terr-city { fill: var(--ink); stroke: var(--surface); stroke-width: 1.2; } .terr-city.cap { fill: var(--accent); }
+.terr-lab { font-size: 10.5px; font-weight: 700; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.terr-lab.cap { font-size: 12px; }
+.terr-port { fill: none; stroke: #2f7fd1; stroke-width: 1.6; }
+.terr-plant { fill: #7c5cd6; stroke: var(--surface); stroke-width: 1.2; } .terr-plant.part { fill: #b39ae8; } .terr-plant.off { fill: var(--muted); opacity: .6; }
+.terr-flow { stroke: #e3b11a; stroke-width: 1.6; stroke-dasharray: 3 5; animation: terrflow 1.2s linear infinite; opacity: .8; }
+.terr-flow.link { stroke: var(--accent); stroke-width: 2.4; }
+@keyframes terrflow { to { stroke-dashoffset: -16; } }
+.terr-nb { font-size: 10px; fill: var(--muted); font-weight: 700; }
+.terr-firm { stroke: var(--surface); stroke-width: 1.2; cursor: pointer; opacity: .9; } .terr-firm:hover { opacity: 1; stroke: var(--ink); }
+.terr-firm.alert { stroke: var(--bad); stroke-width: 2.4; }
+.terr-ev circle { fill: var(--good); } .terr-ev.bad circle { fill: var(--bad); }
+.terr-ev .pulse { opacity: .35; animation: terrpulse 1.8s ease-out infinite; transform-origin: center; }
+@keyframes terrpulse { from { transform: scale(.4); opacity: .55; } to { transform: scale(1.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .terr-flow, .terr-ev .pulse { animation: none; } }
+.terr-legend i { display: inline-block; width: 16px; height: 4px; border-radius: 2px; margin-right: 5px; vertical-align: 2px; }
+.terr-l-road { background: #8e98ad; } .terr-l-rail { background: #7c5cd6; } .terr-l-proj { background: var(--accent); } .terr-l-cong { background: var(--bad); opacity: .4; height: 10px !important; width: 10px !important; border-radius: 50% !important; }
+.terr-l-plant { background: #7c5cd6; width: 10px !important; height: 10px !important; border-radius: 50% !important; } .terr-l-flow { background: #e3b11a; } .terr-l-ev { background: var(--bad); width: 10px !important; height: 10px !important; border-radius: 50% !important; }
+.terr-legend span i[style] { width: 10px; height: 10px; border-radius: 50%; }
+.terr-side { display: grid; gap: 14px; } .terr-side .panel { margin: 0; }
+.terr-projs { display: grid; gap: 6px; }
+.terr-pj { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: inherit; font: inherit; cursor: pointer; margin-bottom: 4px; }
+.terr-pj:hover { border-color: var(--accent); }
+.terr-pj > span:first-child { display: grid; gap: 1px; min-width: 0; } .terr-pj small { font-size: .74rem; color: var(--muted); }
+.terr-pj .meter { width: 70px; flex: none; } .terr-pj.run { border-left: 3px solid var(--accent); } .terr-pj.done { border-left: 3px solid var(--gold); }
+.terr-pj .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; }
+.terr-pj > span:first-child:has(.sw) { display: flex; align-items: center; }
+.terr-evs { display: grid; gap: 6px; } .terr-evs li { display: grid; gap: 2px; padding: 7px 9px; border-radius: 9px; background: var(--surface-2); font-size: .82rem; border-left: 3px solid var(--good); }
+.terr-evs li.bad { border-left-color: var(--bad); } .terr-evs li small { color: var(--muted); font-size: .72rem; } .terr-evs li.new { box-shadow: 0 0 0 1px var(--line); }

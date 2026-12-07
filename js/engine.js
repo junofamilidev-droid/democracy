@@ -2,6 +2,7 @@
 (function (root) {
   'use strict';
   const D = (typeof module !== 'undefined' && module.exports) ? require('./data.js') : root.MANDAT_DATA;
+  const GEO = (typeof module !== 'undefined' && module.exports) ? require('./geo.js') : (root.MANDAT_GEO || {});
   const { SECTORS, REGION_ECO, RETALIATION, TRADE_DEALS, ISSUES, ISSUE_EVENTS, ISSUE_MEDIA, ACTORS, DESSEINS, FIRMS, FIRM_NAMES, FOREIGN_NAMES, REG_KEYS, REAL_NB, REAL_WORLD, MAP_ROWS } = D;
   const ACT = Object.fromEntries(ACTORS.map(a => [a.id, a]));
   const DESS = Object.fromEntries(DESSEINS.map(d => [d.id, d]));
@@ -307,6 +308,7 @@
       parts.economie.push({ kind: 'macro', label: fi >= 0 ? 'Relance budgétaire' : 'Rigueur budgétaire', value: clamp((M_.gap < 0 ? 1.4 : 0.6) * fi * 1.5, -0.08, 0.1) });
       parts.economie.push({ kind: 'macro', label: 'Conjoncture mondiale', value: 0.12 * M_.cycle });
       parts.economie.push({ kind: 'macro', label: 'Taux de la BCE', value: -2 * (M_.cb - 0.02) });
+      if (s.cong0 !== undefined) { const dc = congestionAvg(s) - s.cong0; if (Math.abs(dc) > 0.01) parts.infrastructures.push({ kind: 'macro', label: dc > 0 ? 'Transports saturés autour des grandes villes' : 'Transports désaturés autour des grandes villes', value: -0.15 * dc }); }
       if (s.phys) {
         const a = docAccess(s); if (Math.abs(a - 1) > 0.005) parts.sante.push({ kind: 'macro', label: 'Médecins en exercice (pour la population)', value: 0.25 * (a - 1) });
         const pr = powerPrice(s).value - (s.phys.price0 ?? 0); if (Math.abs(pr) > 1) parts.energie.push({ kind: 'macro', label: 'Coût de production du parc électrique', value: -pr / 120 });
@@ -1272,6 +1274,7 @@
     const pl = poll(s);
     s.poll = pl.value;
     euInit(s); geoInit(s); locInit(s); physInit(s); if (opts.family) famInit(s); // vie privée : mise de côté pour l'instant
+    geoLegacyInit(s); s.cong0 = congestionAvg(s); s.mapEv = [];
     publishPolls(s);
     s.headlines = MEDIA.map(m => ({ media: m.id, text: `${pty(s, s.partyId).name} prend les commandes du pays`, tone: 0 }));
     log(s, 'info', `Vous prenez la tête du gouvernement au nom de ${pty(s, s.partyId).name}. Place aux négociations de coalition.`);
@@ -1279,7 +1282,7 @@
     return s;
   }
 
-  function log(s, type, text) { s.log.unshift({ turn: s.turn, type, text: localize(text) }); if (s.log.length > 200) s.log.pop(); }
+  function log(s, type, text) { const tx = localize(text); s.log.unshift({ turn: s.turn, type, text: tx }); if (s.log.length > 200) s.log.pop(); if (s.cong0 !== undefined) mapEventFromLog(s, type, tx); }
   function pushHistory(s, fin) {
     s.history.push({
       turn: s.turn, poll: round(s.poll, 4), debtRatio: round(s.debt / s.gdp, 4), balance: round(fin.balance, 1),
@@ -2641,7 +2644,7 @@
 
   // --------------------------------------------------------------------------- pays gouverné : données propres à chaque pays
   let CUR = null;
-  const BASE = { pol: Object.fromEntries(POLICIES.map(p => [p.id, p.start])), lev: Object.fromEntries(LEVERS.map(l => [l.id, l.start])),
+  const BASE = { gp: Object.fromEntries(GRAND_PROJECTS.map(g => [g.id, [g.name, g.desc]])), pol: Object.fromEntries(POLICIES.map(p => [p.id, p.start])), lev: Object.fromEntries(LEVERS.map(l => [l.id, l.start])),
     reg: REGIONS.map(r => ({ name: r.name, desc: r.desc, pop: r.pop, bias: { ...r.bias } })), regEco: JSON.parse(JSON.stringify(REGION_ECO)),
     sec: SECTORS.map(x => ({ jobs: x.jobs, reg: [...x.reg] })), firms: Object.fromEntries(FIRMS.map(f => [f.id, [f.name, f.desc]])) };
   const NB_SLOTS = ['rhenanie', 'iberie', 'transalpie', 'albion'];
@@ -2657,6 +2660,7 @@
     REGIONS.forEach((r, k) => { const b = BASE.reg[k], i = REG_KEYS.indexOf(r.id), x = C.regions[i]; r.name = x ? x[0] : b.name; r.short = x ? x[1] : b.name; r.desc = x ? x[2] : b.desc; r.pop = x ? x[3] / tot : b.pop; r.bias = { ...b.bias };
       REGION_ECO[r.id] = x ? { u0: x[4], hp: x[5], rural: x[6] } : { ...BASE.regEco[r.id] }; });
     SECTORS.forEach((x, k) => { x.jobs = (C.jobs && C.jobs[x.id]) ?? BASE.sec[k].jobs; x.reg = (C.secReg && C.secReg[x.id]) ? [...C.secReg[x.id]] : [...BASE.sec[k].reg]; });
+    GRAND_PROJECTS.forEach(g => { const o = (GEO[C.id] && GEO[C.id].gp || {})[g.id]; g.name = o ? o[0] : BASE.gp[g.id][0]; g.desc = o ? o[1] : BASE.gp[g.id][1]; });
     FIRMS.forEach(f => { const o = C.firms && C.firms[f.id]; f.name = o ? o[0] : BASE.firms[f.id][0]; f.desc = o ? o[1] : BASE.firms[f.id][1]; });
     const others = ['france', 'allemagne', 'italie', 'espagne'].filter(x => x !== C.id);
     [...others, 'royaumeuni'].forEach((rid, k) => { const n = NEIGHBORS.find(x => x.id === NB_SLOTS[k]), R = REAL_NB[rid]; Object.assign(n, { realId: rid, name: R.name, union: R.union, trade: R.trade, eco: R.eco, elec: R.elec, migr: R.migr, tax: R.tax, euw: R.euw, ideo: { ...R.ideo }, desc: R.desc, gdp: R.gdp }); });
@@ -4038,6 +4042,51 @@
       kids: F.kids.map(k => ({ ...k, traitName: KT[k.trait].name, traitDesc: KT[k.trait].desc })), canPropose: !!(F.spouse && F.spouse.stage === 'couple' && s.turn - F.spouse.since >= 2), timeDone: F.famTurn === s.turn, pubWait: Math.max(0, 2 - (s.turn - F.pubTurn)) };
   }
 
+  // --------------------------------------------------------------------------- territoire : la carte vivante du pays
+  // villes, réseaux, centrales, grands projets placés sur la carte ; saturation des transports ; événements localisés
+  function geoOf() { return GEO[(CUR || COUNTRY.france).id] || GEO.france; }
+  function geoCity(id) { return geoOf().cities.find(c => c.id === id); }
+  // les grands projets déjà lancés au début du mandat (avec leurs retards et leurs surcoûts)
+  function geoLegacyInit(s) {
+    (geoOf().legacy || []).forEach(L => {
+      if (!GP[L.id] || (s.projects || []).some(p => p.id === L.id)) return;
+      (s.projects = s.projects || []).push({ id: L.id, state: 'run', variant: 0, need0: projectNeed(s, L.id).need, at: -12, until: 0, prog: L.prog, overrun: L.overrun, delays: L.delays, funding: 'etat', start: -12, legacy: true, pace: L.pace || 1 });
+    });
+  }
+  // saturation des transports autour des grandes villes (0 : fluide, 1 : thrombose)
+  function congestion(s) {
+    const G = geoOf(), cap = geoCity(G.cities[0].id), st = s.indStart || {};
+    const metroP = (s.projects || []).find(p => p.id === 'metro' && p.state !== 'abandoned');
+    const re = regionEco(s);
+    return G.cities.filter(c => c.pop >= 0.9).map(c => {
+      const k = REGIONS.findIndex(r => r.id === c.reg), hp = re[k] ? re[k].price / 100 : 1;
+      let v = 0.32 + 0.07 * Math.log(1 + c.pop) + 0.45 * ((s.ind.economie ?? 0.45) - (st.economie ?? 0.45)) - 0.55 * ((s.ind.infrastructures ?? 0.5) - (st.infrastructures ?? 0.5)) + 0.25 * (hp - 1);
+      const P = G.projects && G.projects.metro;
+      if (P && P.ring === c.id && metroP) v -= metroP.state === 'done' ? 0.18 : 0.18 * (metroP.prog || 0) * 0.5;
+      if (s.levEff && s.levEff.teletravail !== undefined && LEV.teletravail) v -= 0.01 * (s.levEff.teletravail - LEV.teletravail.start);
+      return { id: c.id, name: c.name, v: clamp(v, 0.05, 1) };
+    });
+  }
+  function congestionAvg(s) { const l = congestion(s); return l.length ? l.reduce((a, x) => a + x.v, 0) / l.length : 0.5; }
+  // la carte retient les événements qui ont un lieu : une ville ou une région nommée dans le journal
+  function mapEventFromLog(s, type, text) {
+    if (!s || !s.turn && s.turn !== 0) return;
+    if (!['crise', 'bonus', 'election', 'event', 'vote-ok', 'vote-ko'].includes(type)) return;
+    const G = geoOf(); let where = null;
+    let best = Infinity;
+    G.cities.forEach(c => { const i = c.minor ? -1 : text.indexOf(c.name); if (i >= 0 && i < best) { best = i; where = { lon: c.lon, lat: c.lat, place: c.name }; } });
+    REGIONS.forEach(r => { const i = r.name ? text.indexOf(r.name) : -1; if (i >= 0 && i < best) { const cs = G.cities.filter(c => c.reg === r.id && !c.minor).sort((a, b) => b.pop - a.pop); if (cs[0]) { best = i; where = { lon: cs[0].lon, lat: cs[0].lat, place: r.name }; } } });
+    if (!where) for (const p of (G.plants || [])) { if (text.includes(p[0])) { where = { lon: p[1], lat: p[2], place: p[0] }; break; } }
+    if (!where) return;
+    (s.mapEv = s.mapEv || []).unshift({ turn: s.turn, type, text, ...where });
+    if (s.mapEv.length > 40) s.mapEv.length = 40;
+  }
+  function territoryStats(s) {
+    const G = geoOf();
+    const proj = Object.entries(G.projects || {}).filter(([id]) => GP[id]).map(([id, geo]) => { const p = projectActive(s, id); return { id, geo, name: GP[id].name, host: GP[id].host, state: p ? p.state : null, prog: p ? p.prog || 0 : 0, legacy: p && p.legacy, delays: p ? p.delays : 0, overrun: p ? p.overrun : 1 }; });
+    return { G, cong: congestion(s), cong0: s.cong0 ?? null, proj, ev: (s.mapEv || []).slice(0, 25), elec: s.nb ? elecFlows(s) : null, firms: firmStats(s) };
+  }
+
   // --------------------------------------------------------------------------- géopolitique et grands rendez-vous
   // objectif de l'OTAN : 2 % du PIB en 2027, 3,5 % en 2035 ; guerre aux portes de l'Union ; terres rares chinoises ; gaz ; grands événements
   const GAS_MULT = { usa: 0.8, sud: 0.85, spot: 1.3 };
@@ -4423,7 +4472,7 @@
         p.delays++; p.overrun *= 1.04;
         const why = p.zad && rand(s) < 0.5 ? 'les opposants occupent toujours le site' : rand(s) < 0.4 * g.risk ? 'un recours d’associations suspend le chantier' : overheat(s) > 0.1 ? 'les entreprises du bâtiment sont débordées' : 'des difficultés techniques imprévues';
         if (p.delays % 2 === 1) log(s, 'crise', `${g.name} : nouveau retard, ${why}.`);
-      } else p.prog += 1 / pQ(p);
+      } else p.prog += (p.pace || 1) / pQ(p);
       if (s.eff.anticorruption < 0.3 && rand(s) < 0.03) { p.overrun *= 1.1; log(s, 'crise', `${g.name} : soupçons de surfacturation, le coût dérape.`); }
       if (p.prog >= 1) {
         p.state = 'done'; p.end = s.turn;
@@ -5037,7 +5086,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

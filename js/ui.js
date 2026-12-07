@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v39';
+  const SAVE_KEY = 'mandat-save-v40';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -116,15 +116,15 @@
 
   // ------------------------------------------------------------------ bandeau + navigation
   const NAV = [
-    { id: 'plateau', name: 'Plateau', icon: 'dashboard' },
-    { id: 'entreprises', name: 'Entreprises', icon: 'industrie' },
+    { id: 'plateau', name: 'Plateau', icon: 'dashboard', main: 1 },
+    { id: 'entreprises', name: 'Entreprises', icon: 'industrie', main: 1 },
+    { id: 'pays', name: 'Pays', icon: 'map', main: 1 },
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
     { id: 'budget', name: 'Budget', icon: 'budget' },
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
-    { id: 'pays', name: 'Pays', icon: 'map' },
     { id: 'monde', name: 'Europe et monde', icon: 'globe' }
   ];
   function header() {
@@ -150,7 +150,9 @@
     </div>
     <nav class="toolbar gutter" aria-label="Sections">
       ${M.inCampaign(S) ? `<button class="tool hot" data-action="view" data-id="campagne" aria-current="${ui.view === 'campagne' ? 'page' : 'false'}">${I('megaphone')}<span>Campagne</span></button>` : ''}
-      ${NAV.map(n => `<button class="tool" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
+      ${NAV.filter(n => n.main).map(n => `<button class="tool main" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
+      <span class="tool-sep" aria-hidden="true"></span>
+      ${NAV.filter(n => !n.main).map(n => `<button class="tool minor" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
       <button class="tool compact" data-action="view" data-id="succes" title="Succès" aria-current="${ui.view === 'succes' ? 'page' : 'false'}">${I('trophy')}<span>Succès</span></button>
       <span class="tool-spacer"></span>
       <button class="tool compact" data-action="menu" title="Partie : sauvegarde, nouvelle partie">${I('menu')}<span>Partie</span></button>
@@ -1633,6 +1635,137 @@
       <p class="small muted">Les dotations se règlent sur le plateau, dans « Grands travaux ». Une région amie cofinance un tiers de vos plans régionaux et 15 % des grands projets qui la traversent ; une région hostile les retarde.</p></section>`;
   }
   function viewPays() {
+    const tab = ui.paysTab || 'carte';
+    const tabs = [['carte', 'Carte du pays'], ['regions', 'Régions et collectivités'], ['population', 'Population']];
+    return `<div class="page"><div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="pays-tab" data-id="${k}">${l}</button>`).join('')}</div>
+      ${tab === 'carte' ? viewTerritoire() : tab === 'regions' ? viewRegions() : demographyPanel()}</div>`;
+  }
+  // ------------------------------------------------------------------ onglet Pays : la carte vivante
+  let geoCache = null;
+  function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+  function geoView() {
+    const G = M.geoOf(); if (geoCache && geoCache.G === G) return geoCache;
+    const all = [...G.outline, ...G.islands.flat()];
+    const lo0 = Math.min(...all.map(p => p[0])), lo1 = Math.max(...all.map(p => p[0])), la0 = Math.min(...all.map(p => p[1])), la1 = Math.max(...all.map(p => p[1]));
+    const kx = Math.cos((la0 + la1) / 2 * Math.PI / 180), W0 = 620, sc = W0 / ((lo1 - lo0) * kx), pad = 26;
+    const P = (lon, lat) => [pad + (lon - lo0) * kx * sc, pad + (la1 - lat) * sc];
+    const polys = [G.outline, ...G.islands].map(poly => poly.map(([a, b]) => P(a, b)));
+    const W = W0 + 2 * pad, H = (la1 - la0) * sc + 2 * pad;
+    const cities = G.cities.map(c => { const [x, y] = P(c.lon, c.lat); return { ...c, x, y }; });
+    const seeds = cities.filter(c => !c.minor);
+    const dots = [], step = 11;
+    for (let y = pad - 4, r = 0; y < H; y += step * 0.866, r++) for (let x = pad - 4 + (r % 2 ? step / 2 : 0); x < W; x += step) {
+      if (!polys.some(pl => inPoly(x, y, pl))) continue;
+      let best = null, bd = Infinity; seeds.forEach(c => { const d = Math.hypot(c.x - x, c.y - y) / (1 + 0.08 * Math.log(1 + c.pop)); if (d < bd) { bd = d; best = c; } });
+      dots.push({ x, y, reg: best.reg });
+    }
+    geoCache = { G, P, W, H, polys, cities, dots, city: id => cities.find(c => c.id === id) };
+    return geoCache;
+  }
+  const STAGE_COL = { startup: 'var(--c-services)', eti: 'var(--c-institutions)', champion: 'var(--accent)', multi: 'var(--gold)', foreign: 'var(--muted)' };
+  const PSTATE = { etude: 'Étude', debat: 'Débat public', concertation: 'Concertation', financement: 'Financement', run: 'Chantier', done: 'En service' };
+  function polyLen(pts) { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; }
+  function regionMetric(mode) {
+    const pl = M.poll(S), re = M.regionEco(S), uNat = M.econStats(S).unemployment * 100, LS = M.locStats(S), PH = M.physStats(S);
+    const by = {}; D.REGIONS.forEach((r, k) => { by[r.id] = k; });
+    if (mode === 'pouvoir' && LS) return { col: id => LS.regions[by[id]].partyObj.color, val: id => LS.regions[by[id]].partyObj.short, legend: [...new Set(LS.regions.map(x => x.party))].map(pid => [M.party(S, pid).color, M.party(S, pid).short + (pid === S.partyId ? ' (vous)' : '')]) };
+    if (mode === 'chomage') return { col: id => supportColor(0.5 - (re[by[id]].u - uNat) / 12), val: id => nf1.format(re[by[id]].u) + ' %', legend: [[supportColor(0.2), 'Chômage au-dessus de la moyenne'], [supportColor(0.8), 'En dessous']] };
+    if (mode === 'logement') return { col: id => supportColor(0.5 - (re[by[id]].price - 100) / 60), val: id => nf0.format(re[by[id]].price), legend: [[supportColor(0.2), 'Logements plus chers qu’au départ'], [supportColor(0.8), 'Moins chers']] };
+    if (mode === 'medecins' && PH) return { col: id => supportColor(0.5 + (PH.regions[by[id]].density / PH.density0 - 0.85) * 1.6), val: id => nf0.format(PH.regions[by[id]].density), legend: [[supportColor(0.15), 'Désert médical'], [supportColor(0.85), 'Bien doté']] };
+    return { col: id => supportColor(pl.byRegion[by[id]]), val: id => pct(pl.byRegion[by[id]]), legend: [[supportColor(0.2), 'Hostile'], [supportColor(0.45), 'Plutôt contre'], [supportColor(0.55), 'Plutôt pour'], [supportColor(0.8), 'Acquise']] };
+  }
+  function viewTerritoire() {
+    const V = geoView(), T = M.territoryStats(S), layer = ui.terrLayer || 'transports', metric = ui.terrMetric || 'vote';
+    const situ = layer === 'situation' ? regionMetric(metric) : null;
+    let g = `<defs><marker id="tarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--accent)"/></marker></defs>`;
+    g += V.polys.map(pl => `<polygon points="${pl.map(p => p.map(v => v.toFixed(1)).join(',')).join(' ')}" class="terr-land"/>`).join('');
+    g += V.dots.map(d => `<circle cx="${d.x.toFixed(1)}" cy="${d.y.toFixed(1)}" r="${situ ? 4.3 : 3.2}" fill="${situ ? situ.col(d.reg) : 'var(--terr-dot)'}" ${situ ? `data-action="explain-reg" data-id="${d.reg}" class="terr-dot-btn"` : ''}/>`).join('');
+    const xy = id => { if (id && id[0] === '@') { const L = T.G.links.find(l => l[0] === id.slice(1)); return L ? V.P(L[1], L[2]) : null; } const c = V.city(id); return c ? [c.x, c.y] : null; };
+    const line = (a, b, cls) => { const p = xy(a), q = xy(b); return p && q ? `<line x1="${p[0].toFixed(1)}" y1="${p[1].toFixed(1)}" x2="${q[0].toFixed(1)}" y2="${q[1].toFixed(1)}" class="${cls}"/>` : ''; };
+    const plantAlive = () => { const P = M.physStats(S); if (!P) return null; const alive = P.fleet.filter(r => r.size === 1).length; let left = alive; const plants = [...(T.G.plants || [])].sort((a, b) => b[4] - a[4]); const out = {}; plants.forEach(p => { const n = Math.min(p[3], left); out[p[0]] = n; left -= n; }); return { out, P }; };
+    if (layer === 'transports') {
+      g += T.G.roads.map(([a, b]) => line(a, b, 'terr-road')).join('');
+      g += T.G.rail.map(([a, b]) => line(a, b, 'terr-rail')).join('');
+      T.cong.forEach(cg => { const c = V.city(cg.id); if (!c) return; g += `<circle cx="${c.x}" cy="${c.y}" r="${9 + Math.sqrt(c.pop) * 5}" class="terr-cong" fill="${supportColor(1 - cg.v * 1.4 + 0.2)}"><title>${esc(cg.name)} : transports ${cg.v > 0.55 ? 'saturés' : cg.v > 0.42 ? 'chargés' : 'fluides'}</title></circle>`; });
+    }
+    // grands projets
+    if (layer === 'transports' || layer === 'energie') T.proj.forEach(p => {
+      const geo = p.geo, st = p.state, cls = st === 'done' ? 'done' : st === 'run' ? 'run' : st ? 'plan' : 'idea';
+      if ((layer === 'energie') !== (p.id === 'reacteurs' || p.id === 'stockage')) return;
+      const act = `data-action="open-policy" data-id="${p.host}"`, tip = `<title>${esc(p.name)} : ${st ? PSTATE[st] + (st === 'run' ? ` (${Math.round(Math.min(1, p.prog) * 100)} %)` : '') : 'projet possible'}</title>`;
+      if (geo.line) { const pts = geo.line.map(xy).filter(Boolean); if (pts.length < 2) return; const d = 'M' + pts.map(q => q.map(v => v.toFixed(1)).join(',')).join(' L');
+        g += `<path d="${d}" class="terr-proj ${cls}" ${act}>${tip}</path>`;
+        if (st === 'run') { const L = polyLen(pts); g += `<path d="${d}" class="terr-proj prog" stroke-dasharray="${(L * Math.min(1, p.prog)).toFixed(1)} ${L.toFixed(1)}" ${act}>${tip}</path>`; } }
+      if (geo.ring) { const c = V.city(geo.ring); if (c) { g += `<circle cx="${c.x}" cy="${c.y}" r="${7 + Math.sqrt(c.pop) * 3}" class="terr-proj ring ${cls}" ${act}>${tip}</circle>`; if (st === 'run') g += `<circle cx="${c.x}" cy="${c.y}" r="${7 + Math.sqrt(c.pop) * 3}" class="terr-proj ring prog" pathLength="100" stroke-dasharray="${Math.round(Math.min(1, p.prog) * 100)} 100" ${act}/>`; } }
+      if (geo.city) { const c = V.city(geo.city); if (c) g += `<rect x="${c.x + 6}" y="${c.y - 14}" width="9" height="9" rx="2" class="terr-proj pin ${cls}" ${act}>${tip}</rect>`; }
+      if (geo.sites) geo.sites.forEach(n => { const pp = (T.G.plants || []).find(q => q[0] === n), c = pp ? V.P(pp[1], pp[2]) : (V.cities.find(x => x.name === n) || {}); const X = pp ? c[0] : c.x, Y = pp ? c[1] : c.y; if (X == null) return; g += `<circle cx="${X}" cy="${Y}" r="9" class="terr-proj site ${cls}" ${act}>${tip}</circle>`; });
+    });
+    if (layer === 'energie') {
+      const PA = plantAlive();
+      const big = V.cities.filter(c => c.pop >= 1);
+      (T.G.plants || []).forEach(p => { const [x, y] = V.P(p[1], p[2]), n = PA ? PA.out[p[0]] : p[3], near = big.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+        if (n > 0 && near) g += `<line x1="${x}" y1="${y}" x2="${near.x}" y2="${near.y}" class="terr-flow"/>`;
+        g += `<circle cx="${x}" cy="${y}" r="${3 + Math.max(n, 0.6) * 1.3}" class="terr-plant ${n === 0 ? 'off' : n < p[3] ? 'part' : ''}"><title>${esc(p[0])} : ${n} réacteur${n > 1 ? 's' : ''} en service sur ${p[3]} (mis en service vers ${p[4]})</title></circle>`; });
+      const el = T.elec;
+      const ex = el && el.revenue > 0.05, imp = el && el.surplus < -0.01;
+      T.G.links.forEach(([nb, lon, lat]) => { const [x, y] = V.P(lon, lat), cap = V.cities[0], dx = cap.x - x, dy = cap.y - y, d = Math.hypot(dx, dy) || 1, ix = x + dx / d * 46, iy = y + dy / d * 46; const name = (D.REAL_NB[nb] || {}).name || nb;
+        if (ex || imp) g += `<line x1="${ex ? ix : x}" y1="${ex ? iy : y}" x2="${ex ? x : ix}" y2="${ex ? y : iy}" class="terr-flow link" marker-end="url(#tarr)"/>`;
+        g += `<text x="${x}" y="${y - 7}" text-anchor="middle" class="terr-nb">${esc(name)}</text>`; });
+    }
+    if (layer === 'entreprises') {
+      T.firms.filter(f => !f.dead).forEach((f, i) => { const reg = Object.entries(f.reg || {}).sort((a, b) => b[1] - a[1])[0]; if (!reg) return; const c = V.cities.filter(x => x.reg === reg[0] && !x.minor).sort((a, b) => b.pop - a.pop)[0]; if (!c) return;
+        const a = i * 2.4, rr = 14 + (i % 3) * 8, x = c.x + Math.cos(a) * rr, y = c.y + Math.sin(a) * rr, R = 4.5 + Math.sqrt((f.jobs || 1000) / 1000) * 1.3;
+        g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${Math.min(16, R).toFixed(1)}" fill="${STAGE_COL[f.stage] || 'var(--muted)'}" class="terr-firm ${f.ev ? 'alert' : ''}" data-action="open-firm" data-id="${f.id}"><title>${esc(f.name)} · ${esc(M.STAGES[f.stage] || f.stage)} · ${nf0.format(f.jobs || 0)} emplois</title></circle>`; });
+    }
+    // villes
+    V.cities.filter(c => !c.minor).forEach((c, i) => { const r = 1.8 + Math.sqrt(c.pop) * 1.1;
+      g += `<circle cx="${c.x}" cy="${c.y}" r="${r}" class="terr-city ${i === 0 ? 'cap' : ''}"><title>${esc(c.name)} · ${nf1.format(c.pop)} M d’habitants</title></circle>`;
+      if (c.port && layer === 'transports') g += `<path d="M${c.x - 9},${c.y + 4} l3,3 l3,-3" class="terr-port"/>`;
+      if (c.pop >= 0.9 || i === 0) g += `<text x="${c.x + r + 3}" y="${c.y + 3.5}" class="terr-lab ${i === 0 ? 'cap' : ''}">${esc(c.name)}</text>`; });
+    // événements récents
+    const recent = T.ev.filter(e => e.turn >= S.turn - 1);
+    recent.forEach((e, i) => { const [x, y] = V.P(e.lon, e.lat); g += `<g class="terr-ev ${e.type === 'crise' || e.type === 'vote-ko' ? 'bad' : 'good'}" transform="translate(${(x + (i % 3) * 3).toFixed(1)},${(y - 4 - (i % 2) * 3).toFixed(1)})"><circle r="9" class="pulse"/><circle r="4.5"/><title>${esc(e.text)}</title></g>`; });
+    const LAYERS = [['transports', 'Transports'], ['energie', 'Énergie'], ['entreprises', 'Entreprises'], ['situation', 'Situation']];
+    const METRICS = [['vote', 'Vote'], ['pouvoir', 'Pouvoir local'], ['chomage', 'Chômage'], ['logement', 'Logement'], ['medecins', 'Médecins']];
+    const legend = layer === 'transports' ? [['terr-l-road', 'Autoroutes'], ['terr-l-rail', 'Lignes à grande vitesse'], ['terr-l-proj', 'Grands projets (pointillés : possibles, en cours, en service)'], ['terr-l-cong', 'Halo : saturation des transports']]
+      : layer === 'energie' ? [['terr-l-plant', 'Centrales nucléaires (taille : réacteurs en service)'], ['terr-l-flow', 'Flux d’électricité'], ['terr-l-proj', 'Projets énergétiques']]
+      : layer === 'entreprises' ? Object.entries(M.STAGES || {}).filter(([k]) => STAGE_COL[k]).map(([k, n]) => ['', n, STAGE_COL[k]]) : situ.legend.map(([c, n]) => ['', n, c]);
+    return `<div class="terr">
+      <section class="panel terr-map"><div class="terr-bar"><div class="seg-row">${LAYERS.map(([k, l]) => `<button class="seg-b ${k === layer ? 'on' : ''}" data-action="terr-layer" data-id="${k}">${l}</button>`).join('')}</div>
+        ${layer === 'situation' ? `<div class="seg-row sub">${METRICS.map(([k, l]) => `<button class="seg-b ${k === metric ? 'on' : ''}" data-action="terr-metric" data-id="${k}">${l}</button>`).join('')}</div>` : ''}</div>
+        <svg class="terr-svg" viewBox="0 0 ${V.W.toFixed(0)} ${V.H.toFixed(0)}" role="img" aria-label="Carte du pays">${g}</svg>
+        <div class="legend terr-legend">${legend.map(([cls, n, col]) => `<span><i class="${cls}" ${col ? `style="background:${col}"` : ''}></i>${esc(n)}</span>`).join('')}${recent.length ? '<span><i class="terr-l-ev"></i>Événements du trimestre</span>' : ''}</div>
+      </section>
+      <aside class="terr-side">${terrSide(layer, T)}</aside>
+    </div>`;
+  }
+  function terrSide(layer, T) {
+    const evs = T.ev.slice(0, 6);
+    const evBlock = `<section class="panel"><div class="panel-head"><h3>Sur la carte ce trimestre</h3></div>${evs.length ? `<ul class="clean terr-evs">${evs.map(e => `<li class="${e.type === 'crise' || e.type === 'vote-ko' ? 'bad' : 'good'} ${e.turn >= S.turn - 1 ? 'new' : ''}"><small>${esc(M.quarterLabel(e.turn))} · ${esc(e.place)}</small><span>${esc(e.text)}</span></li>`).join('')}</ul>` : '<p class="small muted">Les événements localisés (usines, chantiers, élections locales, grèves, centrales) apparaîtront ici et sur la carte.</p>'}</section>`;
+    if (layer === 'transports') {
+      const pr = T.proj.filter(p => !['reacteurs', 'stockage'].includes(p.id));
+      return `<section class="panel"><div class="panel-head"><h3>Grands projets</h3><p>Cliquez pour ouvrir le dossier : étude, débat public, financement, chantier.</p></div>
+        <div class="terr-projs">${pr.map(p => `<button class="terr-pj ${p.state || 'idea'}" data-action="open-policy" data-id="${p.host}"><span><b>${esc(p.name)}</b><small>${p.state ? PSTATE[p.state] : 'Projet possible'}${p.legacy ? ' · lancé avant vous' : ''}${p.state === 'run' && p.delays ? ` · ${p.delays} retard${p.delays > 1 ? 's' : ''}, coût ×${nf1.format(p.overrun)}` : ''}</small></span>${p.state === 'run' ? `<span class="meter lv-good"><i style="width:${Math.min(1, p.prog) * 100}%"></i></span>` : p.state === 'done' ? `<span class="pill good">${I('check')}</span>` : ''}</button>`).join('')}</div></section>
+        <section class="panel"><div class="panel-head"><h3>Saturation des transports</h3><p>Elle monte avec la croissance et les prix du logement, baisse avec les infrastructures et les nouvelles lignes.</p></div>
+        ${T.cong.sort((a, b) => b.v - a.v).map(c => `<div class="kv"><span>${esc(c.name)}</span><b class="${c.v > 0.55 ? 'bad' : c.v > 0.42 ? 'warn' : 'good'}">${c.v > 0.55 ? 'saturés' : c.v > 0.42 ? 'chargés' : 'fluides'} · ${Math.round(c.v * 100)}</b></div>`).join('')}</section>${evBlock}`;
+    }
+    if (layer === 'energie') {
+      const P = M.physStats(S), el = T.elec;
+      return `<section class="panel">${S.phys ? mixBar() : ''}${P ? `<div class="kv"><span>Réacteurs en service</span><b>${P.fleet.length}</b></div><div class="kv"><span>Marge en hiver</span><b class="${P.margin < 0 ? 'bad' : ''}">${P.margin >= 0 ? '+' : '−'}${nf0.format(Math.abs(P.margin) * 100)} %</b></div><div class="kv"><span>Coût de production</span><b>${nf0.format(P.price.value)} €/MWh</b></div>` : ''}
+        ${el ? `<div class="kv"><span>Échanges avec les voisins</span><b>${el.revenue > 0.05 ? 'exportateur · ' + mdf(el.revenue) + '/an' : el.surplus < -0.01 ? 'importateur' : 'équilibrés'}</b></div>` : ''}
+        <div class="fam-acts"><button class="btn sm" data-action="open-policy" data-id="nucleaire">${I('nucleaire')} Nucléaire</button><button class="btn sm" data-action="open-policy" data-id="renouvelables">${I('renouvelables')} Renouvelables</button></div></section>
+        <section class="panel"><div class="panel-head"><h3>Projets énergétiques</h3></div><div class="terr-projs">${T.proj.filter(p => ['reacteurs', 'stockage'].includes(p.id)).map(p => `<button class="terr-pj ${p.state || 'idea'}" data-action="open-policy" data-id="${p.host}"><span><b>${esc(p.name)}</b><small>${p.state ? PSTATE[p.state] : 'Projet possible'}</small></span>${p.state === 'run' ? `<span class="meter lv-good"><i style="width:${Math.min(1, p.prog) * 100}%"></i></span>` : ''}</button>`).join('')}</div></section>${evBlock}`;
+    }
+    if (layer === 'entreprises') {
+      const fs = T.firms.filter(f => !f.dead).sort((a, b) => (b.jobs || 0) - (a.jobs || 0)).slice(0, 8);
+      return `<section class="panel"><div class="panel-head"><h3>Les grands employeurs</h3><p>Chaque point est une entreprise, placée dans son principal bassin d’emploi.</p></div>
+        ${fs.map(f => `<button class="terr-pj" data-action="open-firm" data-id="${f.id}"><span><b>${esc(f.name)}</b><small>${esc(M.STAGES[f.stage] || f.stage)} · ${nf0.format(f.jobs || 0)} emplois</small></span>${f.ev ? `<span class="pill bad">${I('alert')}</span>` : ''}</button>`).join('')}
+        <div class="fam-acts"><button class="btn sm" data-action="view" data-id="entreprises">Onglet Entreprises</button></div></section>${evBlock}`;
+    }
+    return `<section class="panel"><div class="panel-head"><h3>Région par région</h3><p>Cliquez sur la carte pour ouvrir la fiche d’une région.</p></div>
+      ${D.REGIONS.map(r => { const m = regionMetric(ui.terrMetric || 'vote'); return `<button class="terr-pj" data-action="explain-reg" data-id="${r.id}"><span><i class="sw" style="background:${m.col(r.id)}"></i><b>${esc(r.name)}</b></span><b class="num">${esc(m.val(r.id))}</b></button>`; }).join('')}</section>${evBlock}`;
+  }
+  function viewRegions() {
     const pl = M.poll(S);
     const V = M.voters(S.seed);
     const rows = D.REGIONS.map((rg, k) => ({ rg, k, v: pl.byRegion[k], pop: V.regionShare[k], boost: (S.regionTemp || {})[rg.id] || 0 })).sort((a, b) => b.v - a.v);
@@ -1642,7 +1775,7 @@
     const PH = mode === 'medecins' ? M.physStats(S) : null;
     const vals = mode === 'medecins' ? PH.regions.map(r => r.density) : mode === 'pouvoir' ? D.REGIONS.map((_, k) => k) : mode === 'vote' ? pl.byRegion : re.map(x => mode === 'chomage' ? x.u : mode === 'logement' ? x.price : x.svc);
     const mapOpt = mode === 'medecins' ? { color: v => supportColor(0.5 + (v / PH.density0 - 0.85) * 1.6), fmt: v => nf0.format(v) } : mode === 'pouvoir' ? { color: k => LS.regions[k].partyObj.color, fmt: k => LS.regions[k].partyObj.short } : mode === 'vote' ? {} : mode === 'chomage' ? { color: v => supportColor(0.5 - (v - uNat) / 12), fmt: v => nf1.format(v) + ' %' } : mode === 'logement' ? { color: v => supportColor(0.5 - (v - 100) / 60), fmt: v => nf0.format(v) } : { color: v => supportColor(0.5 + (v - 1) * 2), fmt: v => pct(v) };
-    return `<div class="page"><div class="cols">
+    return `<div class="cols">
       <section class="panel"><div class="panel-head"><h3>Le pays, région par région</h3><p>Couleur : ${MODES[mode][1]}. Cliquez sur une région.</p></div>
         <div class="seg-row">${Object.entries(MODES).map(([k, m]) => `<button class="seg-b ${k === mode ? 'on' : ''}" data-action="map-mode" data-id="${k}">${m[0]}</button>`).join('')}</div>
         ${hexMap(vals, mapOpt)}
@@ -1653,8 +1786,7 @@
         <div class="reg-rows">${rows.map(x => `<button class="reg-row" data-action="explain-reg" data-id="${x.rg.id}"><span class="sw" style="background:${supportColor(x.v)}"></span><span><b>${esc(x.rg.name)}</b><small>${pct(x.pop)} des électeurs${x.boost > 0.005 ? ' · plan régional en cours' : ''}</small></span><span class="num ${x.v >= 0.5 ? 'good' : 'bad'}">${pct(x.v)}</span></button>`).join('')}</div>
       </section>
     </div>
-    ${localPanel()}
-    ${demographyPanel()}</div>`;
+    ${localPanel()}`;
   }
   function pyramid(ages, ages0) {
     const labels = ['0-19 ans', '20-39 ans', '40-59 ans', '60-79 ans', '80 ans et +'];
@@ -2733,6 +2865,9 @@
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
       case 'ent-tab': ui.entTab = id; break;
       case 'monde-tab': ui.mondeTab = id; break;
+      case 'pays-tab': ui.paysTab = id; break;
+      case 'terr-layer': ui.terrLayer = id; break;
+      case 'terr-metric': ui.terrMetric = id; break;
       case 'fam-edit': ui.famEdit = !ui.famEdit; break;
       case 'fam-look': M.famSetLook(S, id, el.dataset.v); save(); break;
       case 'fam-rename': M.famRename(S); save(); break;
