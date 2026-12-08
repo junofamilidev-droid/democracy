@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v49';
+  const SAVE_KEY = 'mandat-save-v50';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -241,7 +241,7 @@
     return `<div class="board">
       ${guideCard()}
       ${pend.length ? `<button class="todo-bar" data-action="view" data-id="pays">${I('map')}<span><b>${pend.length} décision${pend.length > 1 ? 's' : ''} vous attend${pend.length > 1 ? 'ent' : ''} dans l’onglet Pays</b><small>${esc(pend.slice(0, 2).map(x => x.text).join(' · '))}${pend.length > 2 ? '…' : ''}</small></span><em>Ouvrir la carte →</em></button>` : ''}
-      ${(() => { const LS = M.legStats(S), stance = LS.live.filter(T => !T.mine && !T.stance), am = LS.live.filter(T => T.mine && T.stage === 'commission' && T.amends.some(a => a.state === 'pending')); return stance.length || am.length ? `<button class="todo-bar parl" data-action="view" data-id="parlement">${I('parliament')}<span><b>${stance.length ? `Le groupe ${esc(stance[0].byShort)} dépose « ${esc(stance[0].L.name)} » : prenez position` : `Amendements à trancher : ${esc(am[0].L.name)}`}</b><small>Le vote a lieu ${stance.length && stance[0].stage === 'seance' ? 'à la fin de ce trimestre' : 'au trimestre prochain'}</small></span><em>Parlement →</em></button>` : ''; })()}
+      ${(() => { const LS = M.legStats(S), stance = LS.live.filter(T => !T.mine && !T.stanceSet), am = LS.live.filter(T => T.mine && T.stage === 'commission' && !T.scopeSeen); return stance.length || am.length ? `<button class="todo-bar parl" data-action="view" data-id="parlement">${I('parliament')}<span><b>${stance.length ? `Le groupe ${esc(stance[0].byShort)} dépose « ${esc(stance[0].L.name)} » : prenez position` : `En commission : réglez la portée de « ${esc(am[0].L.name)} »`}</b><small>Le vote a lieu ${stance.length && stance[0].stage === 'seance' ? 'à la fin de ce trimestre' : 'au trimestre prochain'}</small></span><em>Parlement →</em></button>` : ''; })()}
       ${crisisBanner()}
       ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length || S.court || M.actorStats(S).some(a => a.act && a.act.kind === 'low') || M.firmStats(S).some(c => c.ev && !c.dead) || M.sectorStats(S).rows.some(r => r.level === 'penurie') ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
@@ -1742,6 +1742,19 @@
     return `<div class="page"><div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="parl-tab" data-id="${k}">${esc(l)}</button>`).join('')}</div>
       ${tab === 'europe' && S.eu ? parlEurope() : parlNational()}</div>`;
   }
+  // ------------------------------------------------------------------ curseurs : on règle, la fin du trimestre tranche
+  const SLF = {
+    pct: v => Math.round(v * 100) + ' %', cap: v => (+v === 0 ? 'aucun' : v + ' capital'), md: v => (+v === 0 ? 'rien' : nf1.format(+v) + ' Md€/an'), months: v => (+v === 0 ? 'aucun' : Math.round(v) + ' mois'),
+    scope: v => (v < -0.15 ? 'atténué' : v > 0.15 ? 'renforcé' : 'tel quel') + ` · effets ×${nf1.format(1 + 0.4 * v)}`, guard: v => (v < 0.1 ? 'aucun' : v < 0.5 ? 'quelques garanties' : 'évaluation et garde-fous'),
+    stance: v => v < -0.6 ? 'contre' : v < -0.15 ? 'plutôt contre' : v < 0.15 ? 'liberté de vote' : v < 0.6 ? 'plutôt pour' : 'pour',
+    sanc: v => ['aucune', 'ciblées', 'sectorielles', 'lourdes'][Math.round(v)] || '', firm: v => v < 0.33 ? 'en partenaire' : v < 0.66 ? 'équilibré' : 'ferme', conc: v => v < 0.1 ? 'aucune' : v < 0.4 ? 'modestes' : v < 0.7 ? 'réelles' : 'importantes', dipl: v => ['aucun', 'visites', 'sommets réguliers', 'offensive diplomatique'][Math.round(v)] || ''
+  };
+  function sl(label, v, o) {
+    const id = 'sl-' + o.k + '-' + (o.n ?? o.pid ?? '') + '-' + o.f;
+    return `<label class="sl ${o.cls || ''}"><span class="sl-top"><b>${label}</b><span class="sl-v">${esc(SLF[o.fmt](v))}</span></span>
+      <input type="range" id="${id}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}" data-action="sl" data-k="${o.k}" data-f="${o.f}" data-fmt="${o.fmt}" ${o.n != null ? `data-n="${o.n}"` : ''} ${o.pid ? `data-pid="${o.pid}"` : ''} ${o.dis ? 'disabled' : ''} style="--fill:${((v - o.min) / (o.max - o.min) * 100).toFixed(1)}%">
+      ${o.ends ? `<span class="sl-ends"><small>${o.ends[0]}</small><small>${o.ends[1]}</small></span>` : ''}${o.hint ? `<small class="sl-h">${o.hint}</small>` : ''}</label>`;
+  }
   // ------------------------------------------------------------------ hémicycle vivant : un siège par député, coloré par groupe ou par intention de vote
   function seatLayout(n, R0 = 130, R1 = 300, rows = 11) {
     rows = n > 500 ? 15 : rows;
@@ -1787,19 +1800,22 @@
             <span class="pres-av">${esc(initials2(p.P.name))}</span>
             <span class="pres-n"><b>${esc(p.P.name)}</b><small>${esc(p.short)} · ${p.seats} députés · ${roleName[p.role]}</small></span>
             <span class="pres-m"><span class="pm-bar"><i class="${w[1]}" style="width:${(p.P.mood * 100).toFixed(0)}%"></i></span><em class="${w[1]}">${w[0]}</em></span>
-            ${focus && p.role !== 'gouvernement' ? `<span class="pres-v ${sf.p > 0.6 ? 'good' : sf.p < 0.4 ? 'bad' : 'warn'}">${nf0.format(sf.p * 100)} %${focus.deals[p.id] ? ' · accord' : `<button class="btn sm" data-action="leg-nego" data-n="${focus.n}" data-id="${p.id}">Négocier · ${p.P.mood < 0.3 ? 5 : 3}</button>`}</span>` : ''}
+            ${focus ? `<span class="pres-v ${sf.p > 0.6 ? 'good' : sf.p < 0.4 ? 'bad' : 'warn'}"><span class="pv-bar"><i style="width:${(sf.p * 100).toFixed(0)}%"></i></span>${nf0.format(sf.p * 100)} % voteraient pour</span>` : ''}
             ${p.threat ? `<span class="pres-t">${I('alert')} Menace de motion de censure</span>` : ''}</div>`; }).join('')}</div>
         </div></div></section>`;
     // les textes en discussion
     const stageIdx = T => T.stage === 'commission' ? 0 : 1;
-    const live = `<section class="panel"><div class="panel-head"><h3>Textes en discussion</h3><p>Un texte passe en commission (les groupes déposent leurs amendements), puis en séance au trimestre suivant, puis au Sénat et devant le Conseil constitutionnel.</p></div>
+    const live = `<section class="panel"><div class="panel-head"><h3>Textes en discussion</h3><p>Un texte passe en commission, où vous réglez sa portée et ses garde-fous, puis en séance au trimestre suivant, puis au Sénat et devant le Conseil constitutionnel. Vos réglages comptent au moment du vote.</p></div>
       ${LS.live.length ? `<div class="lg-list">${LS.live.map(T => `<article class="lg ${T.mine ? 'mine' : 'other'}">
         <header><span class="lw-ic">${I(T.L.icon)}</span><div><b>${esc(T.L.name)}</b><small>${T.mine ? 'Texte de votre gouvernement' : `Proposition de ${esc(T.byName)}`} · déposé ${esc(M.quarterLabel(T.at))}</small></div><button class="btn sm ghost" data-action="leg-focus" data-id="${T.n}">Voir dans l’hémicycle</button></header>
         <div class="lg-steps">${STAGES_L.map(([k, l], i) => `<span class="${i < stageIdx(T) ? 'done' : i === stageIdx(T) ? 'on' : ''}">${l}</span>`).join('<i></i>')}</div>
-        ${T.mine && T.stage === 'commission' ? `<div class="label">Amendements des groupes · à trancher ce trimestre</div><div class="lg-am">${T.amends.map((a, i) => `<div class="am ${a.state}"><span class="sw" style="background:${M.party(S, a.fid).color}"></span><span><b>${esc(a.name)}</b><small>${esc(a.text)}</small></span><span class="am-b"><button class="btn sm ${a.state === 'ok' ? 'primary' : ''}" data-action="leg-am" data-n="${T.n}" data-i="${i}" data-id="ok">Accepter</button><button class="btn sm ${a.state === 'ko' ? 'danger' : 'ghost'}" data-action="leg-am" data-n="${T.n}" data-i="${i}" data-id="ko">Rejeter</button></span></div>`).join('')}</div><p class="small muted">Accepter un amendement rallie son groupe et change la portée du texte (effets ×${nf1.format(T.k)} aujourd’hui). Un amendement rejeté vexe un peu son auteur.</p>` : ''}
-        ${!T.mine ? `<div class="label">Votre position</div><div class="lg-st">${[['pour', 'Soutenir', 'Vos députés votent pour. Le groupe auteur apprécie ; s’il est dans l’opposition, il gagne en crédibilité.'], ['libre', 'Liberté de vote', 'Chacun vote selon ses convictions.'], ['contre', 'S’opposer', 'Vos députés votent contre. Le groupe auteur se braque.']].map(([k, l, d]) => `<button class="lg-sb ${T.stance === k ? 'on' : ''}" data-action="leg-stance" data-n="${T.n}" data-id="${k}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>${!T.stance ? `<p class="small warn">${I('alert')} Prenez position avant le vote : sans consigne, vos députés hésitent.</p>` : ''}` : ''}
+        <div class="lg-sl">
+          ${T.mine ? sl('Portée du texte', T.scope || 0, { k: 'leg', n: T.n, f: 'scope', fmt: 'scope', min: -1, max: 1, step: 0.1, dis: T.stage !== 'commission', ends: [`atténué${T.wish.soft.length ? ' · voulu par ' + esc(T.wish.soft.slice(0, 2).join(', ')) : ''}`, `renforcé${T.wish.hard.length ? ' · voulu par ' + esc(T.wish.hard.slice(0, 2).join(', ')) : ''}`], hint: T.stage === 'commission' ? 'Atténuer rallie ses adversaires mais réduit ses effets ; le renforcer fait l’inverse.' : 'Figée depuis la commission.' }) : sl('Votre consigne de vote', T.stance || 0, { k: 'leg', n: T.n, f: 'stance', fmt: 'stance', min: -1, max: 1, step: 0.1, ends: ['contre : l’auteur se braque', 'pour : l’auteur apprécie'], hint: !T.stanceSet ? '<span class="warn">Pas encore de consigne : vos députés voteront librement.</span>' : 'Votre consigne pèse sur votre parti et vos alliés.' })}
+          ${T.mine ? sl('Garde-fous', T.guard || 0, { k: 'leg', n: T.n, f: 'guard', fmt: 'guard', min: 0, max: 1, step: 0.1, dis: T.stage !== 'commission', ends: ['aucun', 'évaluation, clause de revoyure'], hint: 'Rassure le centre et le Conseil constitutionnel ; un peu moins d’effet.' }) : ''}
+          ${sl('Capital pour convaincre', T.lobby || 0, { k: 'leg', n: T.n, f: 'lobby', fmt: 'cap', min: 0, max: 8, step: 1, ends: ['aucun', '8 capital'], hint: 'Dépensé au moment du vote : rendez-vous, concessions locales, postes en commission.' })}
+        </div>
         ${lawEffects(T.L, T.L.money * S.gdp / 2600 * T.k)}
-        <footer><div class="lw-f"><small>Chances d’adoption${T.stage === 'seance' ? ' · vote en fin de trimestre' : ' · vote au trimestre prochain'}</small>${oddsBar(T.sup.prob)}</div>${T.cc > 0.15 ? `<span class="small warn">Risque de censure partielle : ${nf0.format(T.cc * 100)} %</span>` : ''}${T.mine ? `<button class="link small" data-action="leg-withdraw" data-n="${T.n}">Retirer</button>` : ''}</footer>
+        <footer><div class="lw-f"><small>Chances d’adoption${T.stage === 'seance' ? ' · vote en fin de trimestre' : ' · vote au trimestre prochain'}${T.mine ? ' · effets ×' + nf1.format(T.k) : ''}</small>${oddsBar(T.sup.prob)}</div>${T.cc > 0.15 ? `<span class="small warn">Risque de censure partielle : ${nf0.format(T.cc * 100)} %</span>` : ''}${T.mine ? `<button class="link small" data-action="leg-withdraw" data-n="${T.n}">Retirer</button>` : ''}</footer>
       </article>`).join('')}</div>` : '<p class="small muted">Aucun texte en discussion. Déposez-en un ci-dessous.</p>'}</section>`;
     // déposer
     const avail = `<section class="panel"><div class="panel-head"><h3>Déposer une proposition de loi</h3><p>Choisissez un texte : il passe en commission ce trimestre, vous y tranchez les amendements, puis il est voté au trimestre suivant. Deux textes de votre gouvernement au plus en même temps.</p></div>
@@ -1834,15 +1850,14 @@
           <div class="factions">${order.map(id => { const G = M.EPG[id], on = com.coal.includes(id); return `<div class="faction ${id === e.myGroup ? 'me' : ''}"><span class="sw" style="background:${G.color}"></span><span><b>${esc(G.name)}</b><br><span class="small muted">${id === e.myGroup ? 'votre famille' : on ? 'majorité de la Commission' : 'opposition'}</span></span><span class="num">${e.ep[id]}</span><span class="pill ${on ? 'accent' : ''}">${on ? 'majorité' : 'hors majorité'}</span></div>`; }).join('')}</div>
         </div></section>
       <section class="panel"><div class="panel-head"><h3>Porter un texte au Conseil de l’Union</h3><p>Normalement, la Commission choisit les textes. En dépensant du capital politique, vous inscrivez celui de votre choix au prochain Conseil (${esc(nextLabel)}). Il devra ensuite passer le Conseil (65 % de la population, 15 pays) et le Parlement européen. Adopté, il s’applique chez vous et chez vos voisins.</p></div>
-        ${X.next ? `<p class="notice good">${I('check')} Vous portez « ${esc(M.EUP[X.next].name)} » au Conseil de ${esc(nextLabel)}. <button class="link" data-action="eu-init" data-id="${X.next}">Retirer</button></p>` : ''}
-        <div class="lw-grid">${X.list.map(p => `<article class="lw ${X.next === p.id ? 'on' : ''}">
-          <header><span class="lw-ic">${I('globe')}</span><b>${esc(p.name)}</b></header>
+        ${X.next ? `<div class="eu-pick">${I('check')}<span><b>Vous portez « ${esc(M.EUP[X.next].name)} » au Conseil de ${esc(nextLabel)}.</b>${sl('Effort diplomatique', X.effort, { k: 'eu', f: 'effort', fmt: 'cap', min: 0, max: 10, step: 1, ends: ['aucun', '10 capital'], hint: 'Dépensé le jour du Conseil : coups de fil, visites, échanges de soutiens.' })}</span></div>` : ''}
+        <div class="lw-grid">${X.list.map(p => { const f = p.fB || p.f, on = X.next === p.id; return `<button class="lw sel ${on ? 'on' : ''}" data-action="eu-init" data-id="${on ? '' : p.id}" aria-pressed="${on}">
+          <header><span class="lw-ic">${I(on ? 'check' : 'globe')}</span><b>${esc(p.name)}</b></header>
           <p>${esc(p.desc)}</p>
           ${lawEffects(p, p.money ? p.money * S.gdp / 2600 : null)}
-          <div class="lw-two"><div class="lw-f"><small>Conseil des États</small>${oddsBar(p.f.council)}</div><div class="lw-f"><small>Parlement européen</small>${oddsBar(p.f.ep)}</div></div>
-          <footer><div class="lw-f"><small>Chances d’adoption</small>${oddsBar(p.f.total)}</div>
-            <button class="btn sm ${p.f.total >= 0.5 ? 'primary' : ''}" data-action="eu-init" data-id="${p.id}" ${X.next && X.next !== p.id ? 'disabled' : ''} ${!X.next && S.capital < X.cost ? 'disabled' : ''}>${X.next === p.id ? 'Retirer' : `Porter au Conseil · ${I('capital')} ${X.cost}`}</button></footer>
-        </article>`).join('')}</div>
+          <div class="lw-two"><div class="lw-f"><small>Conseil des États</small>${oddsBar(f.council)}</div><div class="lw-f"><small>Parlement européen</small>${oddsBar(f.ep)}</div></div>
+          <footer><div class="lw-f"><small>Chances d’adoption${on ? ' avec votre effort' : ''}</small>${oddsBar(f.total)}</div><span class="sel-mark">${on ? 'Choisi · cliquer pour retirer' : 'Choisir ce texte'}</span></footer>
+        </button>`; }).join('')}</div>
         <p class="small muted">Au Conseil, vous pourrez encore amender le texte, chercher des alliés ou demander une dérogation. Le capital dépensé n’est pas rendu si vous retirez le texte.</p>
       </section>
       ${X.laws.length ? `<section class="panel"><div class="panel-head"><h3>Textes européens en vigueur</h3></div><div class="lw-done">${X.laws.map(l => `<span>${I('check')}<b>${esc(l.name)}</b></span>`).join('')}</div></section>` : ''}
@@ -2934,30 +2949,36 @@
       <div class="pw-side"><div class="pw-cred ${credW[1]}"><small>Votre crédibilité internationale</small><b>${nf0.format(P.cred * 100)}</b><em>${credW[0]}</em><span class="pw-cbar"><i style="width:${(P.cred * 100).toFixed(0)}%"></i></span><p>Chaque rapport de force gagné la renforce, chaque recul l’érode. Elle pèse dans toutes vos négociations.</p></div>
         ${P.inEU ? `<div class="pw-eu">${I('globe')}<span><b>Dans l’Union, la politique commerciale est européenne.</b> Seul, vous pesez ${P.actors[0].idx} ; avec les Vingt-Sept, ${P.actors[1].idx}. Agir seul fâche Bruxelles ; agir ensemble exige de convaincre le Conseil (aujourd’hui ${nf0.format(P.partners[0].euOk * 100)} % de chances qu’il vous suive).</span></div>` : ''}
         ${P.last ? `<div class="pw-last ${P.last.res === 'lose' ? 'bad' : 'good'}"><small>Dernière négociation</small><b>${esc(M.POW[P.last.pid].name)} : ${P.last.res === 'win' ? 'gagnée' : P.last.res === 'deal' ? 'compromis' : 'perdue'}</b></div>` : ''}</div></section>`;
-    const nego = P.nego ? negoPanel(P) : '';
     const cards = P.partners.map(p => {
-      const dm = Math.max(p.D.mine, p.D.theirs * 8), sel = ui.pwSel === p.id;
-      return `<article class="pw-card ${sel ? 'open' : ''}" style="--pc:${PW_COL[p.id]}">
-        <header><b>${esc(p.name)}</b><span class="pill">${p.retal.length ? 'surtaxe sur votre ' + esc(p.retal.join(', ')) : p.tariff ? 'vos droits de douane en place' : 'échanges normaux'}</span><span class="pw-rel">Relation <b>${nf0.format(p.rel * 100)}</b></span></header>
+      const dm = Math.max(p.D.mine, p.D.theirs * 8), S_ = p.set, A_ = p.app, chg = Math.abs(S_.tariff - A_.tariff) > 0.004;
+      const capT = chg ? Math.round(Math.abs(S_.tariff - A_.tariff) / 0.05 * (S_.via === 'ue' ? 1.5 : 1) * 10) / 10 : 0;
+      const lev = (f, label, o) => sl(label, S_[f], { k: 'pw', pid: p.id, f, ...o });
+      return `<article class="pw-card" style="--pc:${PW_COL[p.id]}">
+        <header><b>${esc(p.name)}</b><span class="pill">${p.retal.length ? 'surtaxe sur votre ' + esc(p.retal.join(', ')) : A_.tariff > 0.004 ? 'vos droits de douane : ' + Math.round(A_.tariff * 100) + ' %' : 'échanges normaux'}</span><span class="pw-rel">Relation <b>${nf0.format(p.rel * 100)}</b></span></header>
         <div class="pw-dep"><div class="label">Qui a besoin de qui</div>
           <div class="dep-row"><span>Vous</span><span class="dep-bar"><i class="me" style="width:${Math.min(100, p.D.mine / dm * 100).toFixed(1)}%"></i></span><small>vous leur vendez ${mdf(p.D.sell)}/an, et dépendez de : ${esc(p.A.crit.toLowerCase())}</small></div>
-          <div class="dep-row"><span>Eux</span><span class="dep-bar"><i class="them" style="width:${Math.min(100, p.D.theirs * 8 / dm * 100).toFixed(1)}%"></i></span><small>ils vous vendent ${mdf(p.D.buy)}/an, une part ${p.D.theirs * 8 > p.D.mine ? 'importante' : 'faible'} de leur économie</small></div>
-          <p class="small muted">${esc(p.A.needs)}</p></div>
+          <div class="dep-row"><span>Eux</span><span class="dep-bar"><i class="them" style="width:${Math.min(100, p.D.theirs * 8 / dm * 100).toFixed(1)}%"></i></span><small>ils vous vendent ${mdf(p.D.buy)}/an, une part ${p.D.theirs * 8 > p.D.mine ? 'importante' : 'faible'} de leur économie</small></div></div>
         <div class="pw-acts">
-          <div class="pw-act"><div class="label">Imposer des droits de douane de 25 %</div>
-            ${p.tariff ? `<p class="small">En place depuis ${esc(M.quarterLabel(p.tariff.at))} (${p.tariff.via === 'ue' ? 'européens' : 'nationaux'}).</p><button class="btn sm" data-action="pw-lift" data-id="${p.id}">Les lever</button>` : `
-            <div class="pw-opt"><span><b>Seul</b><small>4 capital · Bruxelles proteste</small></span>${oddsTri(p.nat)}<button class="btn sm" data-action="pw-tariff" data-id="${p.id}" data-via="nation">Imposer</button></div>
-            ${P.inEU ? `<div class="pw-opt"><span><b>Avec l’Union</b><small>6 capital · ${nf0.format(p.euOk * 100)} % que le Conseil suive</small></span>${oddsTri(p.ue)}<button class="btn sm primary" data-action="pw-tariff" data-id="${p.id}" data-via="ue">Proposer</button></div>` : ''}
-            <div class="tri-leg"><span><i class="c"></i>Ils cèdent</span><span><i class="r"></i>Ils ripostent</span><span><i class="e"></i>Escalade</span></div>`}</div>
-          <div class="pw-act"><div class="label">Négocier</div>${p.goals.map(g => `<button class="pw-goal" data-action="pw-sel" data-id="${p.id}" data-g="${g.id}"><b>${esc(g.name)}</b><small>${esc(g.give)}</small></button>`).join('')}</div>
-          <div class="pw-act"><div class="label">Autres leviers</div>${p.levers.map(L => `<button class="pw-lev" data-action="pw-lever" data-id="${p.id}" data-l="${L.id}" ${L.used ? 'disabled' : ''}><b>${esc(L.name)}</b><small>${esc(L.desc)} · ${L.pc} capital${L.money ? ' · ' + mdf(L.money) : ''}${L.used ? ' · déjà fait' : ''}</small></button>`).join('')}</div>
-        </div>
-        ${ui.pwSel === p.id && ui.pwGoal && !P.nego ? `<div class="pw-open"><div class="label">Ouvrir la négociation : ${esc((p.goals.find(g => g.id === ui.pwGoal) || {}).name || '')}</div>
-          <div class="pw-tones">${[['nation', 'ferme', 'Seul, avec fermeté', 'Menace implicite de droits de douane. Plus efficace si vous pesez lourd, risque de rupture.'], ['nation', 'cordial', 'Seul, en partenaire', 'Une approche amicale : marche mieux si la relation est bonne.'], ...(P.inEU ? [['ue', 'ferme', 'Au nom de l’Union', 'Tout le poids des Vingt-Sept. Coûte plus de capital.']] : [])].map(([via, tone, l, d]) => `<button class="pw-tone" data-action="pw-nego" data-id="${p.id}" data-via="${via}" data-t="${tone}"><b>${l}</b><small>${d}</small><em>${via === 'ue' ? 4 : 2} capital</em></button>`).join('')}</div></div>` : ''}
-      </article>`;
+          <div class="pw-act"><div class="label">Droits de douane sur leurs produits</div>
+            ${P.inEU ? `<div class="seg-row sm">${[['nation', 'Seul'], ['ue', 'Avec l’Union']].map(([v, l]) => `<button class="seg-b ${S_.via === v ? 'on' : ''}" data-action="pw-via" data-id="${p.id}" data-v="${v}">${l}</button>`).join('')}</div>` : ''}
+            ${lev('tariff', 'Niveau visé', { fmt: 'pct', min: 0, max: 0.4, step: 0.05, ends: ['aucun', '40 %'] })}
+            <div class="pw-o"><small>Si vous montez à ${Math.round(Math.max(0.05, S_.tariff) * 100)} % ${S_.via === 'ue' ? 'avec l’Union' : 'seul'} :</small>${oddsTri(p.oddsSet)}<div class="tri-leg"><span><i class="c"></i>Ils cèdent</span><span><i class="r"></i>Ils ripostent</span><span><i class="e"></i>Escalade</span></div></div>
+            <p class="small ${chg ? 'warn' : 'muted'}">${chg ? `Changement décidé en fin de trimestre · ${capT} capital${S_.via === 'ue' ? ` · ${nf0.format(p.euOk * 100)} % que le Conseil suive` : ' · Bruxelles proteste'}` : `Appliqué : ${Math.round(A_.tariff * 100)} %${A_.tariff > 0.004 ? ' · ils perdent des ventes, vous encaissez des recettes' : ''}`}</p></div>
+          <div class="pw-act"><div class="label">Négocier</div>
+            <div class="pw-goals"><button class="pw-g ${!S_.goal ? 'on' : ''}" data-action="pw-goal" data-id="${p.id}" data-g="">Aucune demande</button>${p.goals.map(g => `<button class="pw-g ${S_.goal === g.id ? 'on' : ''}" data-action="pw-goal" data-id="${p.id}" data-g="${g.id}" title="${esc(g.give)}">${esc(g.name)}</button>`).join('')}</div>
+            ${S_.goal ? `${lev('firm', 'Ton', { fmt: 'firm', min: 0, max: 1, step: 0.1, ends: ['en partenaire', 'ferme'], hint: 'La fermeté paie si vous pesez lourd ; sinon elle les braque.' })}
+            ${lev('conc', 'Concessions offertes', { fmt: 'conc', min: 0, max: 1, step: 0.1, ends: ['aucune', 'importantes'], hint: 'Ce qu’ils pourraient demander : ' + esc(p.ask.join(' ; ').toLowerCase()) + '.' })}
+            <div class="pw-acc"><span><small>Ils acceptent en fin de trimestre</small><b class="${p.accept > 0.5 ? 'good' : p.accept > 0.25 ? 'warn' : 'bad'}">${nf0.format(p.accept * 100)} %</b></span><span><small>Ils se braquent et ripostent</small><b class="${p.brk > 0.1 ? 'bad' : 'muted'}">${nf0.format(p.brk * 100)} %</b></span><span><small>Coût</small><b>${S_.via === 'ue' ? 2 : 1} capital / trim.</b></span></div>` : '<p class="small muted">Choisissez ce que vous leur demandez ; la négociation se poursuit chaque trimestre jusqu’à leur réponse.</p>'}</div>
+          <div class="pw-act"><div class="label">Leviers permanents</div>
+            ${lev('dipl', 'Effort diplomatique', { fmt: 'dipl', min: 0, max: 3, step: 1, ends: ['aucun', 'offensive'], hint: Math.round(S_.dipl) + ' capital par trimestre · la relation monte' })}
+            ${p.id !== 'atlantique' ? lev('invest', 'Filtrage de leurs investissements', { fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['ouvert', 'fermé'], hint: 'Protège vos entreprises stratégiques ; ils le prennent mal.' }) : lev('def', 'Coopération de défense', { fmt: 'md', min: 0, max: 3, step: 0.5, ends: ['aucune', '3 Md€/an'], hint: 'Achats d’armement et exercices communs : relation et crédibilité.' })}
+            ${p.id !== 'atlantique' ? lev('sanc', 'Sanctions', { fmt: 'sanc', min: 0, max: 3, step: 1, ends: ['aucune', 'lourdes'], hint: 'Crédibilité en hausse, relation en baisse.' }) : ''}
+            ${p.id === 'sud' ? lev('aid', 'Aide au développement', { fmt: 'md', min: 0, max: 5, step: 0.5, ends: ['aucune', '5 Md€/an'], hint: 'Débouchés et influence.' }) : ''}
+            ${p.id !== 'atlantique' ? lev('stock', 'Stocks stratégiques', { fmt: 'months', min: 0, max: 12, step: 1, ends: ['aucun', '12 mois'], hint: 'Moins dépendant de leurs ' + esc(p.A.crit.toLowerCase()) + ' · ' + mdf(0.12 * S_.stock) + '/an' }) : ''}</div>
+        </div></article>`;
     }).join('');
     const hist = P.hist.length ? `<section class="panel"><div class="panel-head"><h3>Historique</h3></div><div class="past">${P.hist.map(h => `<div class="pv ${['cede', 'win', 'deal'].includes(h.outcome) ? 'ok' : 'ko'}"><b>${({ cede: 'Ils cèdent', retal: 'Riposte', esc: 'Escalade', eu_no: 'Conseil contre', win: 'Gagnée', deal: 'Compromis', lose: 'Perdue' })[h.outcome] || h.outcome}</b><span>${esc(M.POW[h.pid].name)} · ${h.kind === 'tarif' ? 'droits de douane ' + (h.via === 'ue' ? 'européens' : 'nationaux') : 'négociation'} <small class="muted">· ${esc(M.quarterLabel(h.turn))}</small></span></div>`).join('')}</div></section>` : '';
-    return ranking + nego + `<div class="pw-cards">${cards}</div>` + hist;
+    return ranking + `<p class="pw-cost small">${I('info')} Vos réglages coûtent <b>${nf1.format(P.capCost)} capital</b> au prochain trimestre et <b>${mdf(P.money)}</b> par an au budget. Tout se joue à la fin du trimestre.</p>` + `<div class="pw-cards">${cards}</div>` + hist;
   }
   function negoPanel(P) {
     const N = P.nego, name = M.POW[N.pid].name;
@@ -3072,7 +3093,7 @@
           <div class="pw-head"><span class="pw-ic">${I('globe')}</span><div><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></div></div>
           <div class="pw-gauge"><span class="meter ${lvlClass(v)}"><i style="width:${v * 100}%"></i></span><b class="num">${Math.round(v * 100)}</b></div>
           ${powerTradeLine(p.id)}
-          <div class="pw-foot"><span class="small muted">Poids commercial ${pct(p.trade)}</span><button class="btn sm" data-action="visit" data-id="${p.id}" ${S.capital < 3 || S.visited === S.turn ? 'disabled' : ''}>${I('plane')} Visite d’État · 3</button></div>
+          <div class="pw-foot"><span class="small muted">Poids commercial ${pct(p.trade)}</span>${p.id !== 'union' ? `<button class="link small" data-action="monde-tab" data-id="puissance">Régler la relation ›</button>` : ''}</div>
         </article>`; }).join('')}</div>
         <p class="small muted">Indice commercial pondéré : <b>${nf0.format(trade * 100)}</b>. Les crises internationales arrivent comme des arbitrages au fil des trimestres.</p>
       </section>
@@ -3912,7 +3933,8 @@
       case 'en-goal': { const g = S.grid.goal; if (id === 'share') M.gridSetGoal(S, Math.round((g.share + +el.dataset.v) * 20) / 20, g.year); else M.gridSetGoal(S, g.share, g.year + +el.dataset.v); save(); break; }
       case 'en-noop': return;
       case 'parl-tab': ui.parlTab = id; resetMainScroll(); break;
-      case 'pw-sel': ui.pwSel = id; ui.pwGoal = el.dataset.g; break;
+      case 'pw-via': M.pwSet(S, id, 'via', el.dataset.v); save(); break;
+      case 'pw-goal': M.pwSet(S, id, 'goal', el.dataset.g || null); save(); break;
       case 'pw-nego': { const r = M.pwNegoOpen(S, id, ui.pwGoal, el.dataset.via, el.dataset.t); if (!r.ok) toast(r.error); ui.pwGoal = null; save(); resetMainScroll(); break; }
       case 'pw-act': { const r = M.pwNegoAct(S, id); if (r && r.error) toast(r.error); save(); break; }
       case 'pw-tariff': { const r = M.pwTariff(S, id, el.dataset.via); if (!r.ok) toast(r.error); else toast(r.outcome === 'cede' ? 'Ils cèdent : rapport de force gagné.' : r.outcome === 'eu_no' ? 'Le Conseil de l’Union ne vous suit pas.' : r.outcome === 'esc' ? 'Escalade : ils étendent leurs surtaxes.' : 'Ils ripostent.'); save(); break; }
@@ -3920,9 +3942,6 @@
       case 'pw-lever': { const r = M.pwLever(S, id, el.dataset.l); toast(r.ok ? 'Mesure prise.' : r.error); save(); break; }
       case 'leg-focus': ui.legFocus = id ? +id : null; break;
       case 'leg-dep': { const r = M.legDeposit(S, id); if (!r.ok) toast(r.error); else { toast('Texte déposé : il passe en commission.'); ui.legFocus = r.T.n; } save(); break; }
-      case 'leg-am': M.legAmend(S, +el.dataset.n, +el.dataset.i, id); save(); break;
-      case 'leg-stance': M.legStance(S, +el.dataset.n, id); save(); break;
-      case 'leg-nego': { const r = M.legNegotiate(S, +el.dataset.n, id); toast(r.ok ? 'Accord trouvé avec le président du groupe.' : r.error); save(); break; }
       case 'leg-withdraw': M.legWithdraw(S, +el.dataset.n); ui.legFocus = null; save(); break;
       case 'nat-law': { const r = M.natPropose(S, id); if (!r.ok) toast(r.error); else ui.modals.push({ type: 'natVote', result: r }); save(); break; }
       case 'eu-init': { const r = M.euInitiative(S, id); if (!r.ok) toast(r.error || 'Impossible.'); else toast(r.cancelled ? 'Texte retiré de l’ordre du jour.' : 'Texte inscrit au prochain Conseil de l’Union.'); save(); break; }
@@ -3988,6 +4007,7 @@
     const el = e.target;
     if (el.dataset.action === 'custom-name') { ui.setup.custom.name = el.value || 'Mon parti'; return; }
     if (el.dataset.action === 'custom-short') { ui.setup.custom.short = el.value; return; }
+    if (el.dataset.action === 'sl') { const lab = el.closest('.sl').querySelector('.sl-v'); if (lab) lab.textContent = SLF[el.dataset.fmt](+el.value); el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min) * 100).toFixed(1) + '%'); return; }
     if (el.dataset.action === 'pdraft') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtNum(+el.value, +el.dataset.step) + el.dataset.unit; return; }
     if (el.dataset.action === 'lev') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtLev(el.dataset.lid, +el.value); return; }
     if (el.dataset.action === 'cideo' || el.dataset.action === 'cong') { const lab = el.parentElement.querySelector('.axis-top .num'); if (lab) lab.textContent = (el.value > 0 ? '+' : '') + nf1.format(el.value / 10); return; }
@@ -3998,6 +4018,15 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.id === 'node-select') { ui.node = el.value; render(); return; }
+    if (el.dataset.action === 'sl') {
+      const k = el.dataset.k, f = el.dataset.f, v = +el.value; let r;
+      if (k === 'leg') r = M.legSet(S, +el.dataset.n, f, v);
+      if (k === 'pw') r = M.pwSet(S, el.dataset.pid, f, v);
+      if (k === 'eu') r = M.euInitEffort(S, v);
+      if (r && r.error) toast(r.error);
+      save(); render(); const again = document.getElementById(el.id); if (again) again.focus();
+      return;
+    }
     if (el.dataset.action === 'pdraft') {
       const id = el.dataset.id; const v = M.snapPol(id, M.polLvl(id, +el.value));
       if (Math.abs(v - S.pol[id]) < 1e-9) delete ui.draft[id]; else ui.draft[id] = v;

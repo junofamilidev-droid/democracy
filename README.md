@@ -71,9 +71,9 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
 - **Parlement** (avant Ligne politique) : un **hémicycle vivant**, siège par siège, coloré par groupe ou par
   intention de vote sur un texte ; les **présidents de groupe** (nom, humeur, négociation, menace de censure) ;
   le **parcours des lois** : dépôt, commission où chaque groupe propose un amendement (atténuer, durcir,
-  clause d’évaluation) que vous acceptez ou rejetez, vote en séance au trimestre suivant (animé siège par
+  que vous dosez avec des curseurs (portée du texte, garde-fous, capital pour convaincre), vote en séance au trimestre suivant (animé siège par
   siège), Sénat, Conseil constitutionnel (censure partielle possible) ; les **autres groupes déposent leurs
-  propres textes** et vous devez prendre position (soutenir, liberté de vote, s’opposer) ; un **calendrier
+  propres textes** et vous réglez votre consigne sur un curseur (contre, liberté de vote, pour) ; un **calendrier
   parlementaire** sur cinq trimestres. *Parlement européen* : même hémicycle, familles politiques,
   Commission, et la possibilité de porter un texte au Conseil de l’Union.
 - **Énergie** (Pays › Énergie) : un vrai parc électrique par filière (nucléaire, petits réacteurs,
@@ -88,11 +88,12 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   chantiers, ce qu’elle vous reprocherait) ; réseau dessiné comme une vraie carte ; actualité repliable.
 - **Rapports de force** (Europe et monde) : un indice de puissance (marché, armée, technologie, monnaie,
   matières critiques) pour votre pays seul, l’Union, les États-Unis, la Chine et les pays émergents ; pour
-  chaque partenaire, qui a besoin de qui ; des droits de douane imposés seul (Bruxelles proteste) ou avec
-  l’Union (il faut convaincre le Conseil), avec les chances qu’il cède, riposte ou escalade ; d’autres leviers
-  (filtrage des investissements, sanctions, aide au développement, accord de défense, stocks stratégiques) ;
-  des **négociations en plusieurs tours** (fermeté ou partenariat, compromis, pression, renoncement) qui
-  font monter ou baisser votre crédibilité internationale.
+  chaque partenaire, qui a besoin de qui ; tout se règle par **curseurs**, tranchés en fin de trimestre : niveau de droits de douane
+  (seul ou avec l’Union, avec les chances qu’il cède, riposte ou escalade), effort diplomatique, filtrage des
+  investissements, sanctions, aide au développement, coopération de défense, stocks stratégiques ; et une
+  **négociation continue** : vous choisissez une demande, réglez votre ton et vos concessions, et voyez les
+  chances qu’ils acceptent ou se braquent à la fin du trimestre. Les résultats font monter ou baisser votre
+  crédibilité internationale.
 - **Budget** repensé autour du solde : le solde, sa part du PIB, la règle des 3 % et la dette ; recettes et
   dépenses côte à côte à la même échelle (l’emprunt hachuré) ; une cascade « pourquoi le solde a bougé »
   sur un an ou depuis le début du mandat ; puis le détail des mesures, la conjoncture, les prévisions, les
