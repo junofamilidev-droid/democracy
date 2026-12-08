@@ -82,6 +82,12 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   prix, et l’objectif bas carbone réglé par curseurs. Les anciennes jauges nucléaire et renouvelables ont
   disparu du plateau.
 - **Grands projets** : mis de côté pour l’instant.
+- **Prévisions électriques** : la marge d’hiver et la part bas carbone des douze prochaines années, avec vos
+  chantiers et les fermetures de réacteurs, pour anticiper ; délais de construction raccourcis (solaire neuf
+  mois, batteries six mois, éolien dix-huit mois, gaz deux ans, nucléaire huit ans).
+- **Choc énergétique** proportionné à votre exposition réelle : le pétrole des transports et du chauffage,
+  et le gaz ou le charbon de votre électricité. Le **bouclier tarifaire** agit tout de suite sur le prix payé.
+- La **loi de financement de la Sécurité sociale** est mise de côté pour l’instant.
 - **Parlement** (avant Ligne politique) : un **hémicycle vivant**, siège par siège, coloré par groupe ou par
   intention de vote sur un texte ; les **présidents de groupe** (nom, humeur, négociation, menace de censure) ;
   le **parcours des lois** : dépôt, commission où chaque groupe propose un amendement (atténuer, durcir,

@@ -2389,3 +2389,9 @@ button.lw.sel { text-align: left; font: inherit; color: var(--ink); cursor: poin
 .pw-fxl > span { display: grid; padding: 6px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); font-size: .78rem; min-width: 130px; }
 .pw-fxl > span b { font-size: .95rem; } .pw-fxl > span small { font-size: .68rem; color: var(--muted); }
 .pw-fxl > span.good b { color: var(--good); } .pw-fxl > span.bad b { color: var(--bad); }
+.fc-svg { width: 100%; height: auto; }
+.fc-zero { stroke: var(--ink); stroke-width: 1; opacity: .6; } .fc-safe { stroke: var(--good); stroke-dasharray: 4 4; opacity: .7; }
+.fc-b.good { fill: var(--good); } .fc-b.warn { fill: var(--warn); } .fc-b.bad { fill: var(--bad); }
+.fc-ax { font: 600 13px var(--font-body); fill: var(--muted); } .fc-low { font: 600 12px var(--font-data); fill: var(--c-ecologie); }
+.fc-new { font: 800 18px var(--font-display); fill: var(--accent); color: var(--accent); } .fc-shut { font: 800 13px var(--font-data); fill: var(--bad); color: var(--bad); }
+.pw-how { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); } .pw-how ul { display: grid; gap: 3px; font-size: .8rem; } .pw-how i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }

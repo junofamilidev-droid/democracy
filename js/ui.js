@@ -2424,6 +2424,22 @@
   const gwf = v => (v < 10 ? nf1.format(v) : nf0.format(v)) + ' GW';
   const sgn = (v, f) => (v >= 0 ? '+' : '−') + f(Math.abs(v));
   const qtime = q => q < 8 ? nf0.format(q * 3) + ' mois' : nf0.format(q / 4) + ' ans';
+  // prévisions : la marge d'hiver année par année, avec vos chantiers et les fermetures prévues
+  function forecastCard() {
+    const F = M.gridForecast(S, 12); if (!F.length) return '';
+    const W = 1100, H = 200, pad = 30, bw = (W - pad * 2) / F.length, lo = Math.min(-0.15, ...F.map(f => f.margin)), hi = Math.max(0.2, ...F.map(f => f.margin)), Y = v => 18 + (hi - v) / (hi - lo) * (H - 70);
+    let g = `<line x1="${pad}" x2="${W - pad}" y1="${Y(0).toFixed(1)}" y2="${Y(0).toFixed(1)}" class="fc-zero"/><line x1="${pad}" x2="${W - pad}" y1="${Y(0.05).toFixed(1)}" y2="${Y(0.05).toFixed(1)}" class="fc-safe"/><text x="${W - pad + 2}" y="${(Y(0.05) + 3).toFixed(1)}" class="fc-ax">5 %</text><text x="${W - pad + 2}" y="${(Y(0) + 3).toFixed(1)}" class="fc-ax">0</text>`;
+    F.forEach((f, i) => { const x = pad + i * bw + bw * 0.18, w = bw * 0.64, y0 = Y(0), y1 = Y(f.margin), cls = f.margin < 0 ? 'bad' : f.margin < 0.05 ? 'warn' : 'good';
+      g += `<rect x="${x.toFixed(1)}" y="${Math.min(y0, y1).toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(1, Math.abs(y1 - y0)).toFixed(1)}" rx="2" class="fc-b ${cls}"><title>${f.year} : marge ${Math.round(f.margin * 100)} %, ${Math.round(f.low * 100)} % bas carbone${f.shut ? `, ${f.shut} réacteur(s) fermé(s)` : ''}${f.news.length ? ', mise en service : ' + f.news.join(', ') : ''}</title></rect>`;
+      if (i % 2 === 0 || i === F.length - 1) g += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 18}" class="fc-ax" text-anchor="middle">${f.year}</text>`;
+      g += `<text x="${(x + w / 2).toFixed(1)}" y="${H - 2}" class="fc-low" text-anchor="middle">${Math.round(f.low * 100)}</text>`;
+      if (f.news.length) g += `<text x="${(x + w / 2).toFixed(1)}" y="${(Math.min(y0, y1) - 4).toFixed(1)}" class="fc-new" text-anchor="middle">+</text>`;
+      if (f.shut) g += `<text x="${(x + w / 2).toFixed(1)}" y="${Math.min(H - 36, Math.max(y0, y1) + 14).toFixed(1)}" class="fc-shut" text-anchor="middle">−${f.shut}</text>`; });
+    const first = F.find(f => f.margin < 0), tight = F.find(f => f.margin < 0.05);
+    const msg = first ? `<b class="bad">Coupures probables à partir de ${first.year}</b> avec vos réglages actuels : ${F.slice(0, F.indexOf(first) + 1).reduce((a, f) => a + f.shut, 0)} réacteur(s) fermeront d’ici là. Il faut de la puissance pilotable (nucléaire, gaz, hydraulique) ou des batteries, lancée à temps.` : tight ? `<b class="warn">Hiver tendu à partir de ${tight.year}.</b> Anticipez : le nucléaire demande huit ans, le gaz deux, les batteries six mois.` : `<b class="good">Pas de risque de coupure en vue sur douze ans</b> avec vos réglages.`;
+    return `<section class="eo-card eo-fc"><div class="eo-h"><h3>Les douze prochaines années</h3><p>Marge en hiver chaque année, avec vos chantiers (<b class="fc-new">+</b>), les réacteurs qui ferment (<b class="fc-shut">−</b> nombre) et la consommation qui monte. En vert sous les années : la part d’électricité bas carbone.</p></div>
+      <svg viewBox="0 0 ${W} ${H}" class="fc-svg" role="img" aria-label="Prévisions de la marge d’hiver">${g}</svg><p class="small">${msg}</p></section>`;
+  }
   function energyOverlay() {
     const G = M.gridStats(S); if (!G) return '';
     const fig = M.figures(S).find(f => f.id === 'prix_elec'), price = fig ? fig.value : G.retail, price0 = fig && fig.base != null ? fig.base : G.retail0;
@@ -2483,7 +2499,7 @@
       <p class="small muted">Mesures à voter au Parlement : <button class="link" data-action="open-policy" data-id="nucleaire">prolonger les réacteurs, plan de sobriété</button> · <button class="link" data-action="open-policy" data-id="renouvelables">simplifier l’éolien</button>.</p></section>`;
     return `<div class="ov-bg" data-action="ov-close-bg"><div class="ov" role="dialog" aria-modal="true" aria-labelledby="eo-t">
       <header class="ov-h"><div><small>Énergie · ce que vous réglez s’applique en fin de trimestre</small><h2 id="eo-t">L’électricité du pays</h2></div><button class="atl-x" data-action="ov-close" aria-label="Fermer">${I('close')}</button></header>
-      <div class="ov-b">${tiles}${alerts}<div class="eo-grid">${park}<div class="eo-side">${right}</div></div>${goal}</div></div></div>`;
+      <div class="ov-b">${tiles}${alerts}${forecastCard()}<div class="eo-grid">${park}<div class="eo-side">${right}</div></div>${goal}</div></div></div>`;
   }
   // ------------------------------------------------------------------ onglet Pays : la carte vivante
   let geoCache = null;
@@ -2956,7 +2972,13 @@
     const ranking = `<section class="panel pw-hero"><div class="pw-rank"><div class="panel-head"><h3>Qui pèse combien</h3><p>Marché (hors inflation), armée, technologie, monnaie, indépendance énergétique et en matières critiques, influence diplomatique (votre crédibilité). Les autres puissances grandissent aussi.</p></div>
         ${P.actors.map(a => `<div class="pw-row ${a.me ? 'me' : ''}"><span class="pw-n"><b>${esc(a.name)}</b>${a.me ? '<small>seul</small>' : a.id === 'union' ? '<small>les 27 ensemble</small>' : ''}</span>
           <span class="pw-bar">${PW_PART.map(([k]) => { const v = 100 * P.W[k] * Math.min(1.2, a.c[k] || 0); return `<i class="p-${k}" style="width:${(v / max * 100).toFixed(1)}%" title="${esc(PW_PART.find(x => x[0] === k)[1])} : ${nf0.format(v)}"></i>`; }).join('')}</span><b class="num">${a.idx}</b></div>`).join('')}
-        <div class="pw-leg">${PW_PART.map(([k, l]) => `<span><i class="p-${k}"></i>${l}</span>`).join('')}</div></div>
+        <div class="pw-leg">${PW_PART.map(([k, l]) => `<span><i class="p-${k}"></i>${l}</span>`).join('')}</div>
+        <div class="pw-how"><div class="label">Comment peser plus lourd</div><ul class="clean">
+          <li><i class="p-military"></i><b>Armée</b> : le budget de la défense (fiche Défense)</li>
+          <li><i class="p-tech"></i><b>Technologie</b> : la course à l’IA (recherche, universités, numérique)</li>
+          <li><i class="p-critical"></i><b>Indépendance</b> : une électricité bas carbone et des stocks stratégiques</li>
+          <li><i class="p-influence"></i><b>Influence</b> : votre crédibilité (rapports de force gagnés) et vos relations</li>
+          <li><i class="p-market"></i><b>L’Union</b> : sa cohésion (voter avec vos partenaires, tenir parole) multiplie votre poids</li></ul></div></div>
       <div class="pw-side"><div class="pw-cred ${credW[1]}"><small>Votre crédibilité internationale</small><b>${nf0.format(P.cred * 100)}</b><em>${credW[0]}</em><span class="pw-cbar"><i style="width:${(P.cred * 100).toFixed(0)}%"></i></span><p>Chaque rapport de force gagné la renforce, chaque recul l’érode. Elle pèse dans toutes vos négociations.</p></div>
         ${P.inEU ? `<div class="pw-eu">${I('globe')}<span><b>Dans l’Union, la politique commerciale est européenne.</b> Seul, vous pesez ${P.actors[0].idx} ; avec les Vingt-Sept, ${P.actors[1].idx}. Agir seul fâche Bruxelles ; agir ensemble exige de convaincre le Conseil (aujourd’hui ${nf0.format(P.partners[0].euOk * 100)} % de chances qu’il vous suive).</span></div>` : ''}
         ${P.last ? `<div class="pw-last ${P.last.res === 'lose' ? 'bad' : 'good'}"><small>Dernière négociation</small><b>${esc(M.POW[P.last.pid].name)} : ${P.last.res === 'win' ? 'gagnée' : P.last.res === 'deal' ? 'compromis' : 'perdue'}</b></div>` : ''}</div></section>`;
