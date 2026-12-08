@@ -215,6 +215,7 @@
     { const v = Object.entries((s.pw && s.pw.app) || {}).reduce((a, [pid, x]) => a + (PW_ACT[pid] ? 0.6 * x.tariff * 0.6 * (((CUR && CUR.imp) || 0.33) * GDP0 * scale) * PW_ACT[pid].imp : 0), 0); if (v > 0.05) { revenue += v; lines.revenue.push({ id: '_tarifs', name: 'Droits de douane ciblés', value: v }); } }
     { const v = s.pw ? pwMoney(s) : 0; if (v > 0.05) { spending += v; lines.spending.push({ id: '_pw', name: 'Diplomatie : aide, défense, stocks', value: v }); } }
     { const v = gridSpend(s); if (v > 0.05) { spending += v; lines.spending.push({ id: '_energie', name: 'Chantiers électriques (part publique)', value: v }); } }
+    { const v = gridShieldCost(s); if (v > 0.05) { spending += v; lines.spending.push({ id: '_bouclier', name: 'Bouclier tarifaire sur l’électricité', value: v }); } }
     natLawsActive(s).forEach(P => { if (!P.money) return; const v = P.money * scale * ((s.natLawK || {})[P.id] ?? 1); if (v > 0) { revenue += v; lines.revenue.push({ id: '_law_' + P.id, name: P.name, value: v }); } else { spending -= v; lines.spending.push({ id: '_law_' + P.id, name: P.name, value: -v }); } });
     euLawsActive(s).forEach(P => { if (!P.money) return; const v = P.money * scale * euK(s, P.id); if (v > 0) { revenue += v; lines.revenue.push({ id: '_eu_' + P.id, name: 'Union : ' + P.name, value: v }); } else { spending -= v; lines.spending.push({ id: '_eu_' + P.id, name: 'Union : ' + P.name, value: -v }); } });
     { const bs = s.builds ? buildSpend(s) : 0; if (bs > 0.05) { spending += bs; lines.spending.push({ id: '_builds', name: 'Chantiers lancés sur la carte', value: bs }); } }
@@ -1133,9 +1134,9 @@
     s.rel = Object.fromEntries(POWERS.map(p => [p.id, clamp(0.6 + 0.35 * similarity(p.ideo, pty(s, s.partyId).ideo) - (hasTrait(s, 'isolated') ? 0.15 : 0), 0.1, 0.95)]));
     s.relTrade0 = tradeRel(s);
   }
-  function relTurn(s) {
+  function relTarget(s, p) {
     const pos = govPosition(s);
-    POWERS.forEach(p => {
+    {
       let t = 0.55 + 0.35 * similarity(p.ideo, pos) - (hasTrait(s, 'isolated') ? 0.15 : 0);
       if (p.id === 'union') t += -0.25 * s.pol.protectionnisme + 0.1 * s.pol.taxe_carbone + 0.08 * s.pol.renouvelables - (s.debt / s.gdp > 1.3 ? 0.1 : 0);
       if (p.id === 'atlantique') t -= 0.2 * s.pol.protectionnisme;
@@ -1148,6 +1149,12 @@
       });
       if ((s.retal || []).some(x => x.power === p.id)) t -= 0.1;
       if (PW_ACT[p.id]) t += pwRelOffset(s, p.id);
+      return clamp(t, 0.05, 0.95);
+    }
+  }
+  function relTurn(s) {
+    POWERS.forEach(p => {
+      const t = relTarget(s, p);
       s.rel[p.id] = clamp(s.rel[p.id] + (clamp(t, 0.05, 0.95) - s.rel[p.id]) * 0.08, 0, 1);
     });
   }
@@ -1566,15 +1573,24 @@
     const what = [Math.abs(to - b.from) > 1e-9 ? `${p.u[4].toLowerCase()} ${fmtPol(b.id, b.from)} → ${fmtPol(b.id, to)}` : '', ...levCh.map(x => `${LEV[x.id].name.toLowerCase()} ${fmtLev(x.id, x.from)} → ${fmtLev(x.id, x.to)}`)].filter(Boolean).join(', ');
     const how = b.force ? 'adoptée sans vote, en passant en force' : info.stage === 'cmp' ? 'adoptée dans la version de compromis du Sénat' : info.stage === 'dernier' ? `adoptée en lecture définitive par l’Assemblée (${info.yes} voix)` : `adoptée par ${info.yes} voix à l’Assemblée${info.senYes != null ? ` et ${info.senYes} au Sénat` : ''}`;
     log(s, 'vote-ok', `${p.name} (${what || 'rien ne change'}) : ${how}.`);
-    report.votes.push({ id: b.id, name: p.name, from: b.from, to, passed: true, yes: info.yes, senYes: info.senYes, force: b.force, stage: info.stage, amended: (b.amends || []).some(a => a.state === 'ok'), censored: censored.length ? censored : null,
+    report.votes.push({ rows: !b.force && info.yes != null && b._sup ? splitRows(b._sup, info.yes) : null, id: b.id, name: p.name, from: b.from, to, passed: true, yes: info.yes, senYes: info.senYes, force: b.force, stage: info.stage, amended: (b.amends || []).some(a => a.state === 'ok'), censored: censored.length ? censored : null,
       levers: levCh.map(x => ({ id: x.id, name: LEV[x.id].name, from: x.from, to: x.to })) });
+  }
+  // la répartition d'un vote groupe par groupe, cohérente avec le total
+  function splitRows(sup, yes) {
+    const exp = sup.factions.map(f => f.seats * f.p), tot = exp.reduce((a, b) => a + b, 0) || 1;
+    const rows = sup.factions.map((f, i) => ({ id: f.id, name: f.name, short: f.short, color: f.color, seats: f.seats, role: f.role, yes: Math.min(f.seats, Math.floor(exp[i] / tot * yes)) }));
+    let left = yes - rows.reduce((a, r) => a + r.yes, 0);
+    rows.map((r, i) => ({ r, room: r.seats - r.yes, w: exp[i] })).sort((a, b) => b.w - a.w).forEach(x => { const k = Math.min(left, x.room); x.r.yes += k; left -= k; });
+    rows.forEach(r => { r.no = r.seats - r.yes; });
+    return rows;
   }
   function failBill(s, b, report, yes, why) {
     const p = POL[b.id];
     s.stats.billsFailed++;
     s.loyalty = clamp(s.loyalty - 0.02, 0, 1);
     log(s, 'vote-ko', `${p.name} : texte rejeté ${why} (${yes} voix sur ${SEATS}).`);
-    report.votes.push({ id: b.id, name: p.name, from: b.from, to: b.to, passed: false, yes, levers: levChanges(s, b.levers).map(x => ({ id: x.id, name: LEV[x.id].name, from: x.from, to: x.to })) });
+    report.votes.push({ rows: b._sup ? splitRows(b._sup, yes) : null, id: b.id, name: p.name, from: b.from, to: b.to, passed: false, yes, levers: levChanges(s, b.levers).map(x => ({ id: x.id, name: LEV[x.id].name, from: x.from, to: x.to })) });
   }
   function resolveBills(s, report) {
     const later = [];
@@ -1583,14 +1599,14 @@
       if (b.stage === 'cmp') {
         if (b.choice === 'cmp') { applyBill(s, b, b.cmp, report, { stage: 'cmp', mineA: 0 }); return; }
         const v = billEff(s, b);
-        const sup = billSupport(s, b.id, v.to, { levers: v.levers, negotiate: b.negotiate, amends: b.amends });
+        const sup = billSupport(s, b.id, v.to, { levers: v.levers, negotiate: b.negotiate, amends: b.amends }); b._sup = sup;
         const yes = Math.round(clamp(sup.yes + gauss(s) * sup.sd, 0, SEATS));
         if (yes >= MAJORITY) applyBill(s, b, v, report, { yes, stage: 'dernier', mineA: sup.factions.find(f => f.role === 'gouvernement').a });
         else failBill(s, b, report, yes, 'en lecture définitive');
         return;
       }
       const v = billEff(s, b);
-      const sup = billSupport(s, b.id, v.to, { levers: v.levers, negotiate: b.negotiate, amends: b.amends });
+      const sup = billSupport(s, b.id, v.to, { levers: v.levers, negotiate: b.negotiate, amends: b.amends }); b._sup = sup;
       const mineA = sup.factions.find(f => f.role === 'gouvernement').a;
       let yes = null;
       if (b.force) {
@@ -2839,7 +2855,7 @@
     const M_ = s.macro || {};
     return [['Impôt sur les sociétés', -0.8 * pe(s, 'impot_societes')], ['Prix de l’énergie', -(4 * (M_.energy || 0) + 0.6 * Math.max(0, -dI(s, 'energie')))], ['Compétitivité', 1.2 * dI(s, 'competitivite')],
       ['Infrastructures', 0.5 * dI(s, 'infrastructures')], ['Main-d’œuvre formée', 0.5 * dI(s, 'education') - 1.5 * avgShortage(s)], ['Stabilité politique', 0.4 * dI(s, 'confiance') - 0.1 * (s.crisis ? clamp(s.crisis.level, 0, 1) : 0)],
-      ['Droit du travail', -0.3 * pe(s, 'droit_travail')], ['Droits de douane (produire sur place pour vendre ici)', 0.25 * pe(s, 'protectionnisme')], ['Note souveraine', -0.03 * Math.max(0, (M_.rating || 0) - (M_.rating0 ?? 0))]]
+      ['Droit du travail', -0.3 * pe(s, 'droit_travail')], ['Droits de douane (produire sur place pour vendre ici)', 0.25 * pe(s, 'protectionnisme')], ['Filtrage des investissements étrangers', s.pw && s.pw.set ? -0.05 * Object.entries(s.pw.set).reduce((a, [pid_, x]) => a + x.invest * (PW_ACT[pid_] ? PW_ACT[pid_].imp * 3 : 0), 0) : 0], ['Note souveraine', -0.03 * Math.max(0, (M_.rating || 0) - (M_.rating0 ?? 0))]]
       .filter(p => Math.abs(p[1]) > 0.003).map(([label, value]) => ({ label, value }));
   }
   function attractiveness(s) { return clamp(0.55 + attractParts(s).reduce((a, p) => a + p.value, 0), 0, 1); }
@@ -2909,7 +2925,8 @@
       if (s.turn - f.cd < 4) return;
       if (f.stage === 'startup') {
         if (f.down >= 2) { f.dead = s.turn; news(f, 'bad', 'fait faillite : la jeune pousse n’a pas trouvé ses clients ni ses financements.'); return; }
-        if (f.up >= 3 && fin < 0.42 && rand(s) < 0.3) { const o = pickWeighted(s, [['atlantique', 0.6], ['orient', 0.2], ['union', 0.2]]); f.stage = 'foreign'; f.origin = o; f.cd = s.turn; fx(`${f.name} rachetée`, { innovation: -0.006 }, 8);
+        const flt = pid_ => (s.pw && s.pw.set && s.pw.set[pid_] ? s.pw.set[pid_].invest : 0);
+        if (f.up >= 3 && fin < 0.42 && rand(s) < 0.3 * (1 - 0.8 * (0.6 * flt('atlantique') + 0.2 * flt('orient')) - 0.2 * 0)) { const o = pickWeighted(s, [['atlantique', 0.6 * (1 - 0.9 * flt('atlantique'))], ['orient', 0.2 * (1 - 0.9 * flt('orient'))], ['union', 0.2]]); f.stage = 'foreign'; f.origin = o; f.cd = s.turn; fx(`${f.name} rachetée`, { innovation: -0.006 }, 8);
           news(f, 'bad', `prometteuse mais à court de financement, elle est rachetée par un géant de ${POW[o].name}.`, true); return; }
         if (f.up >= 4 && fin >= 0.42 && f.jobs < 1.5) { f.jobs *= 1.6; f.cd = s.turn; f.up = 0; news(f, 'good', `lève des centaines de millions d’euros et accélère son développement.`); }
         if (f.jobs >= 1.5) { f.stage = 'eti'; f.cd = s.turn; news(f, 'good', 'n’est plus une jeune pousse : elle devient une entreprise en croissance.', true); }
@@ -3356,11 +3373,11 @@
 
   // --------------------------------------------------------------------------- rapports de force : qui peut imposer quoi à qui
   // la puissance d'un acteur : son marché, son armée, sa technologie, sa monnaie, ses matières critiques
-  const PW_W = { market: 0.35, military: 0.2, tech: 0.15, money: 0.1, critical: 0.2 };
+  const PW_W = { market: 0.3, military: 0.2, tech: 0.15, money: 0.1, critical: 0.15, influence: 0.1 };
   const PW_ACT = {
-    atlantique: { gdp: 26000, military: 1, tech: 1, money: 1, critical: 0.5, imp: 0.12, needs: 'Ils vous achètent avions, luxe et vins ; vous leur achetez gaz liquéfié, logiciels et armes.', crit: 'Gaz liquéfié, puces, logiciels' },
-    orient: { gdp: 17500, military: 0.7, tech: 0.75, money: 0.4, critical: 0.95, imp: 0.2, needs: 'Ils vous achètent avions et cosmétiques ; vous leur achetez batteries, panneaux solaires, électronique.', crit: 'Terres rares, batteries, panneaux solaires' },
-    sud: { gdp: 9000, military: 0.35, tech: 0.25, money: 0.2, critical: 0.6, imp: 0.13, needs: 'Ils vous achètent équipements et céréales ; vous leur achetez pétrole, gaz et matières premières.', crit: 'Pétrole, gaz, minerais' }
+    atlantique: { wid: 'usa', influence: 0.9, gdp: 26000, military: 1, tech: 1, money: 1, critical: 0.5, imp: 0.12, needs: 'Ils vous achètent avions, luxe et vins ; vous leur achetez gaz liquéfié, logiciels et armes.', crit: 'Gaz liquéfié, puces, logiciels' },
+    orient: { wid: 'chine', influence: 0.7, gdp: 17500, military: 0.7, tech: 0.75, money: 0.4, critical: 0.95, imp: 0.2, needs: 'Ils vous achètent avions et cosmétiques ; vous leur achetez batteries, panneaux solaires, électronique.', crit: 'Terres rares, batteries, panneaux solaires' },
+    sud: { influence: 0.4, gdp: 9000, military: 0.35, tech: 0.25, money: 0.2, critical: 0.6, imp: 0.13, needs: 'Ils vous achètent équipements et céréales ; vous leur achetez pétrole, gaz et matières premières.', crit: 'Pétrole, gaz, minerais' }
   };
   const EU_GDP = 17500;
   function pwInit(s) { if (!s.pw) s.pw = { cred: 0.5, nego: null, tariffs: {}, measures: [], hist: [], set: {}, app: {} }; s.pw.set = s.pw.set || {}; s.pw.app = s.pw.app || {}; Object.keys(PW_ACT).forEach(pid => { s.pw.set[pid] = s.pw.set[pid] || { tariff: 0, via: 'nation', invest: 0, sanc: 0, aid: 0, def: 0, stock: 0, dipl: 0, goal: null, firm: 0.5, conc: 0.3 }; s.pw.app[pid] = s.pw.app[pid] || { tariff: 0, via: 'nation' }; }); }
@@ -3423,28 +3440,33 @@
     Object.keys(PW_ACT).forEach(pid => { const st = s.pw.set[pid].stock; if (st > 0) s.pw.measures.push({ pid, id: 'stocks_cur', at: s.turn, dep: st / 24 }); });
   }
   // la puissance de votre pays, seul, ou adossé à l'Union
+  // les économies du monde grandissent ; la vôtre se compte hors inflation
+  function pwWorldGrowth(s) { const R_ = s.world ? worldRanking(s).filter(r => !r.me) : []; return R_.length ? R_.reduce((a, r) => a + r.gdp / r.base, 0) / R_.length : 1; }
+  function pwGdp(s, pid) { const A = PW_ACT[pid]; if (A.wid && s.world && s.world[A.wid]) return s.world[A.wid]; return A.gdp * pwWorldGrowth(s); }
   function pwSelf(s, withEU) {
-    const st = s.indStart || {}, nucl = (CUR || COUNTRY.france).id === 'france' ? 0.35 : 0.12;
-    const ai = aiStats(s).me.v / 100;
-    const me = { market: s.gdp / 26000, military: clamp(0.12 + 6 * defensePct(s) + nucl, 0, 1), tech: clamp(0.6 * ai, 0, 1), money: withEU ? 0.6 : 0.25, critical: 0.15 + (s.grid ? 0.2 * clamp(gridState(s).low, 0, 1) : 0) };
+    const nucl = (CUR || COUNTRY.france).id === 'france' ? 0.35 : 0.12, ai = aiStats(s).me.v / 100, myReal = s.gdp / (s.pLvl || 1), us = pwGdp(s, 'atlantique');
+    const stocks = s.pw && s.pw.set ? Object.values(s.pw.set).reduce((a, x) => a + x.stock, 0) / 36 : 0;
+    const me = { market: myReal / us, military: clamp(0.12 + 6 * defensePct(s) + nucl, 0, 1), tech: clamp(0.6 * ai, 0, 1), money: s.eu ? 0.25 : 0.2, critical: clamp(0.12 + 0.2 * (s.grid ? gridState(s).low : 0.5) + 0.15 * stocks, 0, 1), influence: clamp(0.15 + 0.6 * (s.pw ? s.pw.cred : 0.5) + 0.15 * ((s.rel ? Object.values(s.rel).reduce((a, b, _, arr) => a + b / arr.length, 0) : 0.5) - 0.5), 0, 1) };
     if (!withEU) return me;
-    // l'Union : son marché entier, mais une seule voix seulement si les Vingt-Sept la suivent
-    return { market: EU_GDP / 26000, military: 0.45, tech: 0.5, money: 0.6, critical: 0.3 };
+    // l'Union : vous plus les vingt-six autres ; sa voix porte d'autant plus qu'elle est unie
+    const E = s.eu, coh = E ? Object.values(E.blocRel || {}).reduce((a, b, _, arr) => a + b / arr.length, 0) : 0.5;
+    const others = (EU_GDP - (s.gdp0 || s.gdp)) * pwWorldGrowth(s);
+    return { market: (others + myReal) / us, military: clamp(0.38 + 0.4 * (me.military - 0.5), 0, 1), tech: 0.5 + 0.2 * (me.tech - 0.18), money: 0.6, critical: 0.3, influence: clamp(0.35 + 0.5 * coh + 0.15 * (s.rel ? s.rel.union - 0.5 : 0), 0, 1) };
   }
   function pwIndex(c) { return Math.round(100 * Object.entries(PW_W).reduce((a, [k, w]) => a + w * Math.min(1.2, c[k] || 0), 0)); }
-  function pwOf(pid) { const A = PW_ACT[pid]; return { market: A.gdp / 26000, military: A.military, tech: A.tech, money: A.money, critical: A.critical }; }
+  function pwOf(pid, s) { const A = PW_ACT[pid], us = s ? pwGdp(s, 'atlantique') : 26000; return { market: (s ? pwGdp(s, pid) : A.gdp) / us, military: A.military, tech: A.tech, money: A.money, critical: A.critical, influence: A.influence }; }
   // qui a besoin de qui : ce que chacun perdrait en cas de rupture, rapporté à sa taille
   function pwDep(s, pid) {
     const t = tradeStats(s), A = PW_ACT[pid], share = powerShare(pid) / POWERS.reduce((a, q) => a + powerShare(q.id), 0);
     const sell = t.exports * share, buy = t.imports * A.imp;
     const cut = (s.pw ? s.pw.measures : []).filter(m => m.pid === pid && m.dep).reduce((a, m) => a + m.dep, 0);
     const mine = ((sell / s.gdp) + 0.6 * A.critical * A.imp) * (1 - clamp(cut, 0, 0.5)); // ce que vous perdriez
-    const theirs = buy / (A.gdp * 1.1); // ce qu'ils perdraient (en part de leur économie)
+    const theirs = buy / (pwGdp(s, pid) * 1.1); // ce qu'ils perdraient (en part de leur économie)
     return { sell, buy, mine, theirs };
   }
   // le rapport de force pour une mesure : national ou européen
   function pwLeverage(s, pid, via) {
-    const me = pwIndex(pwSelf(s, via === 'ue')), them = pwIndex(pwOf(pid)), D = pwDep(s, pid);
+    const me = pwIndex(pwSelf(s, via === 'ue')), them = pwIndex(pwOf(pid, s)), D = pwDep(s, pid);
     const depRatio = via === 'ue' ? clamp((D.theirs * 9) / Math.max(0.005, D.mine * 0.35), 0.2, 2) : clamp((D.theirs * 1.2) / Math.max(0.005, D.mine), 0.1, 3);
     const L = (me / them) * Math.sqrt(depRatio) * (0.75 + 0.5 * (s.pw ? s.pw.cred : 0.5)) * (0.8 + 0.4 * (s.rel ? 1 - s.rel[pid] : 0.5));
     return { me, them, L, D };
@@ -3562,11 +3584,11 @@
   function powerStats(s) {
     pwInit(s);
     const meC = pwSelf(s, false), euC = pwSelf(s, true);
-    const actors = [{ id: 'moi', name: countryName(), c: meC, me: true }, { id: 'union', name: 'L’Union européenne', c: euC }, ...Object.keys(PW_ACT).map(pid => ({ id: pid, name: POW[pid].name, c: pwOf(pid) }))].map(a => ({ ...a, idx: pwIndex(a.c) }));
+    const actors = [{ id: 'moi', name: countryName(), c: meC, me: true }, { id: 'union', name: 'L’Union européenne', c: euC }, ...Object.keys(PW_ACT).map(pid => ({ id: pid, name: POW[pid].name, c: pwOf(pid, s) }))].map(a => ({ ...a, idx: pwIndex(a.c) }));
     const partners = Object.keys(PW_ACT).map(pid => {
       const A = PW_ACT[pid], D = pwDep(s, pid), nat = pwOdds(s, pid, 'nation'), ue = pwOdds(s, pid, 'ue');
       return { id: pid, name: POW[pid].name, A, D, rel: s.rel[pid], nat, ue, euOk: pwEUok(s), tariff: s.pw.tariffs[pid] || null, retal: (s.retal || []).filter(x => x.power === pid).map(x => TS_NAME[x.sector]),
-        set: s.pw.set[pid], app: s.pw.app[pid], accept: pwAccept(s, pid), brk: pwBreak(s, pid), oddsSet: pwOdds(s, pid, s.pw.set[pid].via, Math.max(0.05, s.pw.set[pid].tariff)), ask: PW_ASK[pid],
+        relT: relTarget(s, POW[pid]), credD: 0.004 * s.pw.set[pid].sanc + 0.003 * s.pw.set[pid].def, filt: { takeover: 0.8 * PW_ACT[pid].imp * 0 + 0.9 * s.pw.set[pid].invest, attract: -0.05 * s.pw.set[pid].invest * PW_ACT[pid].imp * 3 }, tariffFx: { imp: 0.4 * s.pw.app[pid].tariff * (((CUR && CUR.imp) || 0.33) * GDP0 * s.gdp / GDP0) * PW_ACT[pid].imp, rev: 0.6 * s.pw.app[pid].tariff * 0.6 * (((CUR && CUR.imp) || 0.33) * GDP0 * s.gdp / GDP0) * PW_ACT[pid].imp }, set: s.pw.set[pid], app: s.pw.app[pid], accept: pwAccept(s, pid), brk: pwBreak(s, pid), oddsSet: pwOdds(s, pid, s.pw.set[pid].via, Math.max(0.05, s.pw.set[pid].tariff)), ask: PW_ASK[pid],
         goals: Object.entries(PW_GOALS).filter(([, G]) => G.ok(s, pid)).map(([id, G]) => ({ id, name: G.name, give: G.give })), levers: PW_LEVERS.filter(L => L.for.includes(pid)).map(L => ({ ...L, used: s.pw.measures.some(m => m.pid === pid && m.id === L.id && s.turn - m.at < 8) })) };
     });
     return { actors, partners, cred: s.pw.cred, nego: s.pw.nego, last: s.pw.last, hist: s.pw.hist.slice(0, 8), W: PW_W, inEU: !!s.eu, capCost: pwCapCost(s), money: pwMoney(s) };
@@ -4278,6 +4300,42 @@
     log(s, 'info', `Énergie : fermeture des centrales à charbon programmée (${nfx(c)} GW) d’ici un an. Indemnisation des exploitants et reconversion des salariés.`);
     return { ok: true };
   }
+  // les curseurs du parc : la puissance visée par filière ; le jeu lance ou arrête les chantiers en fin de trimestre
+  const CLOSABLE = ['coal', 'gaz', 'nuc', 'bio'];
+  function gridPlanned(s, t) { return gridCap(s, t) + (s.grid.builds || []).filter(b => b.state === 'run' && b.tech === t).reduce((a, b) => a + b.gw, 0); }
+  function gridRange(s, t) {
+    const T = TECH[t], cap = gridCap(s, t), plan = gridPlanned(s, t);
+    const min = CLOSABLE.includes(t) ? 0 : cap, max = T.q ? Math.max(plan, cap + T.unit * T.max * 2) : cap;
+    return { min: Math.floor(min * 10) / 10, max: Math.ceil(max * 10) / 10, step: T.unit >= 1 ? T.unit / 2 : T.unit, cap, plan };
+  }
+  function gridSetTarget(s, t, v) {
+    if (!s.grid || !TECH[t]) return { ok: false };
+    const R_ = gridRange(s, t); (s.grid.target = s.grid.target || {})[t] = clamp(+v, R_.min, R_.max);
+    return { ok: true };
+  }
+  function gridSetShield(s, v) { if (!s.grid) return { ok: false }; s.grid.shield = clamp(+v, 0, 40); return { ok: true }; }
+  function gridApplyTargets(s) {
+    const g = s.grid, tg = g.target || {};
+    Object.keys(tg).forEach(t => {
+      const T = TECH[t]; let plan = gridPlanned(s, t), gap = tg[t] - plan;
+      if (gap > 0.25 * T.unit && T.q) {
+        const n = Math.min(Math.ceil(gap / T.unit - 0.25), T.max - gridRunning(s, t));
+        if (n > 0) gridBuild(s, t, n);
+      } else if (gap < -0.25 * T.unit) {
+        // d'abord abandonner les chantiers les plus récents, puis fermer des centrales
+        const run = (g.builds || []).filter(b => b.state === 'run' && b.tech === t).sort((a, b) => b.start - a.start);
+        for (const b of run) { if (gridPlanned(s, t) - b.gw < tg[t] - 0.25 * T.unit) break; b.state = 'cancel'; log(s, 'info', `Énergie : chantier abandonné (${T.name}).`); }
+        const cap = gridCap(s, t), over = cap - tg[t];
+        if (over > 0.25 * T.unit && CLOSABLE.includes(t)) {
+          if (t === 'nuc' && s.phys && physCfg().fleet) { const u = nucUnitGW(), k = Math.round(over / u); s.phys.fleet.filter(r => !r.off).sort((a, b) => b.age - a.age).slice(0, k).forEach(r => { r.off = true; }); s.phys.closed = (s.phys.closed || 0) + k; s.moodTemp.ecologistes = (s.moodTemp.ecologistes || 0) + 0.02 * k; s.moodTemp.ouvriers = (s.moodTemp.ouvriers || 0) - 0.01 * k; }
+          else g.closed[t] = (g.closed[t] || 0) + over;
+          s.debt += 0.3 * over * (s.gdp / (s.gdp0 || s.gdp));
+          if (t === 'coal') { s.moodTemp.ecologistes = (s.moodTemp.ecologistes || 0) + 0.03; s.moodTemp.ouvriers = (s.moodTemp.ouvriers || 0) - 0.02; }
+          log(s, 'info', `Énergie : fermeture de ${nfx(over)} GW (${T.name}). Indemnisation des exploitants.`);
+        }
+      }
+    });
+  }
   function gridSetGoal(s, share, year) { s.grid.goal = { share: clamp(share, 0.3, 1), year: clamp(year, START_YEAR + 3, START_YEAR + 25) }; return { ok: true }; }
   // ce qu'il faut construire pour atteindre l'objectif : la projection tient compte des fermetures et des chantiers en cours
   function gridPlan(s) {
@@ -4299,6 +4357,7 @@
   }
   function gridTurn(s, report) {
     const g = s.grid; if (!g) return;
+    if (!s.forecast) gridApplyTargets(s);
     (g.builds || []).forEach(b => {
       if (b.state !== 'run') return;
       b.prog += 1 / b.q;
@@ -4314,6 +4373,7 @@
   }
   // le budget : la part publique des chantiers, étalée sur leur durée
   function gridSpend(s) { return s.grid ? (s.grid.builds || []).filter(b => b.state === 'run').reduce((a, b) => a + b.cost * b.state0 / (b.q / 4), 0) : 0; }
+  function gridShieldCost(s) { return s.grid && s.grid.shield ? gridState(s).D * s.grid.shield / 1000 * (s.gdp / (s.gdp0 || s.gdp)) : 0; }
   // trois alertes, pas plus
   function gridAlerts(s) {
     const g = s.grid; if (!g) return [];
@@ -4328,7 +4388,7 @@
     const G = gridState(s);
     return { ...G, techs: TECH_ORDER.map(t => ({ id: t, ...TECH[t], capNow: G.cap[t], twh: G.gen[t] || 0, cost: G.costs[t], cf: techCf(s, t), running: gridRunning(s, t), buildable: !!TECH[t].q })),
       builds: (g.builds || []).filter(b => b.state === 'run').map(b => ({ ...b, T: TECH[b.tech], left: Math.max(0, Math.ceil((1 - b.prog) * b.q)) })), done: (g.builds || []).filter(b => b.state === 'done'),
-      goal: g.goal, plan: gridPlan(s), alerts: gridAlerts(s), cost0: g.cost0, margin0: g.margin0, co20: g.co20, low0: g.low0, D0: g.D0, spend: gridSpend(s), coalOff: g.coalOff, icap: gridCfg().icap, ets: ets(s) };
+      goal: g.goal, plan: gridPlan(s), alerts: gridAlerts(s), shield: g.shield || 0, shieldCost: gridShieldCost(s), retail: G.cost + 45 - (g.shield || 0), retail0: g.cost0 + 45, ranges: Object.fromEntries(TECH_ORDER.map(t => [t, { ...gridRange(s, t), target: (g.target || {})[t] ?? gridPlanned(s, t) }])), cost0: g.cost0, margin0: g.margin0, co20: g.co20, low0: g.low0, D0: g.D0, spend: gridSpend(s), coalOff: g.coalOff, icap: gridCfg().icap, ets: ets(s) };
   }
   function physCfg() { return PHYS[(CUR || COUNTRY.france).id] || PHYS.france; }
   function physInit(s) {
@@ -4392,7 +4452,7 @@
     return firm - peak * (0.95 - 0.15 * ren);
   }
   function powerPrice(s) {
-    if (s.grid) { const G = gridState(s), tot = Math.max(1, G.prodTot + G.imp + G.uns); return { value: G.cost, parts: [...TECH_ORDER.filter(x => (G.gen[x] || 0) > 0.5).map(x => [TECH[x].short, G.gen[x] * G.costs[x] / tot]), ['Importations', (G.imp * G.impP + G.uns * 260) / tot]] }; }
+    if (s.grid) { const G = gridState(s), tot = Math.max(1, G.prodTot + G.imp + G.uns); return { value: G.cost - (s.grid.shield || 0), parts: [...TECH_ORDER.filter(x => (G.gen[x] || 0) > 0.5).map(x => [TECH[x].short, G.gen[x] * G.costs[x] / tot]), ['Importations', (G.imp * G.impP + G.uns * 260) / tot]] }; }
     const P = s.phys, nuc = s.eff.nucleaire, ren = s.eff.renouvelables, need = Math.max(0, 1 - nuc - ren);
     const gasP = (105 + 2200 * ((s.macro && s.macro.energy) || 0)) * gasMult(s) + 0.6 * ((s.pol.taxe_carbone ?? 0.3) * 100);
     const short = P ? Math.max(0, need - P.gasCap) : 0;
@@ -4622,7 +4682,10 @@
   function geoOf() { return GEO[(CUR || COUNTRY.france).id] || GEO.france; }
   function geoCity(id) { return geoOf().cities.find(c => c.id === id); }
   // les grands projets déjà lancés au début du mandat (avec leurs retards et leurs surcoûts)
+  // les grands projets sont mis de côté pour l'instant : trop lourds à gérer
+  const GP_ON = false;
   function geoLegacyInit(s) {
+    if (!GP_ON) return;
     (geoOf().legacy || []).forEach(L => {
       if (!GP[L.id] || (s.projects || []).some(p => p.id === L.id)) return;
       (s.projects = s.projects || []).push({ id: L.id, state: 'run', variant: 0, need0: projectNeed(s, L.id).need, at: -12, until: 0, prog: L.prog, overrun: L.overrun, delays: L.delays, funding: 'etat', start: -12, legacy: true, pace: L.pace || 1 });
@@ -5092,7 +5155,7 @@
   }
   function territoryStats(s) {
     const G = geoOf();
-    const proj = Object.entries(G.projects || {}).filter(([id]) => GP[id]).map(([id, geo]) => { const p = projectActive(s, id); return { id, geo, name: GP[id].name, host: GP[id].host, state: p ? p.state : null, prog: p ? p.prog || 0 : 0, legacy: p && p.legacy, delays: p ? p.delays : 0, overrun: p ? p.overrun : 1 }; });
+    const proj = Object.entries(GP_ON ? G.projects || {} : {}).filter(([id]) => GP[id]).map(([id, geo]) => { const p = projectActive(s, id); return { id, geo, name: GP[id].name, host: GP[id].host, state: p ? p.state : null, prog: p ? p.prog || 0 : 0, legacy: p && p.legacy, delays: p ? p.delays : 0, overrun: p ? p.overrun : 1 }; });
     return { G, net: s.net, freight: s.exp0 ? freightStats(s) : null, mig: internalMigration(s), invest: investStats(s), cong: congestion(s), cong0: s.cong0 ?? null, proj, ev: (s.mapEv || []).slice(0, 25), elec: s.nb ? elecFlows(s) : null, firms: firmStats(s) };
   }
 
@@ -5251,7 +5314,7 @@
     const rows = euMembers(s).map(m => {
       if (m.me) return { ...m, p: stance === 'pour' ? 1 : 0, lean: null };
       const lean = euLean(P, m);
-      const z = 7 * similarity(P.axis, m.ideo) + 2 * (m.rel - 0.5) * dir + (lobby ? 1.2 * dir : 0) + 0.35 * Math.sqrt((s.euCouncil && s.euCouncil.boost) || 0) * dir + 0.5 * m.favor * dir + (mode === 'amend' ? 0.9 : 0) + (mode === 'optout' ? -0.3 : 0);
+      const z = 7 * similarity(P.axis, m.ideo) + 2 * (m.rel - 0.5) * dir + (lobby === true ? 1.2 : 0.5 * Math.sqrt(+lobby || 0)) * dir + 0.35 * Math.sqrt((s.euCouncil && s.euCouncil.boost) || 0) * dir + 0.5 * m.favor * dir + (mode === 'amend' ? 0.9 : 0) + (mode === 'optout' ? -0.3 : 0);
       let p = sigmoid(z);
       const pact = dir && asked.includes(m.id) && euPactOk(s, m);
       if (pact) p = dir > 0 ? Math.max(p, 0.92) : Math.min(p, 0.08);
@@ -5266,19 +5329,20 @@
   }
   function euDecide(s, stance, lobby, pacts, mode) {
     if (mode === 'amend' || mode === 'optout') stance = 'pour';
-    if (mode === 'amend' && s.capital < 3 + (lobby ? (euPresiding(s) ? 2 : 4) : 0)) return { ok: false, error: 'Capital politique insuffisant pour amender le texte (3 requis).' };
+    const lobbyCost = lobby === true ? (euPresiding(s) ? 2 : 4) : Math.round(+lobby || 0);
+    if (mode === 'amend' && s.capital < 3 + lobbyCost) return { ok: false, error: 'Capital politique insuffisant pour amender le texte (3 requis).' };
     if (mode === 'optout' && s.rel.union < 0.35) return { ok: false, error: 'Relation avec l’Union trop dégradée pour obtenir une dérogation.' };
     if (mode === 'amend') s.capital -= 3;
     if (!s.euCouncil || !s.euCouncil.pid) return { ok: false };
-    const cost = euPresiding(s) ? 2 : 4;
-    if (lobby && s.capital < cost) return { ok: false, error: `Capital politique insuffisant (${cost} requis).` };
-    if (lobby) s.capital -= cost;
+    if (lobbyCost && s.capital < lobbyCost) return { ok: false, error: `Capital politique insuffisant (${lobbyCost} requis).` };
+    s.capital -= lobbyCost;
     const E = s.eu, P = EUP[s.euCouncil.pid], f = euForecast(s, stance, lobby, pacts, mode);
     const kk = mode === 'amend' ? 0.5 : mode === 'optout' ? 0.3 : 1;
     let pop = 0, st = 0, tot = 0;
     const votes = [];
     f.rows.forEach(r => { tot += r.pop; const v = r.me ? stance === 'pour' : rand(s) < r.p; r.v = v; if (v) { pop += r.pop; st += r.states; } if (!r.me) votes.push(`${r.name} ${v ? 'pour' : 'contre'}`); });
     const council = pop / tot >= 0.65 && st >= 15;
+    const epShare = clamp(0.5 + (f.ep - 0.5) * 0.35 + (rand(s) - 0.5) * 0.06, 0.2, 0.8);
     const parl = council && (!E || rand(s) < f.ep);
     const adopted = council && parl;
     s.euVoted = s.euVoted || []; s.euVoted.push(P.id); (s.euVotedAt = s.euVotedAt || {})[P.id] = s.turn;
@@ -5313,7 +5377,7 @@
     log(s, adopted ? 'vote-ok' : 'vote-ko', `Conseil de l’Union : « ${P.name} » ${why} (${Math.round(pop / tot * 100)} % de la population, ${st} États sur 27). Votes : ${votes.join(', ')}.`);
     s.euCouncil = null;
     s.mood = moods(s).m; s.poll = poll(s).value;
-    return { ok: true, adopted, council, share: pop / tot, states: st, name: P.name, prob: f.total };
+    return { ok: true, adopted, council, parl, share: pop / tot, states: st, name: P.name, prob: f.total, stance, mode, epShare: parl ? Math.max(0.505, epShare) : council ? Math.min(0.495, epShare) : epShare, rows: f.rows.map(r => ({ id: r.id, name: r.name, pop: r.pop / tot, states: r.states, v: r.v, me: !!r.me, pact: !!r.pactNow })) };
   }
   function setRel(s, id, d) {
     if (s.nb && s.nb[id]) s.nb[id].rel = clamp(s.nb[id].rel + d, 0, 1);
@@ -5707,6 +5771,7 @@
     return { ok: false, error: 'Action impossible à ce stade.' };
   }
   function projectsTurn(s, report) {
+    if (!GP_ON) return;
     s.gpProp = s.gpProp || {};
     (s.projects || []).forEach(p => {
       const g = GP[p.id];
@@ -5746,6 +5811,7 @@
     });
   }
   function projectsStats(s, host) {
+    if (!GP_ON) return [];
     return GRAND_PROJECTS.filter(g => !host || g.host === host).map(g => { const p = (s.projects || []).slice().reverse().find(x => x.id === g.id && x.state !== 'abandoned') || null; const nd = projectNeed(s, g.id);
       return { g, p, need: nd.need, needParts: nd.parts, prop: (s.gpProp || {})[g.id] || null, opposition: p && ['debat', 'concertation'].includes(p.state) ? localOpposition(s, p) : null, cost: p ? pCost(p) * p.overrun : g.cost, q: p ? pQ(p) : g.q, yieldF: p ? projectYield(p) : null }; });
   }
@@ -6341,7 +6407,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

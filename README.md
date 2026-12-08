@@ -68,6 +68,20 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   en Md€ (compétitivité, énergie importée, accords, surtaxes, demande intérieure…) avec un bouton pour agir ;
   un graphique en papillon filière par filière (achats à gauche, ventes à droite, solde, évolution, surtaxes
   et accords) ; les partenaires avec leur poids, la relation, les tensions et les accords à négocier.
+- **Séance animée** : à la fin du trimestre, chaque scrutin (réformes et propositions de loi) passe à l’écran,
+  sur fond sombre : les sièges basculent un à un, les compteurs « pour » et « contre » montent, la barre
+  avance vers la majorité, puis le verdict tombe ; le détail groupe par groupe suit.
+- **Conseil de l’Union** : votre vote, la version du texte (allégée, intégrale, avec dérogation) et votre
+  effort diplomatique se règlent sur des curseurs ; la table du Conseil montre chaque État à la taille de sa
+  population et sa probabilité de voter pour ; le vote est animé (États qui basculent, jauges de population,
+  d’États et du Parlement européen, verdict).
+- **Énergie** : un tableau de bord qui s’ouvre par-dessus l’écran (depuis la tuile Énergie du plateau ou la
+  carte). Quatre chiffres (prix payé, hiver, bas carbone, échanges), puis une ligne par filière avec un
+  curseur de puissance visée : les chantiers sont lancés ou les centrales fermées en fin de trimestre, avec
+  leurs délais. Le bilan de l’année, la pointe d’hiver, un bouclier tarifaire pour agir tout de suite sur le
+  prix, et l’objectif bas carbone réglé par curseurs. Les anciennes jauges nucléaire et renouvelables ont
+  disparu du plateau.
+- **Grands projets** : mis de côté pour l’instant.
 - **Parlement** (avant Ligne politique) : un **hémicycle vivant**, siège par siège, coloré par groupe ou par
   intention de vote sur un texte ; les **présidents de groupe** (nom, humeur, négociation, menace de censure) ;
   le **parcours des lois** : dépôt, commission où chaque groupe propose un amendement (atténuer, durcir,
