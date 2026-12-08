@@ -6,7 +6,7 @@
   const M = window.MANDAT;
   const D = M.data;
   const I = window.MANDAT_ICON || (() => '');
-  const SAVE_KEY = 'mandat-save-v48';
+  const SAVE_KEY = 'mandat-save-v49';
   const ACH_KEY = 'mandat-succes';
 
   // ------------------------------------------------------------------ état d’interface
@@ -2377,7 +2377,7 @@
     const net = G.exp - G.imp - G.uns;
     // 1. les chiffres clés
     const tiles = `<div class="en-tiles">
-      ${enTile('Besoins du pays', twh(G.D), `pointe d’hiver ${gwf(G.peak)} · ${sgn(G.D - G.D0, twh)} depuis le début`, '', 'Toute l’électricité consommée en un an : foyers, entreprises, transports.')}
+      ${enTile('Besoins du pays', twh(G.D), `pointe d’hiver ${gwf(G.peak)} · ${Math.abs(G.D - G.D0) < 0.5 ? 'stable' : sgn(G.D - G.D0, twh) + ' depuis le début'}`, '', 'Toute l’électricité consommée en un an : foyers, entreprises, transports.')}
       ${enTile('Production', twh(G.prodTot), `${gwf(G.techs.reduce((a, t) => a + (t.id === 'bat' ? 0 : t.capNow), 0))} installés`)}
       ${enTile(net >= 0 ? 'Vous exportez' : 'Vous importez', twh(Math.abs(net)), net >= 0 ? `+${nf1.format(G.expMd)} Md€ de ventes par an` : `−${nf1.format(G.impMd)} Md€ d’achats par an`, net >= 0 ? 'good' : 'bad')}
       ${enTile('Coût moyen', nf0.format(G.cost) + ' €/MWh', Math.abs(G.cost - G.cost0) < 0.5 ? 'comme au départ' : `${sgn(G.cost - G.cost0, v => nf0.format(v))} depuis le début`, G.cost > G.cost0 * 1.15 ? 'bad' : G.cost < G.cost0 * 0.97 ? 'good' : '')}
@@ -2917,12 +2917,61 @@
     </div>`;
   }
   // ------------------------------------------------------------------ vue : Europe et monde
+  // ------------------------------------------------------------------ rapports de force
+  const PW_COL = { moi: 'var(--accent)', union: '#2a62c9', atlantique: '#3b6fb6', orient: '#c0392b', sud: '#b7791f' };
+  const PW_PART = [['market', 'Marché'], ['military', 'Armée'], ['tech', 'Technologie'], ['money', 'Monnaie'], ['critical', 'Matières critiques']];
+  function oddsTri(o) {
+    const seg = (v, cls, l) => `<i class="${cls}" style="width:${(v * 100).toFixed(1)}%" title="${l} : ${nf0.format(v * 100)} %">${v > 0.14 ? `<span>${nf0.format(v * 100)} %</span>` : ''}</i>`;
+    return `<span class="tri">${seg(o.cede, 'c', 'Ils cèdent')}${seg(o.retal, 'r', 'Ils ripostent')}${seg(o.esc, 'e', 'Escalade')}</span>`;
+  }
+  function viewPower() {
+    const P = M.powerStats(S), max = Math.max(...P.actors.map(a => a.idx));
+    const credW = P.cred > 0.65 ? ['redoutée', 'good'] : P.cred > 0.45 ? ['prise au sérieux', ''] : P.cred > 0.3 ? ['écoutée poliment', 'warn'] : ['ignorée', 'bad'];
+    const ranking = `<section class="panel pw-hero"><div class="pw-rank"><div class="panel-head"><h3>Qui pèse combien</h3><p>Indice de puissance : marché, armée, technologie, monnaie, matières critiques. Les États-Unis valent environ 90.</p></div>
+        ${P.actors.map(a => `<div class="pw-row ${a.me ? 'me' : ''}"><span class="pw-n"><b>${esc(a.name)}</b>${a.me ? '<small>seul</small>' : a.id === 'union' ? '<small>les 27 ensemble</small>' : ''}</span>
+          <span class="pw-bar">${PW_PART.map(([k]) => { const v = 100 * P.W[k] * Math.min(1.2, a.c[k] || 0); return `<i class="p-${k}" style="width:${(v / max * 100).toFixed(1)}%" title="${esc(PW_PART.find(x => x[0] === k)[1])} : ${nf0.format(v)}"></i>`; }).join('')}</span><b class="num">${a.idx}</b></div>`).join('')}
+        <div class="pw-leg">${PW_PART.map(([k, l]) => `<span><i class="p-${k}"></i>${l}</span>`).join('')}</div></div>
+      <div class="pw-side"><div class="pw-cred ${credW[1]}"><small>Votre crédibilité internationale</small><b>${nf0.format(P.cred * 100)}</b><em>${credW[0]}</em><span class="pw-cbar"><i style="width:${(P.cred * 100).toFixed(0)}%"></i></span><p>Chaque rapport de force gagné la renforce, chaque recul l’érode. Elle pèse dans toutes vos négociations.</p></div>
+        ${P.inEU ? `<div class="pw-eu">${I('globe')}<span><b>Dans l’Union, la politique commerciale est européenne.</b> Seul, vous pesez ${P.actors[0].idx} ; avec les Vingt-Sept, ${P.actors[1].idx}. Agir seul fâche Bruxelles ; agir ensemble exige de convaincre le Conseil (aujourd’hui ${nf0.format(P.partners[0].euOk * 100)} % de chances qu’il vous suive).</span></div>` : ''}
+        ${P.last ? `<div class="pw-last ${P.last.res === 'lose' ? 'bad' : 'good'}"><small>Dernière négociation</small><b>${esc(M.POW[P.last.pid].name)} : ${P.last.res === 'win' ? 'gagnée' : P.last.res === 'deal' ? 'compromis' : 'perdue'}</b></div>` : ''}</div></section>`;
+    const nego = P.nego ? negoPanel(P) : '';
+    const cards = P.partners.map(p => {
+      const dm = Math.max(p.D.mine, p.D.theirs * 8), sel = ui.pwSel === p.id;
+      return `<article class="pw-card ${sel ? 'open' : ''}" style="--pc:${PW_COL[p.id]}">
+        <header><b>${esc(p.name)}</b><span class="pill">${p.retal.length ? 'surtaxe sur votre ' + esc(p.retal.join(', ')) : p.tariff ? 'vos droits de douane en place' : 'échanges normaux'}</span><span class="pw-rel">Relation <b>${nf0.format(p.rel * 100)}</b></span></header>
+        <div class="pw-dep"><div class="label">Qui a besoin de qui</div>
+          <div class="dep-row"><span>Vous</span><span class="dep-bar"><i class="me" style="width:${Math.min(100, p.D.mine / dm * 100).toFixed(1)}%"></i></span><small>vous leur vendez ${mdf(p.D.sell)}/an, et dépendez de : ${esc(p.A.crit.toLowerCase())}</small></div>
+          <div class="dep-row"><span>Eux</span><span class="dep-bar"><i class="them" style="width:${Math.min(100, p.D.theirs * 8 / dm * 100).toFixed(1)}%"></i></span><small>ils vous vendent ${mdf(p.D.buy)}/an, une part ${p.D.theirs * 8 > p.D.mine ? 'importante' : 'faible'} de leur économie</small></div>
+          <p class="small muted">${esc(p.A.needs)}</p></div>
+        <div class="pw-acts">
+          <div class="pw-act"><div class="label">Imposer des droits de douane de 25 %</div>
+            ${p.tariff ? `<p class="small">En place depuis ${esc(M.quarterLabel(p.tariff.at))} (${p.tariff.via === 'ue' ? 'européens' : 'nationaux'}).</p><button class="btn sm" data-action="pw-lift" data-id="${p.id}">Les lever</button>` : `
+            <div class="pw-opt"><span><b>Seul</b><small>4 capital · Bruxelles proteste</small></span>${oddsTri(p.nat)}<button class="btn sm" data-action="pw-tariff" data-id="${p.id}" data-via="nation">Imposer</button></div>
+            ${P.inEU ? `<div class="pw-opt"><span><b>Avec l’Union</b><small>6 capital · ${nf0.format(p.euOk * 100)} % que le Conseil suive</small></span>${oddsTri(p.ue)}<button class="btn sm primary" data-action="pw-tariff" data-id="${p.id}" data-via="ue">Proposer</button></div>` : ''}
+            <div class="tri-leg"><span><i class="c"></i>Ils cèdent</span><span><i class="r"></i>Ils ripostent</span><span><i class="e"></i>Escalade</span></div>`}</div>
+          <div class="pw-act"><div class="label">Négocier</div>${p.goals.map(g => `<button class="pw-goal" data-action="pw-sel" data-id="${p.id}" data-g="${g.id}"><b>${esc(g.name)}</b><small>${esc(g.give)}</small></button>`).join('')}</div>
+          <div class="pw-act"><div class="label">Autres leviers</div>${p.levers.map(L => `<button class="pw-lev" data-action="pw-lever" data-id="${p.id}" data-l="${L.id}" ${L.used ? 'disabled' : ''}><b>${esc(L.name)}</b><small>${esc(L.desc)} · ${L.pc} capital${L.money ? ' · ' + mdf(L.money) : ''}${L.used ? ' · déjà fait' : ''}</small></button>`).join('')}</div>
+        </div>
+        ${ui.pwSel === p.id && ui.pwGoal && !P.nego ? `<div class="pw-open"><div class="label">Ouvrir la négociation : ${esc((p.goals.find(g => g.id === ui.pwGoal) || {}).name || '')}</div>
+          <div class="pw-tones">${[['nation', 'ferme', 'Seul, avec fermeté', 'Menace implicite de droits de douane. Plus efficace si vous pesez lourd, risque de rupture.'], ['nation', 'cordial', 'Seul, en partenaire', 'Une approche amicale : marche mieux si la relation est bonne.'], ...(P.inEU ? [['ue', 'ferme', 'Au nom de l’Union', 'Tout le poids des Vingt-Sept. Coûte plus de capital.']] : [])].map(([via, tone, l, d]) => `<button class="pw-tone" data-action="pw-nego" data-id="${p.id}" data-via="${via}" data-t="${tone}"><b>${l}</b><small>${d}</small><em>${via === 'ue' ? 4 : 2} capital</em></button>`).join('')}</div></div>` : ''}
+      </article>`;
+    }).join('');
+    const hist = P.hist.length ? `<section class="panel"><div class="panel-head"><h3>Historique</h3></div><div class="past">${P.hist.map(h => `<div class="pv ${['cede', 'win', 'deal'].includes(h.outcome) ? 'ok' : 'ko'}"><b>${({ cede: 'Ils cèdent', retal: 'Riposte', esc: 'Escalade', eu_no: 'Conseil contre', win: 'Gagnée', deal: 'Compromis', lose: 'Perdue' })[h.outcome] || h.outcome}</b><span>${esc(M.POW[h.pid].name)} · ${h.kind === 'tarif' ? 'droits de douane ' + (h.via === 'ue' ? 'européens' : 'nationaux') : 'négociation'} <small class="muted">· ${esc(M.quarterLabel(h.turn))}</small></span></div>`).join('')}</div></section>` : '';
+    return ranking + nego + `<div class="pw-cards">${cards}</div>` + hist;
+  }
+  function negoPanel(P) {
+    const N = P.nego, name = M.POW[N.pid].name;
+    return `<section class="panel nego"><div class="nego-h"><span class="nego-k">Négociation en cours · tour ${N.round}</span><h3>${esc(name)} : ${esc(({ lift: 'lever leurs surtaxes', open: 'ouvrir leur marché', energy: 'un prix de l’énergie garanti', minerals: 'des approvisionnements garantis' })[N.goal])}</h3></div>
+      <div class="nego-log">${N.log.map(l => `<div class="nl ${l.who}"><small>${l.who === 'vous' ? 'Vous' : esc(name)}</small><span>${esc(l.text)}</span></div>`).join('')}</div>
+      <div class="nego-acts">${N.resp === 'counter' ? `<button class="btn primary" data-action="pw-act" data-id="accept">Accepter le compromis</button>` : ''}<button class="btn" data-action="pw-act" data-id="insist">Maintenir la pression · 2 capital</button><button class="btn ghost" data-action="pw-act" data-id="abandon">Renoncer</button></div>
+      <p class="small muted">Maintenir la pression : ils peuvent céder… ou claquer la porte et riposter. Renoncer coûte de la crédibilité.</p></section>`;
+  }
   function viewMonde() {
     const tab = ui.mondeTab || 'europe';
-    const tabs = [['europe', 'Union européenne'], ['monde', 'Reste du monde']];
+    const tabs = [['puissance', 'Rapports de force'], ['europe', 'Union européenne'], ['monde', 'Reste du monde']];
     return `<div class="page">
       <div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="monde-tab" data-id="${k}">${l}</button>`).join('')}</div>
-      ${tab === 'europe' ? viewEurope() : viewWorld()}
+      ${tab === 'europe' ? viewEurope() : tab === 'puissance' ? viewPower() : viewWorld()}
     </div>`;
   }
   function natoBar(g) {
@@ -3863,6 +3912,12 @@
       case 'en-goal': { const g = S.grid.goal; if (id === 'share') M.gridSetGoal(S, Math.round((g.share + +el.dataset.v) * 20) / 20, g.year); else M.gridSetGoal(S, g.share, g.year + +el.dataset.v); save(); break; }
       case 'en-noop': return;
       case 'parl-tab': ui.parlTab = id; resetMainScroll(); break;
+      case 'pw-sel': ui.pwSel = id; ui.pwGoal = el.dataset.g; break;
+      case 'pw-nego': { const r = M.pwNegoOpen(S, id, ui.pwGoal, el.dataset.via, el.dataset.t); if (!r.ok) toast(r.error); ui.pwGoal = null; save(); resetMainScroll(); break; }
+      case 'pw-act': { const r = M.pwNegoAct(S, id); if (r && r.error) toast(r.error); save(); break; }
+      case 'pw-tariff': { const r = M.pwTariff(S, id, el.dataset.via); if (!r.ok) toast(r.error); else toast(r.outcome === 'cede' ? 'Ils cèdent : rapport de force gagné.' : r.outcome === 'eu_no' ? 'Le Conseil de l’Union ne vous suit pas.' : r.outcome === 'esc' ? 'Escalade : ils étendent leurs surtaxes.' : 'Ils ripostent.'); save(); break; }
+      case 'pw-lift': M.pwLift(S, id); save(); break;
+      case 'pw-lever': { const r = M.pwLever(S, id, el.dataset.l); toast(r.ok ? 'Mesure prise.' : r.error); save(); break; }
       case 'leg-focus': ui.legFocus = id ? +id : null; break;
       case 'leg-dep': { const r = M.legDeposit(S, id); if (!r.ok) toast(r.error); else { toast('Texte déposé : il passe en commission.'); ui.legFocus = r.T.n; } save(); break; }
       case 'leg-am': M.legAmend(S, +el.dataset.n, +el.dataset.i, id); save(); break;

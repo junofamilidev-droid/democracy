@@ -68,15 +68,31 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   en Md€ (compétitivité, énergie importée, accords, surtaxes, demande intérieure…) avec un bouton pour agir ;
   un graphique en papillon filière par filière (achats à gauche, ventes à droite, solde, évolution, surtaxes
   et accords) ; les partenaires avec leur poids, la relation, les tensions et les accords à négocier.
-- **Parlement** (avant Ligne politique) : deux onglets. *Assemblée nationale* : hémicycle, majorité,
-  discipline, Sénat, coalition et opposition, et douze **propositions de loi** (moralisation, programmation
-  militaire, logement, simplification, fin de vie, climat, fraude, partage de la valeur, souveraineté
-  industrielle, déserts médicaux, sécurité, numérique). Chacune a des effets durables (indicateurs, groupes,
-  Md€ par an), un coût en capital et des chances d’adoption calculées groupe par groupe : les députés votent
-  selon leurs convictions plus que sur vos réformes. Une par trimestre ; rejetée, elle attend deux ans. Le
-  vote s’affiche groupe par groupe. *Parlement européen* : hémicycle, familles politiques, Commission, et la
-  possibilité de **porter un texte au Conseil de l’Union** (capital politique) avec ses chances au Conseil
-  et au Parlement.
+- **Parlement** (avant Ligne politique) : un **hémicycle vivant**, siège par siège, coloré par groupe ou par
+  intention de vote sur un texte ; les **présidents de groupe** (nom, humeur, négociation, menace de censure) ;
+  le **parcours des lois** : dépôt, commission où chaque groupe propose un amendement (atténuer, durcir,
+  clause d’évaluation) que vous acceptez ou rejetez, vote en séance au trimestre suivant (animé siège par
+  siège), Sénat, Conseil constitutionnel (censure partielle possible) ; les **autres groupes déposent leurs
+  propres textes** et vous devez prendre position (soutenir, liberté de vote, s’opposer) ; un **calendrier
+  parlementaire** sur cinq trimestres. *Parlement européen* : même hémicycle, familles politiques,
+  Commission, et la possibilité de porter un texte au Conseil de l’Union.
+- **Énergie** (Pays › Énergie) : un vrai parc électrique par filière (nucléaire, petits réacteurs,
+  hydraulique et stockage, éolien terrestre et en mer, solaire, biomasse, gaz, charbon, batteries) avec puissance
+  installée, production, besoins du pays (population, industrie, voitures électriques, électrification,
+  centres de données, sobriété), échanges avec les voisins, pointe d’hiver, coût et CO₂ de chaque filière.
+  On construit avec des délais réalistes (solaire 1 an, éolien 2 ans, gaz 3 ans, nucléaire 10 ans), en voyant
+  avant de lancer le coût, la part publique, la date de mise en service et les effets. On fixe un objectif bas
+  carbone et une année : le jeu calcule ce qu’il manque. Trois alertes au plus : coupures, prix, objectif.
+- **Carte** : conseiller qui ne propose plus ce qui existe ; construction guidée en trois étapes avec les
+  meilleurs emplacements numérotés sur la carte ; fiche de région au survol (vote, chômage, attentes,
+  chantiers, ce qu’elle vous reprocherait) ; réseau dessiné comme une vraie carte ; actualité repliable.
+- **Rapports de force** (Europe et monde) : un indice de puissance (marché, armée, technologie, monnaie,
+  matières critiques) pour votre pays seul, l’Union, les États-Unis, la Chine et les pays émergents ; pour
+  chaque partenaire, qui a besoin de qui ; des droits de douane imposés seul (Bruxelles proteste) ou avec
+  l’Union (il faut convaincre le Conseil), avec les chances qu’il cède, riposte ou escalade ; d’autres leviers
+  (filtrage des investissements, sanctions, aide au développement, accord de défense, stocks stratégiques) ;
+  des **négociations en plusieurs tours** (fermeté ou partenariat, compromis, pression, renoncement) qui
+  font monter ou baisser votre crédibilité internationale.
 - **Budget** repensé autour du solde : le solde, sa part du PIB, la règle des 3 % et la dette ; recettes et
   dépenses côte à côte à la même échelle (l’emprunt hachuré) ; une cascade « pourquoi le solde a bougé »
   sur un an ou depuis le début du mandat ; puis le détail des mesures, la conjoncture, les prévisions, les
