@@ -1388,7 +1388,8 @@
     if (s.gameOver) return { ok: false, error: 'La partie est terminée.' };
     if (!POL[policyId]) return { ok: false, error: 'Politique inconnue.' };
     to = snapPol(policyId, to);
-    if (s.grid && (policyId === 'nucleaire' || policyId === 'renouvelables') && Math.abs(to - s.pol[policyId]) > 1e-9) return { ok: false, error: 'La part de chaque énergie dépend de votre parc : construisez ou fermez des centrales dans le tableau de bord Énergie.' };
+    // la part de chaque énergie suit le parc : seuls ses réglages (prolongation, sobriété, éolien) se votent
+    if (s.grid && (policyId === 'nucleaire' || policyId === 'renouvelables')) to = s.pol[policyId];
     if (s.bills.some(b => b.id === policyId)) return { ok: false, error: 'Un projet sur ce sujet est déjà à l’ordre du jour.' };
     const ch = levChanges(s, opts.levers);
     const base = packageCost(s, policyId, to, opts.levers);
