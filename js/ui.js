@@ -118,7 +118,7 @@
   const NAV = [
     { id: 'plateau', name: 'Plateau', icon: 'dashboard', main: 1 },
     { id: 'entreprises', name: 'Entreprises', icon: 'industrie', main: 1 },
-    { id: 'pays', name: 'Pays', icon: 'map', main: 1 },
+    // onglet Pays mis de côté pour l'instant (PAYS_ON)
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
@@ -228,38 +228,57 @@
     if (guideDone() || ui.guideDone) return '';
     const steps = [['dashboard', 'Le plateau', 'Chaque jeton rond est une politique. Cliquez dessus pour la régler : la loi part au Parlement, qui la vote ou non.'],
       ['capital', 'Deux ressources', 'Le capital politique (éclair violet) paie les lois et les gestes politiques. Les milliards (Md€) sont l’argent public : ils creusent le déficit et la dette.'],
-      ['map', 'Le pays sur la carte', 'Dans l’onglet Pays, vous construisez et attirez les investisseurs. Le bouton « Que construire ? » classe les chantiers selon ce qu’ils rapportent.'],
+      ['industrie', 'Ce trimestre', 'En haut du plateau : ce qui attend votre décision, ce qu’il faut surveiller et l’actualité du monde. Les filières et l’énergie ont leur propre tableau de bord.'],
       ['calendar', 'Fin du trimestre', 'Le bouton jaune fait avancer le temps : les chiffres bougent, les décisions arrivent. Une pastille rouge signale un onglet qui attend une décision.']];
     return `<section class="guide"><div class="guide-h"><b>Comment jouer</b><button class="btn sm" data-action="guide-done">Compris</button></div>
       <ol>${steps.map(([ic, h, d], i) => `<li><span class="g-n">${i + 1}</span><span class="g-ic">${I(ic)}</span><span><b>${h}</b><small>${d}</small></span></li>`).join('')}</ol></section>`;
+  }
+  // ------------------------------------------------------------------ « Ce trimestre » : à décider, à surveiller, le monde
+  const START_Y = () => +((M.quarterLabel(S.turn).match(/\d{4}/) || [2027])[0]);
+  function briefBoard() {
+    const use = M.investExtra(S) / M.investCapacity(S), sits = Object.keys(S.situations).map(id => M.SIT[id]);
+    const row = (o) => `<button class="br-i ${o.tone || ''}" data-action="${o.action}" data-id="${esc(o.id || '')}" ${o.key ? `data-key="${esc(o.key)}"` : ''}><span class="br-ic">${I(o.icon)}</span><span class="br-t"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${o.gauge != null ? `<span class="br-g"><i style="width:${Math.round(Math.min(1, o.gauge) * 100)}%"></i><em class="num">${Math.round(o.gauge * 100)} %</em></span>` : '<span class="br-arr">›</span>'}</button>`;
+    // à décider
+    const dec = [];
+    { const LS = M.legStats(S); LS.live.filter(T => !T.mine && !T.stanceSet).slice(0, 2).forEach(T => dec.push({ action: 'view', id: 'parlement', icon: 'parliament', title: `Prendre position sur « ${T.L.name} »`, sub: `Texte du groupe ${T.byShort} · vote ${T.stage === 'seance' ? 'ce trimestre' : 'au trimestre prochain'}` }));
+      LS.live.filter(T => T.mine && T.stage === 'commission' && !T.scopeSeen).slice(0, 1).forEach(T => dec.push({ action: 'view', id: 'parlement', icon: 'parliament', title: `Régler la portée de « ${T.L.name} »`, sub: 'Votre texte est en commission' })); }
+    if (S.referendum) dec.push({ action: 'open-policy', id: S.referendum.pid, icon: 'participation', title: `Référendum : ${M.POL[S.referendum.pid].name}`, sub: `${M.fmtPol(S.referendum.pid, S.referendum.from)} → ${M.fmtPol(S.referendum.pid, S.referendum.to)} · fin du trimestre` });
+    S.bills.forEach(b => dec.push({ action: 'open-policy', id: b.id, icon: 'ballot', tone: (b.amends || []).some(a => a.state === 'open') ? 'warn' : '', title: M.POL[b.id].name, sub: [b.stage === 'cmp' ? 'en navette' : 'vote en fin de trimestre', Math.abs(b.to - b.from) > 1e-9 ? `${M.fmtPol(b.id, b.from)} → ${M.fmtPol(b.id, b.to)}` : '', (b.amends || []).some(a => a.state === 'open') ? 'amendements à trancher' : ''].filter(Boolean).join(' · ') }));
+    M.projectsStats(S).filter(x => (x.prop && !x.p) || (x.p && ['debat', 'financement'].includes(x.p.state))).forEach(x => dec.push({ action: 'open-policy', id: x.g.host, icon: 'infrastructures', tone: 'warn', title: x.g.name, sub: x.p ? (x.p.state === 'debat' ? 'débat public à trancher' : 'financement à choisir') : 'projet proposé' }));
+    // à surveiller
+    const watch = [];
+    M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).forEach(r => watch.push({ action: 'open-stat', id: 'risques.' + r.id, icon: 'alert', tone: r.level === 'alerte' ? 'bad' : 'warn', title: r.warn, sub: r.name, gauge: r.risk }));
+    (S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).forEach(x => watch.push({ action: 'open-policy', id: 'protectionnisme', icon: 'exportations', tone: 'bad', title: `Guerre commerciale avec ${D.POWERS.find(p => p.id === x.power).name}`, sub: 'surtaxes sur vos exportations' }));
+    M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').forEach(a => watch.push({ action: 'open-actor', id: a.id, icon: a.icon, tone: 'bad', title: a.act.name, sub: a.short }));
+    M.firmStats(S).filter(c => c.ev && !c.dead).forEach(c => watch.push({ action: 'open-firm', id: c.id, icon: 'industrie', tone: 'bad', title: `${c.name} : ${EV_NAME[c.ev.kind].toLowerCase()}`, sub: `décision dans ${c.ev.until - S.turn} trimestre(s)` }));
+    if (S.court) watch.push({ action: 'open-actor', id: 'ong', icon: 'justice', tone: S.court.stage === 'condamne' ? 'bad' : 'warn', title: S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours' });
+    Object.entries(S.strikes || {}).forEach(([mid, st]) => watch.push({ action: 'open-stat', id: 'mouvements.' + mid, icon: M.MOV[mid].icon, tone: 'bad', title: M.MOV[mid].title, sub: st.hold ? `depuis ${st.q + 1} trimestre(s)` : 'mouvement en cours' }));
+    M.svcStats(S).filter(x => x.state < 0.88).forEach(x => watch.push({ action: 'open-policy', id: x.id, icon: x.id, tone: 'bad', title: `${x.name} à bout`, sub: `moyens à ${pct(x.state)} du niveau de départ` }));
+    M.sectorStats(S).rows.filter(r => r.level === 'penurie').forEach(r => watch.push({ action: 'open-sector', id: r.id, icon: 'emploi', tone: 'warn', title: `Pénurie de bras : ${r.short.toLowerCase()}` }));
+    if (use >= 0.9) watch.push({ action: 'open-stat', id: 'secteurs.absorption', icon: 'infrastructures', tone: use > 1 ? 'bad' : 'warn', title: use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins', sub: 'capacité du bâtiment et des travaux publics', gauge: use });
+    sits.filter(x => x.bad).forEach(x => watch.push({ action: 'explain-sit', id: x.id, key: 'sit:' + x.id, icon: 'alert', tone: 'bad', title: x.name }));
+    const good = sits.filter(x => !x.bad);
+    // le monde
+    const T = M.trendsStats(S);
+    const world = T.map(x => { const m = M.TREND_M[x.id], F = M.trendForecast(S, x.id), end = F.now[F.now.length - 1], up = end > F.value;
+      const d = end - F.value, flat = Math.abs(d) < m.amp * 0.02, tone = flat ? '' : (d * m.good > 0 ? 'good' : 'bad');
+      return `<button class="br-w" data-action="open-trend" data-id="${x.id}"><span class="br-t"><b>${esc(x.name)}</b><small>${esc(m.short)}</small></span><span class="br-v"><b class="num">${esc(trFmt(m, F.value))}</b><small class="${tone}">${flat ? 'stable sur 3 ans' : (d > 0 ? '▲ ' : '▼ ') + esc(trFmt(m, end)) + ' en ' + (START_Y() + 3)}</small></span></button>`; }).join('');
+    const col = (title, count, body, empty, extra) => `<div class="br-col"><div class="br-h"><h4>${title}</h4>${count ? `<span class="br-n">${count}</span>` : ''}${extra || ''}</div>${body || `<p class="br-empty">${empty}</p>`}</div>`;
+    return `<section class="brief"><div class="brief-top"><h3>Ce trimestre</h3><small>${esc(M.quarterLabel(S.turn))}${S.bills.length ? ` · ordre du jour du Parlement ${M.agendaUsed(S)}/${M.agendaMax(S)}` : ''}</small></div>
+      <div class="br-grid">
+        ${col('À décider', dec.length, dec.slice(0, 6).map(row).join(''), 'Rien n’attend votre décision. Le plateau est à vous.')}
+        ${col('À surveiller', watch.length, watch.slice(0, 6).map(row).join('') + (good.length ? `<div class="br-good">${good.map(x => `<button class="br-tag" data-action="explain-sit" data-id="${x.id}" data-key="sit:${x.id}">${I('star')}${esc(x.name)}</button>`).join('')}</div>` : ''), 'Aucun signal inquiétant.' + (good.length ? '' : ''))}
+        ${col('Le monde en ce moment', 0, world, 'Calme plat sur la scène mondiale.', `<button class="br-link" data-action="view" data-id="monde">Europe et monde ›</button>`)}
+      </div></section>`;
   }
   function viewPlateau() {
     const sits = Object.keys(S.situations).map(id => M.SIT[id]);
     const figs = M.figures(S);
     const use = M.investExtra(S) / M.investCapacity(S);
-    const pend = M.paysPending(S).filter(x => !x.seen);
     return `<div class="board">
       ${guideCard()}
-      ${pend.length ? `<button class="todo-bar" data-action="view" data-id="pays">${I('map')}<span><b>${pend.length} décision${pend.length > 1 ? 's' : ''} vous attend${pend.length > 1 ? 'ent' : ''} dans l’onglet Pays</b><small>${esc(pend.slice(0, 2).map(x => x.text).join(' · '))}${pend.length > 2 ? '…' : ''}</small></span><em>Ouvrir la carte →</em></button>` : ''}
-      ${(() => { const LS = M.legStats(S), stance = LS.live.filter(T => !T.mine && !T.stanceSet), am = LS.live.filter(T => T.mine && T.stage === 'commission' && !T.scopeSeen); return stance.length || am.length ? `<button class="todo-bar parl" data-action="view" data-id="parlement">${I('parliament')}<span><b>${stance.length ? `Le groupe ${esc(stance[0].byShort)} dépose « ${esc(stance[0].L.name)} » : prenez position` : `En commission : réglez la portée de « ${esc(am[0].L.name)} »`}</b><small>Le vote a lieu ${stance.length && stance[0].stage === 'seance' ? 'à la fin de ce trimestre' : 'au trimestre prochain'}</small></span><em>Parlement →</em></button>` : ''; })()}
-      ${(() => { const T = M.trendsStats(S); return T.length ? `<button class="wn-strip" data-action="open-trend" data-id="${T[T.length - 1].id}">${I('globe')}<span><small>Le monde en ce moment</small><b>${T.map(x => esc(x.name)).join(' · ')}</b></span><em>Graphique et réponses →</em></button>` : ''; })()}
       ${crisisBanner()}
-      ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length || S.court || M.actorStats(S).some(a => a.act && a.act.kind === 'low') || M.firmStats(S).some(c => c.ev && !c.dead) || M.sectorStats(S).rows.some(r => r.level === 'penurie') ? `<div class="board-strip">
-        ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
-        ${M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).map(r => `<button class="sit-chip ${r.level === 'alerte' ? 'bad' : 'warn'}" data-action="open-stat" data-id="risques.${r.id}" title="${esc(r.name)} : risque ${Math.round(r.risk * 100)} %">${I('alert')}<span>${r.level === 'alerte' ? 'Alerte' : 'Signal'} : ${esc(r.warn)}</span></button>`).join('')}
-        ${(S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="protectionnisme">${I('exportations')}<span>Guerre commerciale : ${esc(D.POWERS.find(p => p.id === x.power).name)}</span></button>`).join('')}
-        ${M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').map(a => `<button class="sit-chip bad" data-action="open-actor" data-id="${a.id}" title="${esc(a.name)} : pourquoi, et comment les apaiser">${I(a.icon)}<span>${esc(a.act.name)} · ${esc(a.short.toLowerCase())}</span></button>`).join('')}
-        ${M.firmStats(S).filter(c => c.ev && !c.dead).map(c => `<button class="sit-chip bad" data-action="open-firm" data-id="${c.id}">${I('industrie')}<span>${esc(c.name)} : ${EV_NAME[c.ev.kind].toLowerCase()}</span></button>`).join('')}
-        ${S.court ? `<button class="sit-chip ${S.court.stage === 'condamne' ? 'bad' : 'warn'}" data-action="open-actor" data-id="ong">${I('justice')}<span>${S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours'}</span></button>` : ''}
-        ${M.sectorStats(S).rows.filter(r => r.level === 'penurie').map(r => `<button class="sit-chip warn" data-action="open-sector" data-id="${r.id}">${I('emploi')}<span>Pénurie de bras : ${esc(r.short.toLowerCase())}</span></button>`).join('')}
-        ${use >= 0.9 ? `<button class="sit-chip ${use > 1 ? 'bad' : 'warn'}" data-action="open-stat" data-id="secteurs.absorption" title="Part de la capacité du bâtiment et des travaux publics prise par vos investissements">${I('infrastructures')}<span>${use > 1 ? 'Chantiers saturés' : 'Chantiers presque pleins'} : ${pct(use)}</span></button>` : ''}
-        ${Object.entries(S.strikes || {}).map(([mid, st]) => `<button class="sit-chip bad" data-action="open-stat" data-id="mouvements.${mid}">${I(M.MOV[mid].icon)}<span>${esc(M.MOV[mid].title)}${st.hold ? ` · ${st.q + 1} trim.` : ''}</span></button>`).join('')}
-        ${M.svcStats(S).filter(x => x.state < 0.88).map(x => `<button class="sit-chip bad" data-action="open-policy" data-id="${x.id}">${I(x.id)}<span>${esc(x.name)} à bout : moyens à ${pct(x.state)} du niveau de départ</span></button>`).join('')}
-        ${M.projectsStats(S).filter(x => (x.prop && !x.p) || (x.p && ['debat', 'financement'].includes(x.p.state))).map(x => `<button class="sit-chip warn" data-action="open-policy" data-id="${x.g.host}">${I('infrastructures')}<span>${x.p ? (x.p.state === 'debat' ? 'Débat public' : 'Financement à décider') : 'Projet proposé'} : ${esc(x.g.name)}</span></button>`).join('')}
-        ${sits.map(s => `<button class="sit-chip ${s.bad ? 'bad' : 'good'}" data-action="explain-sit" data-id="${s.id}" data-key="sit:${s.id}">${I(s.bad ? 'alert' : 'star')}<span>${esc(s.name)}</span></button>`).join('')}
-        ${S.referendum ? `<button class="bill-chip ref" data-action="open-policy" data-id="${S.referendum.pid}">${I('participation')}<span>Référendum : ${esc(M.POL[S.referendum.pid].name)} · ${esc(M.fmtPol(S.referendum.pid, S.referendum.from))} → ${esc(M.fmtPol(S.referendum.pid, S.referendum.to))}</span></button>` : ''}
-        ${S.bills.map(b => `<button class="bill-chip ${b.stage === 'cmp' ? 'cmp' : ''}" data-action="open-policy" data-id="${b.id}">${I('ballot')}<span>${b.stage === 'cmp' ? 'Navette · ' : ''}${esc(M.POL[b.id].name)}${Math.abs(b.to - b.from) > 1e-9 ? ` · ${esc(M.fmtPol(b.id, b.from))} → ${esc(M.fmtPol(b.id, b.to))}` : ''}${(b.amends || []).some(a => a.state === 'open') ? ' · amendements à trancher' : ''}${b.levers && Object.keys(b.levers).length ? ` · ${Object.keys(b.levers).length} réglage${Object.keys(b.levers).length > 1 ? 's' : ''}` : ''}</span></button>`).join('')}
-      </div>` : ''}
+      ${briefBoard()}
       ${desseinBar()}
       ${concernsRow()}
       <div class="zones">${D.CATEGORIES.map(c => {
@@ -509,7 +528,7 @@
       </div>
       <section class="panel"><div class="panel-head"><h3>Ce qui fait votre score</h3><p>Points gagnés ou perdus sur chaque pilier depuis le début du mandat, et où agir.</p></div>
         <div class="ai-parts">${A.parts.map(p => `<div class="ai-part"><span class="ai-pi">${I(p.icon)}</span><span><b>${esc(p.name)}</b><small>${esc(p.how)}</small></span><b class="num ${p.v > 0.5 ? 'good' : p.v < -0.5 ? 'bad' : 'muted'}">${p.v >= 0 ? '+' : '−'}${nf1.format(Math.abs(p.v))}</b><button class="btn sm" data-action="open-policy" data-id="${p.pol}">Agir</button></div>`).join('')}</div>
-        <p class="small"><b>Pistes les plus utiles :</b> ${weakest.map(p => esc(p.name.toLowerCase()) + ' (' + esc(p.how.toLowerCase()) + ')').join(' ; ')}. Les centres de données et usines de puces attirés sur la carte (onglet Pays) comptent aussi.</p></section>
+        <p class="small"><b>Pistes les plus utiles :</b> ${weakest.map(p => esc(p.name.toLowerCase()) + ' (' + esc(p.how.toLowerCase()) + ')').join(' ; ')}. Les centres de données et usines de puces attirés par votre attractivité comptent aussi.</p></section>
     </div>`;
   }
   function entTissu(fs, E) {
@@ -3863,6 +3882,7 @@
   // ------------------------------------------------------------------ rendu global
   const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, entreprises: viewEntreprises, famille: viewFamille };
   function render() {
+    if (ui.view === 'pays') ui.view = 'plateau';
     hideTip();
     const main = app.querySelector('.main');
     const side = app.querySelector('.sidebar');
@@ -4074,7 +4094,7 @@
       case 'resume': S = loadSave(); ui.modals = []; if (!S) toast('Sauvegarde illisible.'); break;
       case 'new-game': clearSave(); S = null; ui.modals = []; ui.sheet = null; ui.setup.promises = ['chomage']; window.scrollTo(0, 0); break;
       case 'menu': ui.modals.unshift({ type: 'menu' }); break;
-      case 'view': ui.view = id; ui.sheet = null; resetMainScroll(); break;
+      case 'view': ui.view = id === 'pays' ? 'plateau' : id; ui.sheet = null; resetMainScroll(); break;
       case 'toggle-side': ui.sideOpen = !ui.sideOpen; break;
       case 'open-policy': ui.sheet = { type: 'policy', id }; break;
       case 'reset-draft': delete ui.draft[id]; delete ui.levDraft[id]; break;
@@ -4109,7 +4129,7 @@
       case 'close-modal': ui.modals.shift(); break;
       case 'seance-next': ui.seanceI = (ui.seanceI || 0) + 1; break;
       case 'seance-end': ui.modals.shift(); ui.seanceI = 0; break;
-      case 'memo-go': { ui.modals.shift(); const t = el.dataset.a; if (t === 'view') { ui.view = id; ui.sheet = null; resetMainScroll(); } else if (t === 'open-policy') ui.sheet = { type: 'policy', id }; else if (t === 'open-sector') ui.sheet = { type: 'sector', id }; break; }
+      case 'memo-go': { ui.modals.shift(); const t = el.dataset.a; if (t === 'view') { ui.view = id === 'pays' ? 'plateau' : id; ui.sheet = null; resetMainScroll(); } else if (t === 'open-policy') ui.sheet = { type: 'policy', id }; else if (t === 'open-sector') ui.sheet = { type: 'sector', id }; break; }
       case 'open-memo': { const m = (S.memoLog || []).find(x => x.n === +id); if (m) ui.modals.unshift({ type: 'memo', memo: m, archive: true }); break; }
       case 'explain-ind': ui.sheet = { type: 'ind', id }; break;
       case 'explain-grp': ui.sheet = { type: 'grp', id }; break;
@@ -4206,7 +4226,7 @@
       case 'replay-next': clearTimeout(replayTimer); replayTick(); return;
       case 'replay-stop': clearTimeout(replayTimer); ui.replay = null; break;
       case 'invest-aid': ui.investAid = +id; break;
-      case 'invest-open': ui.view = 'pays'; ui.paysTab = 'carte'; ui.atlasLayer = 'economie'; ui.mapSel = { t: 'offer' }; break;
+      case 'invest-open': ui.view = 'entreprises'; break;
       case 'invest-go': { const r = M.investChoose(S, id, ui.investAid ?? 0.5); if (r && r.error) toast(r.error); else if (r && r.ok) toast(r.won ? 'L’investisseur a choisi votre site !' : 'L’investisseur est parti ailleurs.'); ui.investCity = null; save(); break; }
       case 'fam-edit': ui.famEdit = !ui.famEdit; break;
       case 'fam-look': M.famSetLook(S, id, el.dataset.v); save(); break;

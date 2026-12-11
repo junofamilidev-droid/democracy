@@ -404,6 +404,7 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   perdants, durée) et des crises de puissance (terres rares, acier, pétrole) à désamorcer.
 - **Course à l’IA** : votre rang ouvre des paliers (productivité, attractivité, technologie européenne) ; l’IA
   automatise des emplois de bureau, la formation amortit le choc.
+- **Ce trimestre** : en tête du plateau, un seul tableau réunit ce qui attend votre décision, ce qu’il faut surveiller (avec le niveau de risque) et l’actualité du monde chiffrée. L’onglet Pays (carte et chantiers régionaux) est mis de côté pour l’instant ; les investisseurs choisissent seuls le meilleur site.
 - **Bilan du trimestre** épuré : sondage, quatre chiffres clés, trois faits, la une, et le détail sur demande.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 

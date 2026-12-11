@@ -2600,7 +2600,7 @@
     t.parts.leak.forEach(p => add(p.label, -big * p.value, 'imp', LEVER_OF[p.label]));
     activeDeals(s).forEach(d => { const D_ = DEAL[d.id]; add('Accord avec ' + POW_AVEC[D_.power] + ' : ventes', D_.get.exp * sc * d.ramp, 'deal', { action: 'open-policy', id: d.host }); add('Accord avec ' + POW_AVEC[D_.power] + ' : achats', -D_.give.imp * sc * d.ramp, 'deal', { action: 'open-policy', id: d.host }); });
     (s.retal || []).forEach(x => { const base = (TRADE_SECT.find(q => q.id === x.sector) || { e: 0 }).e * sc; add('Surtaxe ' + POW_DE[x.power] + ' sur votre ' + TS_NAME[x.sector], -base * powerShare(x.power) * x.level, 'retal', { action: 'open-policy', id: 'protectionnisme' }); });
-    if (s.nb) add('Ventes d’électricité aux voisins', elecFlows(s).revenue - T0.elec * k, 'exp', { action: 'view', id: 'pays' });
+    if (s.nb) add('Ventes d’électricité aux voisins', elecFlows(s).revenue - T0.elec * k, 'exp', { action: 'en-open', id: '' });
     Object.entries((s.pw && s.pw.app) || {}).forEach(([pid, x]) => { if (PW_ACT[pid] && x.tariff > 0.004) add(`Vos droits de douane sur ${POW_AVEC[pid].replace(/^(les|la|l’) ?/, '')} : moins d’achats chez eux`, 0.4 * x.tariff * (((CUR && CUR.imp) || 0.33) * GDP0 * sc) * PW_ACT[pid].imp, 'imp', { action: 'go-power', id: '' }); });
     const known = rows.reduce((a, r) => a + r.value, 0), rest = now - start - known;
     if (Math.abs(rest) >= 0.5) rows.push({ label: 'Prix mondiaux, demande étrangère et autres', value: rest, kind: 'world' });
@@ -5178,8 +5178,10 @@
         const pick = []; cands.forEach(x => { if (pick.length < 3 && !pick.some(p => p.reg === x.c.reg)) pick.push(x.c); });
         const rv = geoOf().rivals || ['un pays voisin'];
         I_.offer = { ...inv, expires: s.turn + 2, cands: pick.map(c => c.id), rival: { name: rv[Math.floor(rand(s) * rv.length)], score: clamp(0.58 + gauss(s) * 0.06, 0.4, 0.75) } };
+        // sans l'onglet Pays, le meilleur site est proposé d'office : l'attractivité du pays décide
+        if (!PAYS_ON) { const best = pick.map(c => c.id).sort((a, b) => investOdds(s, b, 0) - investOdds(s, a, 0))[0]; investChoose(s, best, 0); return; }
         log(s, 'event', `${capFirst(inv.name)} cherche un site pour ${inv.art} ${inv.kind.toLowerCase()} (${nf(inv.jobs)} emplois). Trois sites sont en lice : ${pick.map(c => c.name).join(', ')}.`);
-        (report.events = report.events || []).push({ kind: 'invest', title: 'Un investisseur cherche un site', text: `${capFirst(inv.name)} : ${inv.art} ${inv.kind.toLowerCase()}, ${nf(inv.jobs)} emplois. Choisissez le site sur la carte (onglet Pays, couche Entreprises).`, cost: 0, good: true });
+        (report.events = report.events || []).push({ kind: 'invest', title: 'Un investisseur cherche un site', text: `${capFirst(inv.name)} : ${inv.art} ${inv.kind.toLowerCase()}, ${nf(inv.jobs)} emplois. Choisissez le site sur la carte.`, cost: 0, good: true });
       }
     }
   }
@@ -5353,8 +5355,10 @@
       }
     });
   }
+  const PAYS_ON = false; // l'onglet Pays (carte, chantiers régionaux) est mis de côté : ses attentes ne pénalisent plus
   function needsTurn(s) {
     needsCheck(s);
+    if (!PAYS_ON) { Object.keys(s.regMem || {}).forEach(r => { s.regMem[r] *= 0.97; }); return; }
     regionNeeds(s).forEach(n => {
       const age = s.turn - n.since;
       if (needUnderway(s, n) || n.type === 'usine') return;
@@ -5446,6 +5450,7 @@
   function pendingUnseen(s) { return paysPending(s).filter(x => !x.seen).length; }
   function paysPending(s) {
     const out = [];
+    if (!PAYS_ON) return out;
     if (s.invest && s.invest.offer) out.push({ kind: 'offer', key: 'offer:' + s.invest.offer.kind + ':' + (s.invest.at ?? 0), text: `Un investisseur attend votre réponse : ${s.invest.offer.kind.toLowerCase()}` });
     (s.projects || []).filter(p => p.state === 'debat' || p.state === 'financement').forEach(p => out.push({ kind: 'project', id: p.id, key: 'proj:' + p.id + ':' + p.state, text: `${GP[p.id].name} : ${p.state === 'debat' ? 'concerter ou passer outre' : 'choisir le financement'}` }));
     // une usine ne se décrète pas : l'attente reste en veille jusqu'à ce qu'un investisseur se présente
