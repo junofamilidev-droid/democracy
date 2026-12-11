@@ -233,6 +233,47 @@
     return `<section class="guide"><div class="guide-h"><b>Comment jouer</b><button class="btn sm" data-action="guide-done">Compris</button></div>
       <ol>${steps.map(([ic, h, d], i) => `<li><span class="g-n">${i + 1}</span><span class="g-ic">${I(ic)}</span><span><b>${h}</b><small>${d}</small></span></li>`).join('')}</ol></section>`;
   }
+  // ------------------------------------------------------------------ Conseil des ministres
+  function fxChips(o) {
+    const a = [...Object.entries(o.fx || {}).filter(([, w]) => Math.abs(w) > 1e-4).map(([k, w]) => `<span class="lw-fx ${w > 0 ? 'good' : 'bad'}">${w > 0 ? '▲' : '▼'} ${esc(M.IND[k].name)}</span>`),
+      ...Object.entries(o.grp || {}).filter(([, w]) => Math.abs(w) > 1e-4).map(([g, w]) => `<span class="lw-gr ${w > 0 ? "good" : "bad"}">${w > 0 ? '☺' : '☹'} ${esc((D.GROUPS.find(x => x.id === g) || {}).name || g)}</span>`),
+      ...Object.entries(o.rel || {}).filter(([, w]) => Math.abs(w) > 1e-4).map(([p, w]) => `<span class="lw-fx ${w > 0 ? 'good' : 'bad'}">${w > 0 ? '▲' : '▼'} relation ${esc(M.POW[p].name)}</span>`)];
+    return a.length ? `<div class="cm-fx">${a.join('')}</div>` : '';
+  }
+  function councilSheet() {
+    const C = M.councilStats(S); if (!C) return '<p class="muted">Pas de Conseil des ministres en cours.</p>';
+    const tot = C.items.reduce((a, x) => a + x.now.money * (x.v > 0 ? 1 : 0), 0);
+    return `<div class="sheet-head"><span class="sheet-icon">${I('cabinet')}</span><div><div class="label">Conseil des ministres · ${esc(M.quarterLabel(C.turn))}</div><h2>Les arbitrages du trimestre</h2><p class="small muted">Vos ministres vous soumettent ${C.items.length} dossiers. Réglez chaque curseur : à zéro, vous ne faites rien. Vos choix s’appliquent en fin de trimestre.</p></div></div>
+      <div class="cm-list">${C.items.map(x => { const m = x.minister && S.cabinet[x.cat], o = x.v > 0 ? x.now : x.full, dir = x.now.money;
+        return `<article class="cm ${x.v > 0 ? 'on' : ''}"><header>${m ? avatar(m, 'xs') : `<span class="br-ic">${I(x.cat)}</span>`}<span><small>${m ? esc(m.name) + ' · ' : ''}${esc((D.CATEGORIES.find(c => c.id === x.cat) || {}).name || '')}</small><b>${esc(x.title)}</b></span></header>
+          <p>${esc(x.text)}</p>
+          ${sl(x.v > 0 ? 'Votre arbitrage' : 'Ne rien faire pour l’instant', x.v, { k: 'cm', f: x.id, fmt: 'cm_' + x.id, min: 0, max: x.max, step: x.step, ends: ['rien', String(x.max).replace('.', ',') + x.unit] })}
+          <div class="cm-eff"><span class="cm-money ${dir > 0.01 ? 'bad' : dir < -0.01 ? 'good' : ''}">${x.v > 0 ? (dir > 0 ? `Coût : ${mdf(dir)} par an` : `Rapporte ${mdf(-dir)} par an`) + ` pendant ${x.now.dur >= 8 ? x.now.dur / 4 + ' ans' : x.now.dur + ' trimestres'}` : `<span class="muted">${esc(x.none)}</span>`}</span>${x.v > 0 ? '' : '<small class="muted">Au maximum :</small>'}</div>
+          ${fxChips(o)}</article>`; }).join('')}</div>
+      <p class="small ${tot > 0.05 ? '' : 'muted'}">${tot > 0.05 ? `Au total, vos arbitrages coûtent ${mdf(tot)} par an au budget.` : 'Aucun arbitrage réglé pour l’instant.'} Les dossiers non tranchés sont clos sans mesure à la fin du trimestre.</p>`;
+  }
+  // ------------------------------------------------------------------ sommets
+  function summitSheet() {
+    const U = M.summitStats(S); if (!U) return '<p class="muted">Pas de sommet ce trimestre.</p>';
+    const P = U.P;
+    return `<div class="sheet-head"><span class="sheet-icon">${I('globe')}</span><div><div class="label">${esc(M.quarterLabel(U.turn))} · ${esc(U.place)}</div><h2>${esc(U.S.name)}</h2><p class="small muted">${esc(U.S.text)}</p></div></div>
+      ${P.check ? `<div class="nuance ${P.check.kept ? '' : 'on'}">${I(P.check.kept ? 'check' : 'alert')}<span><b>${P.check.kept ? 'Votre engagement précédent est tenu' : 'Votre engagement précédent n’est pas tenu'}</b> : ${esc(P.check.text)} ${P.check.kept ? 'Votre crédibilité en sortira renforcée.' : 'Vos partenaires vous le feront payer.'}</span></div>` : ''}
+      <div class="sm-sl">${U.S.sl.map(x => sl(x.name, U.set[x.k], { k: 'sm', f: x.k, fmt: 'sm_' + x.k, min: x.min, max: x.max, step: x.step, ends: x.ends })).join('')}</div>
+      <div class="lw-f"><small>Chances que le communiqué final reprenne vos positions</small>${oddsBar(P.p)}</div>
+      <ul class="sm-lines">${P.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+      ${fxChips({ grp: P.grp, rel: P.rel })}
+      ${P.money > 0.01 ? `<p class="small">Coût : <b>${mdf(P.money * S.gdp / (S.gdp0 || S.gdp))}</b> par an pendant quatre ans.</p>` : ''}
+      <p class="small muted">Le sommet a lieu en fin de trimestre avec ces réglages. Un communiqué favorable renforce votre crédibilité internationale, qui pèse dans toutes vos négociations.</p>`;
+  }
+  // ------------------------------------------------------------------ calendrier du monde
+  function calSheet() {
+    const W = M.worldCalStats(S);
+    return `<div class="sheet-head"><span class="sheet-icon">${I('calendar')}</span><div><div class="label">Le monde</div><h2>Le calendrier du monde</h2><p class="small muted">Les grands rendez-vous qui vont peser sur vous, annoncés à l’avance, et le prix du pétrole.</p></div></div>
+      <div class="facts"><div><span class="label">Baril de Brent</span><b>${nf0.format(W.oil)} $</b><small>${W.oil > 95 ? 'cher : carburants et chauffage pèsent' : W.oil < 65 ? 'bon marché' : 'prix habituel'}</small></div></div>
+      ${W.oilHist.length > 1 ? `<div class="label">Le baril, trimestre par trimestre</div>${(() => { const sc = niceScale(W.oilHist.concat([75])); return lineChart([{ values: W.oilHist, color: 'var(--c-economie)', area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, ref: 75, h: 110, fmt: v => nf0.format(v) + ' $' }); })()}` : ''}
+      <div class="label">À venir</div><div class="cal-list">${W.next.length ? W.next.map(E => `<div class="cal-i"><span class="cal-d">${esc(M.quarterLabel(E.turn))}</span><span><b>${esc(E.name)}</b><small>${esc(E.text)}</small>${E.out ? `<small class="muted">Issues possibles : ${E.out.map(o => esc(o.name.toLowerCase())).join(' ; ')}.</small>` : ''}</span></div>`).join('') : '<p class="small muted">Rien d’annoncé dans les deux prochaines années.</p>'}</div>
+      ${W.past.length ? `<div class="label">Ce qui s’est passé</div><div class="cal-list">${W.past.map(E => `<div class="cal-i past"><span class="cal-d">${esc(M.quarterLabel(E.turn))}</span><span><b>${esc(E.name)} : ${esc(E.res.charAt(0).toLowerCase() + E.res.slice(1))}</b><small>${esc(E.text)}</small></span></div>`).join('')}</div>` : ''}`;
+  }
   // ------------------------------------------------------------------ « Ce trimestre » : à décider, à surveiller, le monde
   const START_Y = () => +((M.quarterLabel(S.turn).match(/\d{4}/) || [2027])[0]);
   function briefBoard() {
@@ -240,6 +281,8 @@
     const row = (o) => `<button class="br-i ${o.tone || ''}" data-action="${o.action}" data-id="${esc(o.id || '')}" ${o.key ? `data-key="${esc(o.key)}"` : ''}><span class="br-ic">${I(o.icon)}</span><span class="br-t"><b>${esc(o.title)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${o.gauge != null ? `<span class="br-g"><i style="width:${Math.round(Math.min(1, o.gauge) * 100)}%"></i><em class="num">${Math.round(o.gauge * 100)} %</em></span>` : '<span class="br-arr">›</span>'}</button>`;
     // à décider
     const dec = [];
+    { const C = M.councilStats(S); if (C) { const n = C.items.filter(x => x.v > 0).length; dec.push({ action: 'open-council', id: '', icon: 'cabinet', tone: S.council && !S.council.seen ? 'new' : '', title: `Conseil des ministres : ${C.items.length} arbitrage${C.items.length > 1 ? 's' : ''}`, sub: n ? `${n} réglé${n > 1 ? 's' : ''} · ${C.items.map(x => x.title.toLowerCase()).join(', ')}` : C.items.map(x => x.title).join(' · ') }); } }
+    { const U = M.summitStats(S); if (U) dec.push({ action: 'open-summit', id: '', icon: 'globe', title: `${U.S.name} à ${U.place}`, sub: `fin du trimestre · chances d’un communiqué favorable ${Math.round(U.P.p * 100)} %` }); }
     { const LS = M.legStats(S); LS.live.filter(T => !T.mine && !T.stanceSet).slice(0, 2).forEach(T => dec.push({ action: 'view', id: 'parlement', icon: 'parliament', title: `Prendre position sur « ${T.L.name} »`, sub: `Texte du groupe ${T.byShort} · vote ${T.stage === 'seance' ? 'ce trimestre' : 'au trimestre prochain'}` }));
       LS.live.filter(T => T.mine && T.stage === 'commission' && !T.scopeSeen).slice(0, 1).forEach(T => dec.push({ action: 'view', id: 'parlement', icon: 'parliament', title: `Régler la portée de « ${T.L.name} »`, sub: 'Votre texte est en commission' })); }
     if (S.referendum) dec.push({ action: 'open-policy', id: S.referendum.pid, icon: 'participation', title: `Référendum : ${M.POL[S.referendum.pid].name}`, sub: `${M.fmtPol(S.referendum.pid, S.referendum.from)} → ${M.fmtPol(S.referendum.pid, S.referendum.to)} · fin du trimestre` });
@@ -263,12 +306,14 @@
     const world = T.map(x => { const m = M.TREND_M[x.id], F = M.trendForecast(S, x.id), end = F.now[F.now.length - 1], up = end > F.value;
       const d = end - F.value, flat = Math.abs(d) < m.amp * 0.02, tone = flat ? '' : (d * m.good > 0 ? 'good' : 'bad');
       return `<button class="br-w" data-action="open-trend" data-id="${x.id}"><span class="br-t"><b>${esc(x.name)}</b><small>${esc(m.short)}</small></span><span class="br-v"><b class="num">${esc(trFmt(m, F.value))}</b><small class="${tone}">${flat ? 'stable sur 3 ans' : (d > 0 ? '▲ ' : '▼ ') + esc(trFmt(m, end)) + ' en ' + (START_Y() + 3)}</small></span></button>`; }).join('');
+    const W = M.worldCalStats(S), oh = W.oilHist, o0 = oh.length > 4 ? oh[oh.length - 5] : oh[0] ?? W.oil;
+    const cal = `<button class="br-w" data-action="open-cal" data-id=""><span class="br-t"><b>Baril de Brent</b><small>${W.next.length ? `À venir : ${esc(W.next[0].name.toLowerCase())}, ${esc(M.quarterLabel(W.next[0].turn))}` : 'prix mondial du pétrole'}</small></span><span class="br-v"><b class="num">${nf0.format(W.oil)} $</b><small class="${Math.abs(W.oil - o0) < 3 ? '' : W.oil > o0 ? 'bad' : 'good'}">${Math.abs(W.oil - o0) < 3 ? 'stable sur un an' : (W.oil > o0 ? '▲ ' : '▼ ') + nf0.format(Math.abs(W.oil - o0)) + ' $ sur un an'}</small></span></button>`;
     const col = (title, count, body, empty, extra) => `<div class="br-col"><div class="br-h"><h4>${title}</h4>${count ? `<span class="br-n">${count}</span>` : ''}${extra || ''}</div>${body || `<p class="br-empty">${empty}</p>`}</div>`;
     return `<section class="brief"><div class="brief-top"><h3>Ce trimestre</h3><small>${esc(M.quarterLabel(S.turn))}${S.bills.length ? ` · ordre du jour du Parlement ${M.agendaUsed(S)}/${M.agendaMax(S)}` : ''}</small></div>
       <div class="br-grid">
         ${col('À décider', dec.length, dec.slice(0, 6).map(row).join(''), 'Rien n’attend votre décision. Le plateau est à vous.')}
         ${col('À surveiller', watch.length, watch.slice(0, 6).map(row).join('') + (good.length ? `<div class="br-good">${good.map(x => `<button class="br-tag" data-action="explain-sit" data-id="${x.id}" data-key="sit:${x.id}">${I('star')}${esc(x.name)}</button>`).join('')}</div>` : ''), 'Aucun signal inquiétant.' + (good.length ? '' : ''))}
-        ${col('Le monde en ce moment', 0, world, 'Calme plat sur la scène mondiale.', `<button class="br-link" data-action="view" data-id="monde">Europe et monde ›</button>`)}
+        ${col('Le monde en ce moment', 0, world + cal, 'Calme plat sur la scène mondiale.', `<button class="br-link" data-action="view" data-id="monde">Europe et monde ›</button>`)}
       </div></section>`;
   }
   function viewPlateau() {
@@ -1347,7 +1392,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1860,6 +1905,17 @@
       ${tab === 'europe' && S.eu ? parlEurope() : parlNational()}</div>`;
   }
   // ------------------------------------------------------------------ curseurs : on règle, la fin du trimestre tranche
+  // formats des curseurs du Conseil des ministres et des sommets
+  function fmtSL(fmt, v) {
+    if (fmt.startsWith('cm_')) { const x = (M.councilStats(S) || { items: [] }).items.find(y => y.id === fmt.slice(3)); return +v === 0 ? 'rien' : String(Math.round(v * 100) / 100).replace('.', ',') + (x ? x.unit : ''); }
+    if (fmt.startsWith('sm_')) { const k = fmt.slice(3), n = +v;
+      if (k === 'chine') return n < -0.3 ? 'coopérer' : n > 0.3 ? 'fermeté' : 'équilibre';
+      if (k === 'euro') return n < -0.3 ? 'surtout américains' : n > 0.3 ? 'surtout européens' : 'équilibrés';
+      if (k === 'promesse') return nf1.format(n) + ' % du PIB';
+      if (k === 'objectif') return '−' + nf0.format(n) + ' %';
+      return n === 0 ? 'rien' : nf1.format(n) + ' Md€/an'; }
+    return SLF[fmt](v);
+  }
   const SLF = {
     pct: v => Math.round(v * 100) + ' %', cap: v => (+v === 0 ? 'aucun' : v + ' capital'), md: v => (+v === 0 ? 'rien' : nf1.format(+v) + ' Md€/an'), months: v => (+v === 0 ? 'aucun' : Math.round(v) + ' mois'),
     scope: v => (v < -0.15 ? 'atténué' : v > 0.15 ? 'renforcé' : 'tel quel') + ` · effets ×${nf1.format(1 + 0.4 * v)}`, guard: v => (v < 0.1 ? 'aucun' : v < 0.5 ? 'quelques garanties' : 'évaluation et garde-fous'),
@@ -1871,7 +1927,7 @@
   };
   function sl(label, v, o) {
     const id = 'sl-' + o.k + '-' + (o.n ?? o.pid ?? '') + '-' + o.f;
-    return `<label class="sl ${o.cls || ''}"><span class="sl-top"><b>${label}</b><span class="sl-v">${esc(SLF[o.fmt](v))}</span></span>
+    return `<label class="sl ${o.cls || ''}"><span class="sl-top"><b>${label}</b><span class="sl-v">${esc(fmtSL(o.fmt, v))}</span></span>
       <input type="range" id="${id}" min="${o.min}" max="${o.max}" step="${o.step}" value="${v}" data-action="sl" data-k="${o.k}" data-f="${o.f}" data-fmt="${o.fmt}" ${o.n != null ? `data-n="${o.n}"` : ''} ${o.pid ? `data-pid="${o.pid}"` : ''} ${o.dis ? 'disabled' : ''} style="--fill:${((v - o.min) / (o.max - o.min) * 100).toFixed(1)}%">
       ${o.ends ? `<span class="sl-ends"><small>${o.ends[0]}</small><small>${o.ends[1]}</small></span>` : ''}${o.hint ? `<small class="sl-h">${o.hint}</small>` : ''}</label>`;
   }
@@ -3167,9 +3223,9 @@
       { n, min: sc.min, max: sc.max, ticks: sc.ticks, h: 190, fmt: v => trFmt(m, v).replace(m.unit, ''), markers: [{ i: o, label: 'aujourd’hui' }], label: m.name });
     const E = M.euInitStats(S), avail = new Set(E ? E.list.map(p => p.id) : []);
     const resp = F.mit.map(r => { const on = r.x, d = Math.abs(F.none[F.none.length - 1] - (m.base)) * Math.abs(r.w);
-      const act = r.act.kind === 'eu' ? `data-action="open-eutext" data-id="${r.act.id}"` : r.act.kind === 'fil' ? `data-action="open-fil" data-id="${r.act.id}"` : `data-action="open-policy" data-id="${r.act.id}"`;
+      const act = r.act.kind === 'power' ? `data-action="go-power" data-id="${r.act.id}"` : r.act.kind === 'eu' ? `data-action="open-eutext" data-id="${r.act.id}"` : r.act.kind === 'fil' ? `data-action="open-fil" data-id="${r.act.id}"` : `data-action="open-policy" data-id="${r.act.id}"`;
       const st = r.act.kind === 'eu' ? ((S.euLaws || {})[r.act.id] != null ? 'adoptée' : S.euNext === r.act.id ? 'portée au prochain Conseil' : avail.has(r.act.id) ? 'pas encore proposée' : 'votée récemment, pas adoptée') : on > 0.95 ? 'à fond' : on > 0.02 ? `${nf0.format(on * 100)} % de son effet possible` : 'pas utilisée';
-      return `<button class="tr-resp ${on > 0.02 ? 'on' : ''}" ${act}><span class="tr-ic">${I(r.act.kind === 'eu' ? 'globe' : r.act.kind === 'fil' ? 'industrie' : r.act.id)}</span><span><b>${esc(r.label)}</b><small>${r.act.kind === 'eu' ? 'Union européenne' : r.act.kind === 'fil' ? 'Levier de filière' : 'Loi nationale'} · ${esc(st)}</small></span>
+      return `<button class="tr-resp ${on > 0.02 ? 'on' : ''}" ${act}><span class="tr-ic">${I(r.act.kind === 'eu' ? 'globe' : r.act.kind === 'fil' ? 'industrie' : r.act.id)}</span><span><b>${esc(r.label)}</b><small>${r.act.kind === 'power' ? 'Rapport de force' : r.act.kind === 'eu' ? 'Union européenne' : r.act.kind === 'fil' ? 'Levier de filière' : 'Loi nationale'} · ${esc(st)}</small></span>
         <span class="tr-g"><small>à plein, dans 3 ans</small><b class="num good">${m.good < 0 ? '−' : '+'}${esc(trFmt(m, d))}</b></span><span class="tr-bar"><i style="width:${(on * 100).toFixed(0)}%"></i></span></button>`; }).join('');
     return `<div class="sheet-head"><span class="sheet-icon">${I('globe')}</span><div><div class="label">Le monde en ce moment · depuis ${esc(M.quarterLabel(x.at))}</div><h2>${esc(x.name)}</h2><p class="small muted">${esc(x.text)}</p></div></div>
       <div class="facts"><div><span class="label">${esc(m.short)}</span><b>${esc(trFmt(m, F.value))}</b><small>aujourd’hui</small></div>
@@ -3863,6 +3919,7 @@
         <p class="small start-hint">Aucun parti ne vous ressemble ? Créez le vôtre avec « Sur mesure ». Vous pourrez aussi faire évoluer votre ligne en cours de partie, lors d’un congrès.</p>
       </div>
       <div><h3>Le pays que vous gouvernez</h3><div class="choice-grid countries">${D.COUNTRIES.map(c => `<button class="choice" aria-pressed="${st.country === c.id}" data-action="setup-country" data-id="${c.id}"><b>${esc(c.name)}</b><span class="c-tag">${esc(c.tag)}</span><span>${esc(c.desc)}</span><span class="c-facts">${nf0.format(c.demo.pop)} M d’habitants · PIB ${nf0.format(c.gdp)} Md€ · dette ${Math.round(c.debt * 100)} % · déficit ${nf1.format(c.deficit * 100)} % · ${Math.round((c.demo.ages[3] + c.demo.ages[4]) * 100)} % de plus de 60 ans</span></button>`).join('')}</div></div>
+      <div><h3>Situation de départ</h3><div class="choice-grid">${M.SCENARIOS.map(x => `<button class="choice" aria-pressed="${(st.scenario || 'normal') === x.id}" data-action="setup-scen" data-id="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.desc)}</span></button>`).join('')}</div></div>
       <div><h3>Difficulté</h3><div class="choice-grid">${Object.entries(M.DIFFICULTY).map(([id, d]) => `<button class="choice" aria-pressed="${st.difficulty === id}" data-action="setup-diff" data-id="${id}"><b>${esc(d.label)}</b><span>Dette ${d.debt < 1.1 ? 'allégée' : d.debt > 1.1 ? 'alourdie' : 'normale'} · ${d.start} de capital${id === 'difficile' ? ' · électeurs exigeants' : id === 'facile' ? ' · électeurs indulgents' : ''}</span></button>`).join('')}</div></div>
       <div><h3>Votre grand dessein</h3><p class="small start-hint">L’ambition qui marquera votre passage. Une étape à franchir à chaque élection ; ses mesures clés vous coûtent moins de capital politique.</p><div class="choice-grid">${[{ id: '', name: 'Aucun', desc: 'Gouverner au fil des événements.' }, ...D.DESSEINS].map(d => `<button class="choice" aria-pressed="${(st.dessein || '') === d.id}" data-action="setup-dessein" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></button>`).join('')}</div></div>
       <div><h3>Promesses de campagne · ${st.promises.length}/3</h3><div class="choice-grid">${D.PROMISES.map(p => `<button class="choice" aria-pressed="${st.promises.includes(p.id)}" data-action="setup-promise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.goal)}</span></button>`).join('')}</div></div>
@@ -4031,7 +4088,7 @@
       const nGood = c.traits.filter(t => M.TRAITS[t].good).length, nBad = c.traits.length - nGood;
       if (nGood !== 2 || nBad !== 2) { toast('Choisissez exactement 2 atouts et 2 handicaps pour votre parti.'); return; }
     }
-    S = M.createGame({ country: ui.setup.country, partyId: ui.setup.partyId, custom: ui.setup.partyId === 'joueur' ? ui.setup.custom : null, difficulty: ui.setup.difficulty, promises: ui.setup.promises, dessein: ui.setup.dessein || null });
+    S = M.createGame({ country: ui.setup.country, partyId: ui.setup.partyId, custom: ui.setup.partyId === 'joueur' ? ui.setup.custom : null, difficulty: ui.setup.difficulty, scenario: ui.setup.scenario || 'normal', promises: ui.setup.promises, dessein: ui.setup.dessein || null });
     ui.view = 'plateau'; ui.modals = []; ui.sheet = null; ui.draft = {};
     save(); render(); window.scrollTo(0, 0);
   }
@@ -4083,6 +4140,7 @@
     switch (a) {
       case 'setup-party': ui.setup.partyId = id; break;
       case 'setup-diff': ui.setup.difficulty = id; break;
+      case 'setup-scen': ui.setup.scenario = id; break;
       case 'setup-promise':
       case 'toggle-promise': {
         const p = ui.setup.promises; const i = p.indexOf(id);
@@ -4166,6 +4224,9 @@
       case 'open-sector': ui.sheet = M.FIL.some(f => f.id === id) ? { type: 'fil', id } : { type: 'sector', id }; break;
       case 'open-fil': ui.sheet = { type: 'fil', id }; break;
       case 'tr-p': ui.trP = id; break;
+      case 'open-council': ui.sheet = { type: 'council' }; if (S.council) S.council.seen = true; save(); break;
+      case 'open-summit': ui.sheet = { type: 'summit' }; break;
+      case 'open-cal': ui.sheet = { type: 'cal' }; break;
       case 'open-trend': ui.sheet = { type: 'trend', id }; break;
       case 'open-eutext': ui.sheet = { type: 'eutext', id }; break;
       case 'open-sector-detail': ui.sheet = { type: 'sector', id }; break;
@@ -4258,7 +4319,7 @@
     const el = e.target;
     if (el.dataset.action === 'custom-name') { ui.setup.custom.name = el.value || 'Mon parti'; return; }
     if (el.dataset.action === 'custom-short') { ui.setup.custom.short = el.value; return; }
-    if (el.dataset.action === 'sl') { const lab = (el.closest('.sl') || el.parentElement).querySelector('.sl-v, .eo-tg'); if (lab) lab.textContent = SLF[el.dataset.fmt](+el.value); el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min) * 100).toFixed(1) + '%'); return; }
+    if (el.dataset.action === 'sl') { const lab = (el.closest('.sl') || el.parentElement).querySelector('.sl-v, .eo-tg'); if (lab) lab.textContent = fmtSL(el.dataset.fmt, +el.value); el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min) * 100).toFixed(1) + '%'); return; }
     if (el.dataset.action === 'pdraft') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtNum(+el.value, +el.dataset.step) + el.dataset.unit; return; }
     if (el.dataset.action === 'lev') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtLev(el.dataset.lid, +el.value); return; }
     if (el.dataset.action === 'cideo' || el.dataset.action === 'cong') { const lab = el.parentElement.querySelector('.axis-top .num'); if (lab) lab.textContent = (el.value > 0 ? '+' : '') + nf1.format(el.value / 10); return; }
@@ -4276,7 +4337,9 @@
       if (k === 'eu') r = M.euInitEffort(S, v);
       if (k === 'fil') r = M.filSet(S, f, v);
       if (k === 'euc') { if (f === 'stance') ui.euStance = v > 0 ? 'pour' : v < 0 ? 'contre' : 'abstention'; if (f === 'ver') ui.euVer = v; if (f === 'effort') ui.euEffort = v; r = { ok: true }; }
-      if (k === 'grid') { if (f === 'shield') r = M.gridSetShield(S, v); else if (f === 'goalShare') r = M.gridSetGoal(S, v, S.grid.goal.year); else if (f === 'goalYear') r = M.gridSetGoal(S, S.grid.goal.share, v); else r = M.gridSetRate(S, f, v); }
+      if (k === 'cm') r = M.councilSet(S, f, v);
+      else if (k === 'sm') r = M.summitSet(S, f, v);
+      else if (k === 'grid') { if (f === 'shield') r = M.gridSetShield(S, v); else if (f === 'goalShare') r = M.gridSetGoal(S, v, S.grid.goal.year); else if (f === 'goalYear') r = M.gridSetGoal(S, S.grid.goal.share, v); else r = M.gridSetRate(S, f, v); }
       if (r && r.error) toast(r.error);
       save(); render(); const again = document.getElementById(el.id); if (again) again.focus();
       return;

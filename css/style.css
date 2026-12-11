@@ -2542,3 +2542,22 @@ button.wn-c:hover { border-color: var(--accent); box-shadow: var(--shadow-1); }
 .br-w { grid-template-columns: 1fr auto; }
 .br-v { display: grid; justify-items: end; gap: 1px; text-align: right; } .br-v b { font-size: .95rem; } .br-v small { font-size: .7rem; color: var(--muted); white-space: nowrap; } .br-v small.good { color: var(--good); } .br-v small.bad { color: var(--bad); }
 .brief-top { flex-wrap: wrap; row-gap: 2px; }
+/* Conseil des ministres, sommets, calendrier du monde */
+.cm-list { display: grid; gap: 10px; margin: 6px 0 10px; }
+.cm { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 8px; background: var(--surface); }
+.cm.on { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); box-shadow: inset 3px 0 0 var(--accent); }
+.cm header { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; }
+.cm header > span:last-child { display: grid; } .cm header small { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; } .cm header b { font-family: var(--font-display); font-stretch: 82%; font-size: 1.08rem; line-height: 1.2; }
+.cm > p { margin: 0; font-size: .86rem; color: var(--muted); line-height: 1.45; }
+.cm .sl { margin: 0; }
+.cm-eff { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: .82rem; } .cm-money { font-weight: 700; } .cm-money.bad { color: var(--bad); } .cm-money.good { color: var(--good); } .cm-money .muted { font-weight: 400; }
+.cm-fx { display: flex; flex-wrap: wrap; gap: 4px; }
+.lw-gr.good { color: var(--good); } .lw-gr.bad { color: var(--bad); }
+.br-i.new .br-ic { background: var(--accent); color: #fff; }
+.sm-sl { display: grid; gap: 10px; margin: 8px 0 12px; }
+.sm-lines { margin: 8px 0; padding-left: 18px; font-size: .86rem; line-height: 1.5; }
+.cal-list { display: grid; gap: 2px; margin-bottom: 12px; }
+.cal-i { display: grid; grid-template-columns: 74px 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+.cal-i > span:last-child { display: grid; gap: 2px; } .cal-i b { font-size: .9rem; } .cal-i small { font-size: .78rem; color: var(--muted); line-height: 1.4; }
+.cal-d { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); padding-top: 2px; }
+.cal-i.past .cal-d { color: var(--muted); }

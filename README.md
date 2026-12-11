@@ -405,6 +405,10 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
 - **Course à l’IA** : votre rang ouvre des paliers (productivité, attractivité, technologie européenne) ; l’IA
   automatise des emplois de bureau, la formation amortit le choc.
 - **Ce trimestre** : en tête du plateau, un seul tableau réunit ce qui attend votre décision, ce qu’il faut surveiller (avec le niveau de risque) et l’actualité du monde chiffrée. L’onglet Pays (carte et chantiers régionaux) est mis de côté pour l’instant ; les investisseurs choisissent seuls le meilleur site.
+- **Conseil des ministres** : chaque trimestre, deux ou trois arbitrages soumis par vos ministres (urgences, point d’indice, remise carburant, superprofits, aide militaire…), réglés au curseur avec leur coût et leurs effets.
+- **Sommets** : G7 au printemps, OTAN en été, COP à l’automne, réglés au curseur ; vos promesses (défense, climat) sont vérifiées au sommet suivant et pèsent sur votre crédibilité.
+- **Calendrier du monde** : élection américaine de 2028, élections chez les voisins, congrès chinois, réunions de l’OPEP+, annoncés à l’avance avec leurs issues possibles ; le prix du baril fluctue et pèse sur la facture pétrolière.
+- **Situations de départ** : le pays tel qu’il est, gouvernement minoritaire, crise de la dette, choc pétrolier, récession ou pays en colère.
 - **Bilan du trimestre** épuré : sondage, quatre chiffres clés, trois faits, la une, et le détail sur demande.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
