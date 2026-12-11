@@ -386,6 +386,20 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   entreprises et ses institutions (Assemblée nationale, Bundestag, Chambre des députés, Congrès des députés…).
   Les voisins, l’Union européenne, les États-Unis, la Chine et les pays émergents sont ceux du monde réel ;
   les partis et les personnalités restent fictifs.
+- **Quatorze filières vivantes** : automobile, aéronautique, agriculture, pharmacie, industrie, numérique, mais
+  aussi batteries, semi-conducteurs, hydrogène, spatial, défense, biotechnologies, luxe et culture/jeu vidéo.
+  Chacune a ses curseurs propres (bonus écologique, fonds souverain, commandes publiques…), un cycle de vie
+  (émergente, en croissance, mature, en déclin), des dépendances amont (une rupture de puces ou de terres rares
+  freine l’aval) et un poids dans le rapport de force. Les filières neuves partent petites et grandissent vite
+  si on les soutient.
+- **Le monde en ce moment** : des tendances réelles (voitures électriques chinoises, IA générative, réarmement,
+  sécheresses, subventions américaines, pénuries de médicaments) pèsent sur les filières, avec des réponses
+  européennes ou nationales qui les atténuent.
+- **Rapport de force utile** : un tableau de ce que vos positions vous rapportent, des accords chiffrés (gagnants,
+  perdants, durée) et des crises de puissance (terres rares, acier, pétrole) à désamorcer.
+- **Course à l’IA** : votre rang ouvre des paliers (productivité, attractivité, technologie européenne) ; l’IA
+  automatise des emplois de bureau, la formation amortit le choc.
+- **Bilan du trimestre** épuré : sondage, quatre chiffres clés, trois faits, la une, et le détail sur demande.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
 ## Structure

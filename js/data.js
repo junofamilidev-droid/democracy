@@ -1971,6 +1971,8 @@
     { id: 'eau', name: 'Plan européen de résilience de l’eau', axis: { eco: 0.6 },
       desc: 'Réserves, réutilisation des eaux usées et sobriété : des fonds européens, une contribution nationale.',
       fx: { climat: 0.02, agriculture: 0.01 }, money: -1, grp: { ecologistes: 0.03, ruraux: 0.01 } },
+    { id: 'surtaxe_ve', name: 'Surtaxe européenne sur les voitures électriques chinoises', axis: { econ: -0.3, eco: -0.1 }, desc: 'Jusqu’à 35 % de droits sur les voitures électriques fabriquées en Chine : les constructeurs européens respirent, les prix montent, Pékin menace de riposter.', fx: { automobile: 0.03, pouvoir_achat: -0.005 }, rel: { orient: -0.06 }, grp: { ouvriers: 0.03, classeMoyenne: -0.01 } },
+    { id: 'plan_industriel', name: 'Plan industriel européen', axis: { econ: -0.4 }, desc: 'Subventions européennes aux batteries, aux puces et à l’hydrogène pour répondre aux crédits d’impôt américains.', fx: { industrie: 0.02, innovation: 0.01 }, money: -2, grp: { ouvriers: 0.02, entrepreneurs: 0.01 } },
     { id: 'puces', name: 'Deuxième plan européen pour les semi-conducteurs', axis: { econ: -0.2 },
       desc: 'Des subventions communes pour bâtir des usines de puces en Europe et réduire la dépendance à l’Asie.',
       fx: { tech: 0.02, industrie: 0.02 }, money: 2, grp: { ouvriers: 0.01 } },
