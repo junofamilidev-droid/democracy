@@ -242,7 +242,7 @@
       ${guideCard()}
       ${pend.length ? `<button class="todo-bar" data-action="view" data-id="pays">${I('map')}<span><b>${pend.length} décision${pend.length > 1 ? 's' : ''} vous attend${pend.length > 1 ? 'ent' : ''} dans l’onglet Pays</b><small>${esc(pend.slice(0, 2).map(x => x.text).join(' · '))}${pend.length > 2 ? '…' : ''}</small></span><em>Ouvrir la carte →</em></button>` : ''}
       ${(() => { const LS = M.legStats(S), stance = LS.live.filter(T => !T.mine && !T.stanceSet), am = LS.live.filter(T => T.mine && T.stage === 'commission' && !T.scopeSeen); return stance.length || am.length ? `<button class="todo-bar parl" data-action="view" data-id="parlement">${I('parliament')}<span><b>${stance.length ? `Le groupe ${esc(stance[0].byShort)} dépose « ${esc(stance[0].L.name)} » : prenez position` : `En commission : réglez la portée de « ${esc(am[0].L.name)} »`}</b><small>Le vote a lieu ${stance.length && stance[0].stage === 'seance' ? 'à la fin de ce trimestre' : 'au trimestre prochain'}</small></span><em>Parlement →</em></button>` : ''; })()}
-      ${(() => { const T = M.trendsStats(S); return T.length ? `<button class="wn-strip" data-action="view" data-id="monde">${I('globe')}<span><small>Le monde en ce moment</small><b>${T.map(x => esc(x.name)).join(' · ')}</b></span><em>Vos réponses →</em></button>` : ''; })()}
+      ${(() => { const T = M.trendsStats(S); return T.length ? `<button class="wn-strip" data-action="open-trend" data-id="${T[T.length - 1].id}">${I('globe')}<span><small>Le monde en ce moment</small><b>${T.map(x => esc(x.name)).join(' · ')}</b></span><em>Graphique et réponses →</em></button>` : ''; })()}
       ${crisisBanner()}
       ${sits.length || S.bills.length || S.referendum || Object.keys(S.gpProp || {}).length || (S.projects || []).some(p => ['debat', 'financement'].includes(p.state)) || M.risksAll(S).some(r => r.risk >= 0.35) || Object.keys(S.strikes || {}).length || M.svcStats(S).some(x => x.state < 0.88) || use >= 0.9 || (S.retal || []).length || S.court || M.actorStats(S).some(a => a.act && a.act.kind === 'low') || M.firmStats(S).some(c => c.ev && !c.dead) || M.sectorStats(S).rows.some(r => r.level === 'penurie') ? `<div class="board-strip">
         ${S.bills.length ? `<span class="agenda-chip" title="Séances disponibles au Parlement ce trimestre">${I('calendar')} Ordre du jour ${M.agendaUsed(S)}/${M.agendaMax(S)}</span>` : ''}
@@ -544,7 +544,14 @@
         <div class="tr-xm-row"><span>Achats à l’étranger</span><span class="tr-xm-track"><i class="m" style="width:${(t.imports / mxXM * 100).toFixed(1)}%"></i></span><b class="num">${nf0.format(t.imports)}<small> Md€</small></b></div>
         <p class="small">Pour 100 € achetés à l’étranger, le pays en vend <b>${nf0.format(cover * 100)} €</b>${Dr ? ` (${nf0.format(Dr.cover0 * 100)} € au début du mandat)` : ''}. ${bal < 0 ? 'Un déficit, c’est une part de votre demande qui fait tourner des usines à l’étranger.' : 'Un excédent soutient l’emploi et la croissance chez vous.'}</p>
       </div>
-      ${hist.length > 1 ? (() => { const all = hist.flatMap(h => [h.tr.x, h.tr.m]), lo = Math.floor(Math.min(...all) * 0.97 / 50) * 50, hi = Math.ceil(Math.max(...all) * 1.02 / 50) * 50; return `<div class="tr-chart">${lineChart([{ values: hist.map(h => h.tr.x), color: 'var(--tr-x)', w: 2.2 }, { values: hist.map(h => h.tr.m), color: 'var(--tr-m)', w: 2.2 }], { h: 130, min: lo, max: hi, ticks: [lo, (lo + hi) / 2, hi], fmt: v => nf0.format(v) })}<div class="legend"><span><i style="background:var(--tr-x)"></i>Ventes</span><span><i style="background:var(--tr-m)"></i>Achats</span><span class="muted">Md€ par an, trimestre par trimestre</span></div></div>`; })() : ''}
+      ${(() => { const TP = M.tradeByPartner(S), sel = ui.trP && TP.some(q => q.id === ui.trP) ? ui.trP : 'all', k = TP.findIndex(q => q.id === sel), hp = S.history.filter(h => h.tp);
+        const seg = `<div class="seg tr-seg">${[['all', 'Tous'], ...TP.map(q => [q.id, q.id === 'union' ? 'Union' : q.name])].map(([id, l]) => `<button class="seg-b" aria-pressed="${sel === id}" data-action="tr-p" data-id="${id}">${esc(l)}</button>`).join('')}</div>`;
+        if (sel === 'all') return seg + (hist.length > 1 ? '' : '');
+        const q = TP[k], xs = hp.map(h => h.tp[k][0]), ms = hp.map(h => h.tp[k][1]);
+        return seg + `<div class="tr-chart">${xs.length > 1 ? (() => { const sc = niceScale(xs.concat(ms)); return lineChart([{ values: xs, color: 'var(--tr-x)', w: 2.2 }, { values: ms, color: 'var(--tr-m)', w: 2.2 }], { h: 130, min: sc.min, max: sc.max, ticks: sc.ticks, fmt: v => nf0.format(v) }); })() : '<p class="small muted">La courbe apparaîtra à la fin du trimestre.</p>'}
+          <div class="legend"><span><i style="background:var(--tr-x)"></i>Ventes à ${esc(q.id === 'union' ? 'l’Union' : q.name)} · ${nf0.format(q.x)} Md€</span><span><i style="background:var(--tr-m)"></i>Achats · ${nf0.format(q.m)} Md€</span><b class="${toneOf(q.x - q.m)}">Solde ${mdS(q.x - q.m)}</b></div>
+          <p class="small muted">${[q.parts.energie > 1 ? `dont ${nf0.format(q.parts.energie)} Md€ de gaz et de pétrole` : '', q.parts.voitures > 0.5 ? `dont ${nf0.format(q.parts.voitures)} Md€ de voitures électriques` : '', q.parts.surtaxes < -0.5 ? `ventes perdues par leurs surtaxes : ${nf0.format(-q.parts.surtaxes)} Md€` : '', q.parts.accords > 0.5 ? `ventes gagnées par vos accords : ${nf0.format(q.parts.accords)} Md€` : '', q.parts.vosDroits < -0.5 ? `achats évités par vos droits de douane : ${nf0.format(-q.parts.vosDroits)} Md€` : ''].filter(Boolean).join(' · ') || 'Échanges ordinaires.'}</p></div>`; })()}
+      ${(!ui.trP || ui.trP === 'all') && hist.length > 1 ? (() => { const all = hist.flatMap(h => [h.tr.x, h.tr.m]), lo = Math.floor(Math.min(...all) * 0.97 / 50) * 50, hi = Math.ceil(Math.max(...all) * 1.02 / 50) * 50; return `<div class="tr-chart">${lineChart([{ values: hist.map(h => h.tr.x), color: 'var(--tr-x)', w: 2.2 }, { values: hist.map(h => h.tr.m), color: 'var(--tr-m)', w: 2.2 }], { h: 130, min: lo, max: hi, ticks: [lo, (lo + hi) / 2, hi], fmt: v => nf0.format(v) })}<div class="legend"><span><i style="background:var(--tr-x)"></i>Ventes</span><span><i style="background:var(--tr-m)"></i>Achats</span><span class="muted">Md€ par an, trimestre par trimestre</span></div></div>`; })() : ''}
     </section>`;
     // 2. pourquoi le solde a bougé (cascade)
     let water = '';
@@ -581,7 +588,8 @@
       <div class="tp-grid">${P.map(p => { const state = p.retal.length ? 'bad' : p.deals.length ? 'good' : p.prov > 0.08 ? 'warn' : '';
         const word = p.retal.length ? 'Guerre commerciale' : p.deals.length ? 'Accord en vigueur' : p.prov > 0.08 ? 'Tensions' : p.rel > 0.6 ? 'Relation cordiale' : 'Relation normale';
         return `<div class="tp ${state}"><div class="tp-h"><b>${esc(p.name)}</b><span class="tp-st ${state}">${word}</span></div>
-          <div class="tp-share"><span class="tp-track"><i style="width:${(p.share * 100).toFixed(1)}%"></i></span><span class="small"><b class="num">${nf0.format(p.share * 100)} %</b> de vos ventes · ${nf0.format(p.sales)} Md€</span></div>
+          ${(() => { const q = M.tradeByPartner(S).find(z => z.id === p.id); return q ? `<div class="tp-xm"><span><small>Vous leur vendez</small><b class="num">${nf0.format(q.x)} Md€</b></span><span><small>Vous leur achetez</small><b class="num">${nf0.format(q.m)} Md€</b></span><span><small>Solde</small><b class="num ${toneOf(q.x - q.m)}">${mdS(q.x - q.m)}</b></span></div>` : ''; })()}
+          <div class="tp-share"><span class="tp-track"><i style="width:${(p.share * 100).toFixed(1)}%"></i></span><span class="small"><b class="num">${nf0.format(p.share * 100)} %</b> de vos ventes</span></div>
           <div class="tp-rel"><span class="small muted">Relation</span><span class="meter ${p.rel > 0.6 ? 'lv-good' : p.rel > 0.42 ? 'lv-mid' : 'lv-bad'}"><i style="width:${p.rel * 100}%"></i></span><b class="num small">${nf0.format(p.rel * 100)}</b></div>
           ${p.retal.map(r => `<p class="tp-line bad">${I('alert')}<span>Surtaxe de 25 % sur votre ${esc(r.name)} depuis ${esc(M.quarterLabel(r.since))}. Elle tombera si vous retirez ce qui les fâche (${esc(p.why)}).</span></p>`).join('')}
           ${!p.retal.length && p.prov > 0.08 && p.why ? `<p class="tp-line warn">${I('alert')}<span>Ils s’agacent de vos mesures (${esc(p.why)}) : risque de représailles.</span></p>` : ''}
@@ -598,38 +606,88 @@
     const pts = vals.map((v, i) => `${(i / (vals.length - 1) * W).toFixed(1)},${(H - 2 - (v - lo) / sp * (H - 4)).toFixed(1)}`).join(' ');
     return `<svg class="spark ${cls}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}" fill="none" vector-effect="non-scaling-stroke"/></svg>`;
   }
-  // ------------------------------------------------------------------ les filières : cycle de vie, tendance mondiale, chaîne de valeur, leviers
+  // ------------------------------------------------------------------ les filières : marché mondial d'un côté, santé chez vous de l'autre
   const STAGE_C = { emergente: 'var(--c-institutions)', croissance: 'var(--good)', mature: 'var(--accent)', declin: 'var(--bad)' };
+  const STAGE_W = { emergente: 'Marché naissant', croissance: 'Marché en croissance', mature: 'Marché mûr', declin: 'Marché en déclin' };
   const jobsK = v => v >= 1000 ? nf1.format(v / 1000) + ' M' : nf0.format(v) + ' 000';
+  const jobsN = v => Math.abs(v) >= 1e6 ? nf1.format(v / 1e6) + ' million' + (Math.abs(v) >= 2e6 ? 's' : '') : nf0.format(Math.round(Math.abs(v) / 100) * 100);
   function chainDots(chain) { return chain.map(d => { const lvl = d.kind === 'f' ? (d.sov > 0.5 ? 'ok' : d.sov > 0.25 ? 'mid' : 'weak') : (d.tension > 0.6 ? 'bad' : d.tension > 0.2 ? 'mid' : 'ok'); return `<i class="cd ${lvl}" title="${esc(d.kind === 'f' ? d.name + ' : ' + Math.round(d.sov * 100) + ' % produit chez vous' : d.what + ' (' + d.name + ') : ' + (d.tension > 0.6 ? 'approvisionnement menacé' : d.tension > 0.2 ? 'tensions' : 'calme'))}"></i>`; }).join(''); }
+  // emplois chez vous, trimestre par trimestre (en milliers)
+  function filJobsHist(f) {
+    if (f.fresh) return S.history.filter(h => h.fs && h.fs[f.id] != null).map(h => f.jobs0 * h.fs[f.id]);
+    return S.history.filter(h => h.sj && h.sj[f.id] != null).map(h => h.sj[f.id] * 1000);
+  }
+  // évolution sur un an (ou depuis le début si moins d'un an)
+  function filNat(f) {
+    const h = filJobsHist(f), now = f.jobs, back = h.length >= 5 ? h[h.length - 5] : h.length ? h[0] : f.jobs0, span = h.length >= 5 ? 1 : Math.max(0.25, (h.length) / 4);
+    const g = back > 0 ? (now / back - 1) / span : 0;
+    const word = g > 0.015 ? ['En progrès', 'good'] : g < -0.015 ? ['En recul', 'bad'] : ['Stable', ''];
+    return { h, g, word, since: f.jobs - f.jobs0 };
+  }
+  function filCard(f) {
+    const N = filNat(f), sec = f.ind ? M.sectorStats(S).rows.find(r => r.id === f.id) : null, tr = f.ind ? M.tradeSectors(S).find(x => x.ind === f.ind) : null;
+    return `<button class="fc fl2 ${N.g < -0.015 ? 'down' : N.g > 0.015 ? 'up' : ''}" data-action="open-fil" data-id="${f.id}" style="--sc:${STAGE_C[f.stageNow]}">
+      <div class="fc-h"><span class="fc-ic">${I(f.icon)}</span><b>${esc(f.name)}</b><span class="pill sm ${N.word[1]}">${N.word[0]}</span></div>
+      <div class="fc-main"><div><span class="fc-big num">${jobsK(f.jobs)}</span><span class="fc-d num ${toneOf(N.g)}">emplois · ${Math.abs(N.g) < 0.002 ? 'stables' : (N.g > 0 ? '▲ +' : '▼ −') + nf1.format(Math.abs(N.g) * 100) + ' % sur un an'}</span></div>${spark(N.h, Math.abs(N.g) < 0.003 ? 'flat' : N.g >= 0 ? 'up' : 'down')}</div>
+      <div class="fc-stats">
+        <span><small>Monde</small><b class="num ${f.world >= 0 ? 'good' : 'bad'}">${f.world >= 0 ? '+' : '−'}${nf0.format(Math.abs(f.world))} %/an</b><em style="color:var(--sc)">${({ emergente: 'naissant', croissance: 'croissance', mature: 'mûr', declin: 'déclin' })[f.stageNow]}</em></span>
+        ${tr ? `<span><small>Solde</small><b class="num ${toneOf(tr.bal)}">${mdS(tr.bal)}</b><em>avec l’étranger</em></span>` : `<span><small>Export</small><b class="num">${mdf(f.exp)}</b><em>par an</em></span>`}
+        ${sec ? `<span><small>Salaire</small><b class="num">${nf0.format(sec.wage)} €</b><em class="${toneOf(sec.wage - sec.wage0)}">${Math.abs(sec.wage / sec.wage0 - 1) < 0.002 ? '=' : (sec.wage > sec.wage0 ? '+' : '−') + nf1.format(Math.abs(sec.wage / sec.wage0 - 1) * 100) + ' %'}</em></span>` : `<span><small>Soutien</small><b class="num">${f.spend > 0.05 ? mdf(f.spend) : '—'}</b><em>${f.spend > 0.05 ? 'par an' : 'aucun'}</em></span>`}
+      </div>
+      <div class="flc-f"><span class="flc-chain">${f.chain.length ? `Chaîne ${chainDots(f.chain)}` : '<small>pas de dépendance critique</small>'}</span>${Math.abs(f.trend) > 0.002 ? `<span class="flc-tr ${f.trend > 0 ? 'good' : 'bad'}">${I('globe')} ${f.trend > 0 ? 'portée' : 'bousculée'} par l’actualité</span>` : ''}${f.spend > 0.05 && f.ind ? `<span>Soutien ${mdf(f.spend)}/an</span>` : ''}</div></button>`;
+  }
   function filCards() {
     const F = M.filStats(S), old = F.filter(f => f.ind), fresh = F.filter(f => f.fresh);
-    const card = f => { const dj = f.jobs - f.jobs0, tr = f.trend;
-      return `<button class="flc" data-action="open-fil" data-id="${f.id}" style="--sc:${STAGE_C[f.stageNow]}">
-        <div class="flc-h"><span class="fc-ic">${I(f.icon)}</span><b>${esc(f.name)}</b><span class="flc-st">${esc(f.stageName)}</span></div>
-        <div class="flc-k"><span><small>Emplois</small><b class="num">${jobsK(f.jobs)}</b><em class="${toneOf(dj)}">${Math.abs(dj) < 1 ? 'stable' : (dj > 0 ? '+' : '−') + jobsK(Math.abs(dj))}</em></span>
-          <span><small>Monde</small><b class="num ${f.world >= 0 ? 'good' : 'bad'}">${f.world >= 0 ? '+' : '−'}${nf0.format(Math.abs(f.world))} %/an</b><em>croissance du marché</em></span>
-          ${f.fresh ? `<span><small>Exportations</small><b class="num">${mdf(f.exp)}</b><em>par an</em></span>` : `<span><small>Soutien</small><b class="num">${f.spend > 0.05 ? mdf(f.spend) : '—'}</b><em>${f.spend > 0.05 ? 'par an' : 'aucun'}</em></span>`}</div>
-        <div class="flc-f"><span class="flc-chain">${f.chain.length ? `Chaîne ${chainDots(f.chain)}` : '<small class="muted">pas de dépendance critique</small>'}</span>${Math.abs(tr) > 0.002 ? `<span class="flc-tr ${tr > 0 ? 'good' : 'bad'}">${I('globe')} ${tr > 0 ? 'portée' : 'bousculée'} par l’actualité</span>` : ''}${f.fresh && f.hist.length > 1 ? spark(f.hist, f.size >= 1 ? 'up' : 'down') : ''}</div></button>`; };
-    return `<section class="panel"><div class="panel-head"><h3>Les filières</h3><p>Chaque filière a son cycle de vie, sa tendance mondiale et sa chaîne d’approvisionnement. Ouvrez-en une pour régler ses leviers : leur efficacité dépend de l’âge de la filière.</p></div>
-      <div class="label">Les grandes filières</div><div class="flc-grid">${old.map(card).join('')}</div>
-      <div class="label">Les filières d’avenir · petites au départ, rapides si vous les soutenez</div><div class="flc-grid">${fresh.map(card).join('')}</div>
-      <p class="small muted">Chaîne : un point vert = maillon sûr, orange = fragile, rouge = menacé. Le soutien aux filières coûte au total ${mdf(F.reduce((a, f) => a + f.spend, 0))} par an.</p></section>`;
+    return `<section class="panel"><div class="panel-head"><h3>Les filières</h3><p>Chaque carte dit deux choses : comment va le <b>marché mondial</b> (sur lequel vous n’avez pas prise) et comment va la filière <b>chez vous</b> (emplois sur un an, la petite courbe). Ouvrez-en une pour savoir pourquoi, et pour régler tout ce qui la concerne.</p></div>
+      <div class="label">Les grandes filières</div><div class="fc-grid">${old.map(filCard).join('')}</div>
+      <div class="label">Les filières d’avenir · petites au départ, rapides si vous les soutenez</div><div class="fc-grid">${fresh.map(filCard).join('')}</div>
+      <p class="small muted">Chaîne : un point vert = maillon sûr, orange = fragile, rouge = menacé. Le soutien budgétaire aux filières coûte au total ${mdf(F.reduce((a, f) => a + f.spend, 0))} par an.</p></section>`;
+  }
+  // ce que fait un levier : sur la filière, en emplois, sur les autres filières
+  function levFxText(f, l, v) {
+    const x = M.filLeverFx(S, l.id, v); if (!x || v <= 0) return 'Aucun effet tant qu’il est à zéro.';
+    const a = [];
+    if (x.ind != null) a.push(`production +${nf1.format(x.ind / Math.max(0.2, (S.indStart || {})[f.ind] ?? 0.45) * 100)} %`);
+    if (x.growth != null) a.push(`croissance +${nf1.format(x.growth * 100)} %/an`);
+    a.push(`≈ +${jobsN(x.jobs)} emplois ${x.growth != null ? 'en 4 ans' : 'à terme'}`);
+    x.feeds.forEach(fd => a.push(`${fd.name.toLowerCase()} +${nf1.format(fd.growth * 100)} %/an`));
+    if (x.sov) a.push(`chaîne plus souveraine (+${nf0.format(x.sov * 100)} pts)`);
+    return a.join(' · ');
   }
   function filSheet(id) {
     const f = M.filStats(S).find(x => x.id === id); if (!f) return '';
-    const K = { emergente: 'Une filière jeune : chaque euro y porte loin, mais elle part de petit.', croissance: 'Le marché grandit : un bon moment pour investir.', mature: 'Le marché est installé : les aides rapportent moins.', declin: 'Le marché recule : soutenir coûte cher et rapporte peu, sauf à se transformer.' }[f.stageNow];
-    return `<div class="sheet-head"><span class="sheet-icon">${I(f.icon)}</span><div><div class="label">Filière ${f.fresh ? 'd’avenir' : ''} · ${esc(f.stageName)}</div><h2>${esc(f.name)}</h2><p class="small muted">${esc(K)}</p></div></div>
-      <div class="facts"><div><span class="label">Emplois</span><b>${jobsK(f.jobs)}</b><small>${f.jobs >= f.jobs0 ? '+' : '−'}${jobsK(Math.abs(f.jobs - f.jobs0))} depuis le début</small></div>
-        <div><span class="label">Marché mondial</span><b class="${f.world >= 0 ? 'good' : 'bad'}">${f.world >= 0 ? '+' : '−'}${nf0.format(Math.abs(f.world))} % par an</b><small>${esc(f.stageName)}</small></div>
-        ${f.fresh ? `<div><span class="label">Taille</span><b>×${nf1.format(f.size)}</b><small>par rapport au début du mandat</small></div>` : ''}</div>
-      <div class="label">Vos leviers · coût annuel pour l’État</div>
-      <div class="fl-lv">${f.lv.map(l => sl(l.name, l.v, { k: 'fil', f: l.id, fmt: 'mdl', min: 0, max: l.max, step: 0.5, ends: ['aucun', l.max + ' Md€/an'], hint: l.feed ? 'Nourrit aussi la filière ' + Object.keys(l.feed).map(x => (M.FIL.find(y => y.id === x) || {}).name).join(', ') + '.' : l.sov ? 'Rend la chaîne plus souveraine.' : l.grp ? 'Effet sur l’opinion : ' + Object.entries(l.grp).map(([g, w]) => (D.GROUPS.find(x => x.id === g) || {}).name + (w > 0 ? ' +' : ' −')).join(', ') : '' })).join('')}</div>
+    const N = filNat(f), sec = f.ind ? M.sectorStats(S).rows.find(r => r.id === f.id) : null, tr = f.ind ? M.tradeSectors(S).find(x => x.ind === f.ind) : null;
+    const fig = f.ind ? M.figures(S).find(x => x.ind === f.ind) : null;
+    const K = { emergente: 'Le marché mondial naît à peine : chaque euro y porte loin, mais tout part de petit.', croissance: 'Le marché mondial grandit : c’est le bon moment pour investir.', mature: 'Le marché mondial est installé : les aides rapportent moins, la bataille se joue sur les coûts.', declin: 'Le marché mondial recule : soutenir coûte cher et rapporte peu, sauf à se transformer.' }[f.stageNow];
+    // pourquoi elle va bien ou mal chez vous
+    let why = '';
+    if (f.fresh) { const gp = M.filGrowthParts(S, f.id), tot = gp.reduce((a, p) => a + p.value, 0);
+      why = `<div class="why">${gp.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf1.format(v))} %/an</b></div>`).join('')}<div class="why-row tot"><span class="why-l"><b>Croissance chez vous</b></span><b class="num ${toneOf(tot)}">${sign(tot * 100, v => nf1.format(v))} %/an</b></div></div>`; }
+    else if (fig) { const parts = (fig.parts || []).filter(p => Math.abs(p.value) > 1e-3).sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, 7);
+      why = parts.length ? `<div class="why">${parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value * (fig.good || 1))}">${figDeltaFmt(fig, p.value)}</b></div>`).join('')}</div><p class="small muted">Effet sur « ${esc(fig.label.toLowerCase())} » depuis le début du mandat, cause par cause. <button class="link" data-action="open-fig" data-id="${fig.id}">Voir le détail</button></p>` : '<p class="small muted">Rien n’a encore bougé depuis le début du mandat.</p>'; }
+    const pols = (f.pols || []).filter(pid => M.POL[pid]);
+    const polFx = pid => fig ? (fig.parts || []).filter(p => (p.kind === 'policy' || p.kind === 'lever') && p.id === pid).reduce((a, p) => a + p.value, 0) : 0;
+    const firms = f.ind ? M.firmStats(S).filter(x => x.sector === f.id && !x.dead) : [];
+    return `<div class="sheet-head"><span class="sheet-icon">${I(f.icon)}</span><div><div class="label">Filière${f.fresh ? ' d’avenir' : ''}</div><h2>${esc(f.name)}</h2></div></div>
+      <div class="fl-two">
+        <div class="fl-box" style="--sc:${STAGE_C[f.stageNow]}"><span class="label">${I('globe')} Le marché mondial</span><b class="fl-st">${esc(STAGE_W[f.stageNow])}</b><span class="num ${f.world >= 0 ? 'good' : 'bad'}">${f.world >= 0 ? '+' : '−'}${nf0.format(Math.abs(f.world))} % par an dans le monde</span><small class="muted">${esc(K)}</small>${Math.abs(f.trend) > 0.002 ? `<small class="${f.trend > 0 ? 'good' : 'bad'}">L’actualité ${f.trend > 0 ? 'la porte' : 'la bouscule'} en ce moment.</small>` : ''}</div>
+        <div class="fl-box me"><span class="label">${I('map')} Chez vous</span><b class="fl-st ${N.word[1]}">${N.word[0]}</b><span class="num"><b>${jobsK(f.jobs)}</b> emplois · <span class="${toneOf(N.g)}">${sign(N.g * 100, v => nf1.format(v))} % sur un an</span></span>
+          <small class="muted">${N.since >= 0 ? '+' : '−'}${jobsK(Math.abs(N.since))} emplois depuis le début du mandat${tr ? ` · solde extérieur ${mdS(tr.bal)} par an` : ` · ${mdf(f.exp)} d’exportations par an`}${sec ? ` · salaire net ${nf0.format(sec.wage)} €` : ''}</small></div>
+      </div>
+      ${N.h.length > 1 ? `<div class="label">Emplois chez vous, trimestre par trimestre</div>${(() => { const sc = niceScale(N.h); return lineChart([{ values: N.h, color: 'var(--accent)', area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, h: 110, fmt: v => jobsK(v) }); })()}` : ''}
+      <div class="label">Pourquoi elle ${N.g < -0.002 ? 'recule' : 'avance'} chez vous</div>${why}
+      <div class="label">Vos leviers budgétaires · vous décidez seul, effet dès le trimestre suivant</div>
+      <div class="fl-lv">${f.lv.map(l => `<div class="fl-lvi">${sl(l.name, l.v, { k: 'fil', f: l.id, fmt: 'mdl', min: 0, max: l.max, step: 0.5, ends: ['aucun', l.max + ' Md€/an'] })}
+        <p class="fl-fx"><b>À ce niveau</b> ${esc(levFxText(f, l, l.v))}</p>${l.v < l.max ? `<p class="fl-fx muted"><b>Au maximum</b> ${esc(levFxText(f, l, l.max))}</p>` : ''}${l.grp ? `<p class="fl-fx muted">Opinion : ${Object.entries(l.grp).map(([g, w]) => esc((D.GROUPS.find(x => x.id === g) || {}).name || g) + (w > 0 ? ' apprécient' : ' n’aiment pas')).join(', ')}.</p>` : ''}</div>`).join('')}</div>
+      <p class="small muted">Rendement décroissant : les premiers milliards rapportent le plus. L’effet dépend aussi du marché mondial (×${nf1.format({ emergente: 1.4, croissance: 1.15, mature: 0.8, declin: 0.55 }[f.stageNow])} pour un marché ${esc(STAGE_W[f.stageNow].replace('Marché ', '').toLowerCase())}).</p>
+      ${pols.length ? `<div class="label">Ce qui se décide au Parlement · lois et réglages qui pèsent sur elle</div>
+        <div class="fl-pols">${pols.map(pid => { const P = M.POL[pid], v = polFx(pid), levs = M.LEVERS_OF(pid);
+          return `<button class="fl-pol" data-action="open-policy" data-id="${pid}"><span class="fc-ic">${I(pid)}</span><span><b>${esc(P.name)}</b><small>${esc(M.fmtPol(pid, S.pol[pid]))}${levs.length ? ' · ' + levs.slice(0, 3).map(l => esc(l.name.toLowerCase()) + ' ' + esc(M.fmtLev(l.id, S.lev[l.id]))).join(' · ') : ''}</small></span>${fig && Math.abs(v) > 1e-3 ? `<b class="num ${toneOf(v)}">${figDeltaFmt(fig, v)}</b>` : `<em>Régler</em>`}</button>`; }).join('')}</div>` : ''}
       <div class="label">Sa chaîne d’approvisionnement</div>
       ${f.chain.length ? `<div class="fl-chain">${f.chain.map(d => d.kind === 'f' ? `<button class="fch ${d.sov > 0.5 ? 'ok' : d.sov > 0.25 ? 'mid' : 'weak'}" data-action="open-fil" data-id="${d.id}"><small>Filière nationale</small><b>${esc(d.name)}</b><span class="fch-bar"><i style="width:${(d.sov * 100).toFixed(0)}%"></i></span><em>${Math.round(d.sov * 100)} % produit chez vous</em></button>` : `<div class="fch ${d.tension > 0.6 ? 'bad' : d.tension > 0.2 ? 'mid' : 'ok'}"><small>Importé · ${esc(d.name)}</small><b>${esc(d.what)}</b><em>${d.tension > 0.6 ? 'approvisionnement menacé' : d.tension > 0.2 ? 'tensions' : 'flux normal'}</em></div>`).join(`<span class="fch-arr">→</span>`)}<span class="fch-arr">→</span><div class="fch me"><small>Vous</small><b>${esc(f.name)}</b><em>risque ${f.risk > 0.25 ? 'élevé' : f.risk > 0.1 ? 'moyen' : 'faible'}</em></div></div>
         <p class="small muted">Une rupture en amont (crise, surtaxes, mauvaise relation) freine la filière. Produire le maillon chez vous, des stocks stratégiques ou un accord la protègent.</p>` : '<p class="small muted">Pas de dépendance critique.</p>'}
-      ${Math.abs(f.trend) > 0.002 ? `<p class="notice ${f.trend > 0 ? 'good' : ''}">${I('globe')} L’actualité du monde ${f.trend > 0 ? 'porte' : 'bouscule'} cette filière en ce moment : voyez « Le monde en ce moment » dans Europe et monde.</p>` : ''}
-      ${f.fresh && f.hist.length > 1 ? `<div class="label">Sa taille, année après année</div>${lineChart([{ values: f.hist, color: 'var(--accent)', area: true }], { h: 110, fmt: v => '×' + nf1.format(v) })}` : ''}`;
+      ${firms.length ? `<div><div class="label">Ses entreprises</div><div class="firm-grid">${firms.map(firmCard).join('')}</div></div>` : ''}
+      ${f.ind ? `<p class="small"><button class="link" data-action="open-sector-detail" data-id="${f.id}">Régions, recrutement et commerce de la filière</button></p>` : ''}`;
   }
   function entFilieres() {
     const ss = M.sectorStats(S), tr = Object.fromEntries(M.tradeSectors(S).map(x => [x.id, x])), fs = M.firmStats(S).filter(f => !f.dead);
@@ -653,7 +711,7 @@
       </button>`;
     };
     const main = ss.rows.filter(r => !['public', 'services', 'btp'].includes(r.id)).sort((a, b) => b.jobs - a.jobs), other = ss.rows.filter(r => ['public', 'services', 'btp'].includes(r.id));
-    return filCards() + `
+    return filCards() + `<section class="panel"><div class="panel-head"><h3>Les autres secteurs</h3><p>Tournés vers le marché intérieur ou les services : ils suivent surtout la croissance, le pouvoir d’achat et vos dépenses publiques.</p></div><div class="fc-grid">${other.concat(main.filter(r => !M.FIL.some(F => F.id === r.id))).map(card).join('')}</div></section>
       <section class="panel"><div class="panel-head"><h3>Recrutement : les bras qui manquent</h3><p>Quand le chômage baisse, les filières qui grandissent ne trouvent plus assez de personnel : leur croissance ralentit et les salaires montent. Chaque type de métier a ses leviers.</p></div>
         ${pen.length ? `<div class="nuance on">${I('alert')}<span><b>Difficultés en cours</b> : ${pen.map(r => `<button class="link" data-action="open-sector" data-id="${r.id}">${esc(r.short)}</button> (${LEVEL[r.level][0].toLowerCase()})`).join(', ')}.</span></div>` : `<p class="small muted">Aucune filière ne manque de bras pour l’instant (chômage ${nf1.format(ss.u * 100)} %). Les tensions apparaissent sous 7,2 % de chômage.</p>`}
         <div class="skills">${Object.entries(M.SKILL_NAME).map(([k, name]) => { const parts = M.skillReliefParts(S, k).filter(p => Math.abs(p.value) > 0.004), tot = parts.reduce((a, p) => a + p.value, 0);
@@ -1057,6 +1115,7 @@
     const levCh = M.levChanges(S, levDraft);
     const changed = Math.abs(to - cur) > 1e-9 || levCh.length > 0;
     const notes = [];
+    { const fl = M.FIL.filter(F => (F.pols || []).includes(id)); if (fl.length) notes.push(`<div class="nuance">${I('industrie')}<span><b>Filières concernées</b> : ${fl.map(F => `<button class="link" data-action="open-fil" data-id="${F.id}">${esc(F.name.toLowerCase())}</button>`).join(', ')}. Leur fiche réunit cette loi, leurs leviers budgétaires et leur santé.</span></div>`); }
     if (p.perverse) notes.push(`<div class="nuance ${Math.max(to, cur) > p.perverse.from ? 'on' : ''}">${I('alert')}<span><b>Au-delà de ${esc(M.fmtPol(id, p.perverse.from))}</b> : ${esc(p.perverse.text)}${Math.max(to, cur) > p.perverse.from ? ' <em>Vous êtes dans la zone à risque.</em>' : ''}</span></div>`);
     if (M.SVC[id]) { const st = S.svc[id], f = M.svcFunding(S, id), f2 = to / p.start * M.catF(S, p.cat);
       notes.push(`<div class="nuance ${st < 0.9 || f < st - 0.03 ? 'on' : ''}">${I('hourglass')}<span><b>État réel du service : ${pct(st)}</b> (financé pour ${pct(f)}${Math.abs(to - cur) > 1e-9 ? `, ${pct(f2)} avec ce budget` : ''}). ${f < st - 0.02 ? 'Sous-financé, il tient encore sur ses réserves, mais il se dégrade, de plus en plus vite sous 85 %, jusqu’à l’effondrement possible.' : f > st + 0.02 ? 'Il se reconstruit lentement : recruter et former prend des années, et coûte cher.' : 'Le budget couvre ses besoins.'}</span></div>`); }
@@ -1269,7 +1328,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'fil' ? filSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1787,7 +1846,7 @@
     scope: v => (v < -0.15 ? 'atténué' : v > 0.15 ? 'renforcé' : 'tel quel') + ` · effets ×${nf1.format(1 + 0.4 * v)}`, guard: v => (v < 0.1 ? 'aucun' : v < 0.5 ? 'quelques garanties' : 'évaluation et garde-fous'),
     stance: v => v < -0.6 ? 'contre' : v < -0.15 ? 'plutôt contre' : v < 0.15 ? 'liberté de vote' : v < 0.6 ? 'plutôt pour' : 'pour',
     mdl: v => (+v === 0 ? 'aucun' : nf1.format(+v) + ' Md€/an'),
-    gw: v => (v < 10 ? nf1.format(+v) : nf0.format(+v)) + ' GW', shield: v => (+v === 0 ? 'aucun' : '−' + v + ' €/MWh'), year: v => 'en ' + v,
+    gw: v => (v < 10 ? nf1.format(+v) : nf0.format(+v)) + ' GW', gwy: v => +v === 0 ? 'aucun' : nf1.format(+v) + ' GW/an', shield: v => (+v === 0 ? 'aucun' : '−' + v + ' €/MWh'), year: v => 'en ' + v,
     eustance: v => ({ '-1': 'contre', '0': 'abstention', '1': 'pour' })[String(Math.round(v))], euver: v => ['version allégée', 'texte intégral', 'intégral, avec dérogation'][Math.round(v)],
     sanc: v => ['aucune', 'ciblées', 'sectorielles', 'lourdes'][Math.round(v)] || '', firm: v => v < 0.33 ? 'en partenaire' : v < 0.66 ? 'équilibré' : 'ferme', conc: v => v < 0.1 ? 'aucune' : v < 0.4 ? 'modestes' : v < 0.7 ? 'réelles' : 'importantes', dipl: v => ['aucun', 'visites', 'sommets réguliers', 'offensive diplomatique'][Math.round(v)] || ''
   };
@@ -2486,29 +2545,26 @@
       ${tile(net >= 0 ? 'Vous exportez' : 'Vous importez', twh(Math.abs(net)), net >= 0 ? `${nf1.format(G.expMd)} Md€ de ventes par an` : `${nf1.format(G.impMd)} Md€ d’achats par an`, net >= 0 ? 'good' : 'bad')}
     </div>`;
     const alerts = G.alerts.length ? `<div class="eo-alerts">${G.alerts.map(a => `<div class="eo-alert ${a.level}">${I('alert')}<span><b>${esc(a.title)}</b> ${esc(a.text)}</span></div>`).join('')}</div>` : '';
-    // le parc : une ligne par filière, un curseur par ligne
-    let launch = 0, launchState = 0;
+    // le parc : une ligne par filière, un seul curseur = le rythme de construction
+    const yEnd = M.quarterLabel(S.turn).match(/\d{4}/) ? +M.quarterLabel(S.turn).match(/\d{4}/)[0] + 8 : 2035;
+    let progInv = 0, progState = 0;
     const rows = G.techs.filter(t => t.capNow > 0.05 || t.buildable).map(t => {
-      const R = G.ranges[t.id], tg = R.target, run = G.builds.filter(b => b.tech === t.id), runGw = run.reduce((a, b) => a + b.gw, 0);
-      const delta = tg - R.plan, share = t.twh / Math.max(1, G.prodTot + G.imp);
-      if (delta > 0.25 * t.unit && t.q) { const n = Math.min(Math.ceil(delta / t.unit - 0.25), t.max - t.running); const c = M.gridBuildPreview(S, t.id, Math.max(1, n)); if (n > 0 && c) { launch += c.cost; launchState += c.perYear; } }
-      const canN = t.q ? Math.max(0, Math.min(Math.ceil(delta / t.unit - 0.25), t.max - t.running)) : 0;
-      const runTxt = runGw > 0.05 ? `<span class="run">${gwf(runGw)} en chantier · prêt${run.length > 1 ? 's' : ''} ${run.map(b => M.quarterLabel(b.start + b.q)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 2).join(', ')}</span>` : '';
-      const status = delta > 0.25 * t.unit ? `${runTxt}${canN > 0 ? `<span class="go">+${gwf(Math.min(delta, canN * t.unit))} lancés en fin de trimestre · prêts dans ${qtime(t.q)}</span>` : ''}${delta - canN * t.unit > 0.25 * t.unit ? `<span class="wait">+${gwf(delta - canN * t.unit)} en attente : au plus ${t.max} chantiers à la fois</span>` : ''}`
-        : delta < -0.25 * t.unit ? `<span class="stop">${runGw > 0.05 ? 'chantier abandonné' : 'fermeture'} en fin de trimestre : −${gwf(-delta)}</span>`
-        : runTxt || `<span class="muted">${t.q ? `${qtime(t.q)} de chantier · ${nf1.format(t.capex)} Md€ le GW` : t.id === 'coal' ? 'à fermer' : ''}</span>`;
-      const dis = R.max - R.min < 0.01;
+      const R = G.rates[t.id], share = t.twh / Math.max(1, G.prodTot + G.imp);
+      if (R) { progInv += R.inv; progState += R.state; }
+      const by = R && R.v > 0 ? Math.max(0, (8 * 4 - R.q) / 4) * R.v : 0;
+      const status = !R ? (t.id === 'coal' ? (G.coalOff ? `<span class="stop">fermeture programmée</span>` : `<button class="btn sm" data-action="en-coal">Fermer le charbon</button>`) : '<span class="muted">ne se construit plus</span>')
+        : `${R.pipe > 0.05 ? `<span class="run">${gwf(R.pipe)} en chantier</span>` : ''}${R.v > 0 ? `<span class="go">${by > 0.05 ? `+${gwf(by)} en service d’ici ${yEnd}` : `premières mises en service en ${M.quarterLabel(S.turn + 1 + R.q)}`} · ${mdf(R.inv)}/an dont ${mdf(R.state)} pour l’État</span>` : `<span class="muted">${qtime(R.q)} de chantier · ${nf1.format(t.capex)} Md€ le GW · jusqu’à ${gwf(R.max)}/an</span>`}`;
       return `<div class="eo-row" style="--c:${t.color}" title="${esc(t.pro + ' ' + t.con)}">
         <span class="eo-name"><i></i><b>${esc(t.short)}</b><small>${t.firm ? 'pilotable' : t.id === 'bat' ? 'stockage' : 'selon la météo'} · ${t.id === 'bat' ? 'lisse la pointe' : nf0.format(t.cost) + ' €/MWh'}</small></span>
         <span class="eo-now num">${gwf(t.capNow)}</span>
-        <span class="eo-sl"><input type="range" id="eo-${t.id}" min="${R.min}" max="${R.max}" step="${R.step}" value="${tg}" data-action="sl" data-k="grid" data-f="${t.id}" data-fmt="gw" ${dis ? 'disabled' : ''} style="--fill:${dis ? 0 : ((tg - R.min) / (R.max - R.min) * 100).toFixed(1)}%;--c:${t.color}"><span class="eo-tg num">${gwf(tg)}</span></span>
+        <span class="eo-sl">${R ? `<input type="range" id="eo-${t.id}" min="0" max="${R.max}" step="${R.max > 4 ? 0.5 : 0.1}" value="${R.v}" data-action="sl" data-k="grid" data-f="${t.id}" data-fmt="gwy" style="--fill:${(R.v / R.max * 100).toFixed(1)}%;--c:${t.color}"><span class="eo-tg num">${R.v > 0 ? nf1.format(R.v) + ' GW/an' : 'aucun'}</span>` : ''}</span>
         <span class="eo-st">${status}</span>
         <span class="eo-prod">${t.id === 'bat' ? '' : `<span class="eo-pbar"><i style="width:${Math.min(100, share * 100 * 1.4).toFixed(1)}%"></i></span><small class="num">${nf0.format(share * 100)} %</small>`}</span>
       </div>`;
     }).join('');
-    const park = `<section class="eo-card eo-park"><div class="eo-h"><h3>Votre parc électrique</h3><p>Réglez la puissance que vous voulez pour chaque filière. En fin de trimestre, les chantiers sont lancés (ou les centrales fermées) ; chacun a son délai.</p></div>
-      <div class="eo-row head"><span>Filière</span><span>Aujourd’hui</span><span>Puissance visée</span><span>Ce qui se passe</span><span>Part de la production</span></div>${rows}
-      <div class="eo-foot">${launch > 0.05 ? `${I('budget')} À lancer en fin de trimestre : <b>${mdf(launch)}</b> d’investissement, dont <b>${mdf(launchState)}</b> par an pour l’État.` : `${I('budget')} Chantiers en cours : <b>${mdf(G.spend)}</b> par an pour l’État.`}</div></section>`;
+    const park = `<section class="eo-card eo-park"><div class="eo-h"><h3>Votre parc électrique</h3><p>Un curseur par filière : <b>combien de gigawatts construire chaque année</b>. Les chantiers partent chaque trimestre et entrent en service après leur délai. Remettez à zéro pour arrêter : les chantiers déjà lancés vont à leur terme.</p></div>
+      <div class="eo-row head"><span>Filière</span><span>Aujourd’hui</span><span>Rythme de construction</span><span>Ce que ça donne</span><span>Part de la production</span></div>${rows}
+      <div class="eo-foot">${I('budget')} ${progInv > 0.05 ? `Votre programme : <b>${mdf(progInv)}</b> d’investissement par an, dont <b>${mdf(progState)}</b> pour l’État.` : 'Aucun programme de construction en cours.'}${G.spend > 0.05 ? ` Chantiers en cours : ${mdf(G.spend)} par an pour l’État.` : ''}</div></section>`;
     // le bilan, l'hiver et le prix
     const sup = [...G.techs.filter(t => t.twh > 0.5).map(t => ({ c: t.color, l: t.short, v: t.twh })), ...(G.imp + G.uns > 0.5 ? [{ c: '#b0b0b8', l: 'Importé', v: G.imp + G.uns, hatch: true }] : [])];
     const use = [{ c: 'var(--ink)', l: 'Consommé', v: G.D }, ...(G.exp > 0.5 ? [{ c: '#8aa0c8', l: 'Exporté', v: G.exp, hatch: true }] : []), ...(G.curt > 0.5 ? [{ c: '#d6dce6', l: 'Perdu', v: G.curt }] : [])];
@@ -2529,7 +2585,7 @@
       <div class="eo-goal">${sl('Électricité bas carbone visée', Pl.share, { k: 'grid', f: 'goalShare', fmt: 'pct', min: 0.3, max: 1, step: 0.05, ends: ['30 %', '100 %'] })}${sl('Année', Pl.year, { k: 'grid', f: 'goalYear', fmt: 'year', min: 2030, max: 2050, step: 1, ends: ['2030', '2050'] })}</div>
       <div class="eg-track"><span class="eg-bar"><i class="now" style="width:${(G.low * 100).toFixed(1)}%"></i><i class="at" style="width:${(at * 100).toFixed(1)}%"></i><span class="eg-goal" style="left:${(Pl.share * 100).toFixed(1)}%"></span></span>
         <div class="eg-leg"><span><i class="now"></i>Aujourd’hui ${nf0.format(G.low * 100)} %</span><span><i class="at"></i>En ${Pl.year} avec vos réglages : ${nf0.format(at * 100)} %</span><span><i class="g"></i>Objectif ${nf0.format(Pl.share * 100)} %</span></div></div>
-      <p class="small">${Pl.onTrack ? `<b class="good">${I('check')} Objectif atteint avec vos réglages.</b>` : `Il manque <b>${twh(Pl.need)}</b>${Pl.closing > 0.5 ? ` (des réacteurs fermeront d’ici là : ${gwf(Pl.closing)})` : ''}. ${best.length ? 'Par exemple : ' + best.map(o => `<b>+${gwf(o.gw)}</b> de ${esc(M.TECH[o.t].short.toLowerCase())} (${mdf(o.cost)})`).join(' ou ') + '.' : '<b class="bad">Plus rien ne peut être prêt à temps : repoussez l’année.</b>'}`}</p>
+      <p class="small">${Pl.onTrack ? `<b class="good">${I('check')} Objectif atteint avec vos réglages.</b>` : `Il manque <b>${twh(Pl.need)}</b>${Pl.closing > 0.5 ? ` (des réacteurs fermeront d’ici là : ${gwf(Pl.closing)})` : ''}. ${best.length ? 'Par exemple, en plus de votre programme : ' + best.map(o => `<b>+${nf1.format(o.rate)} GW/an</b> de ${esc(M.TECH[o.t].short.toLowerCase())} (${mdf(o.cost)} par an)`).join(' ou ') + '.' : '<b class="bad">Plus rien ne peut être prêt à temps : repoussez l’année ou montez les rythmes au maximum.</b>'}`}</p>
       <p class="small muted">Mesures à voter au Parlement : <button class="link" data-action="open-policy" data-id="nucleaire">prolonger les réacteurs, plan de sobriété</button> · <button class="link" data-action="open-policy" data-id="renouvelables">simplifier l’éolien</button>.</p></section>`;
     return `<div class="ov-bg" data-action="ov-close-bg"><div class="ov" role="dialog" aria-modal="true" aria-labelledby="eo-t">
       <header class="ov-h"><div><small>Énergie · ce que vous réglez s’applique en fin de trimestre</small><h2 id="eo-t">L’électricité du pays</h2></div><button class="atl-x" data-action="ov-close" aria-label="Fermer">${I('close')}</button></header>
@@ -3071,15 +3127,51 @@
       <p class="small muted">Maintenir la pression : ils peuvent céder… ou claquer la porte et riposter. Renoncer coûte de la crédibilité.</p></section>`;
   }
   // ------------------------------------------------------------------ l'actualité du monde : des tendances, et vos réponses
+  const trFmt = (m, v) => (m.dec === 0 || Math.abs(v) >= 100 ? nf0.format(v) : nf1.format(v)) + m.unit;
+  // un mini-graphique : passé, puis prévision avec vos mesures actuelles
+  function trendMini(F) { const vals = F.hist.concat(F.now.slice(1)); return spark(vals.length > 1 ? vals : [F.value, F.value], 'flat'); }
   function worldNow() {
     const T = M.trendsStats(S); if (!T.length) return '';
-    const E = M.euInitStats(S), avail = new Set(E ? E.list.map(p => p.id) : []);
-    return `<section class="panel wn"><div class="panel-head"><h3>Le monde en ce moment</h3><p>Des tendances qui durent plusieurs années et pèsent sur vos filières. Chacune pose une question.</p></div>
-      <div class="wn-grid">${T.map(x => `<article class="wn-c"><div class="wn-h"><small>depuis ${esc(M.quarterLabel(x.at))}${x.euDone ? ' · réponse européenne adoptée' : ''}</small><b>${esc(x.name)}</b></div>
-        <p>${esc(x.text)}</p>
-        <div class="wn-k"><span class="wn-bar"><i style="width:${Math.round(x.k * 100)}%"></i></span><small>intensité ${x.k > 0.7 ? 'forte' : x.k > 0.4 ? 'moyenne' : 'faible'}</small></div>
+    return `<section class="panel wn"><div class="panel-head"><h3>Le monde en ce moment</h3><p>Des tendances qui durent plusieurs années et pèsent sur vos filières. Chacune se mesure : ouvrez-la pour voir le graphique, les prévisions et ce que vos mesures changent.</p></div>
+      <div class="wn-grid">${T.map(x => { const m = M.TREND_M[x.id], F = M.trendForecast(S, x.id), end = F.now[F.now.length - 1], endN = F.none[F.none.length - 1], gain = m.good < 0 ? endN - end : end - endN;
+        return `<button class="wn-c" data-action="open-trend" data-id="${x.id}"><div class="wn-h"><small>depuis ${esc(M.quarterLabel(x.at))}</small><b>${esc(x.name)}</b></div>
+        <div class="wn-m"><span><small>${esc(m.short)}</small><b class="num">${esc(trFmt(m, F.value))}</b></span>${trendMini(F)}<span><small>dans 3 ans</small><b class="num">${esc(trFmt(m, end))}</b></span></div>
+        <p class="wn-eff ${Math.abs(gain) < m.amp * 0.02 ? '' : 'good'}">${Math.abs(gain) < m.amp * 0.02 ? 'Vos mesures n’y changent encore rien.' : `Grâce à vos mesures : ${m.good < 0 ? '−' : '+'}${esc(trFmt(m, Math.abs(gain)))} par rapport à « ne rien faire ».`}</p>
         <div class="wn-fx">${Object.entries(x.fil || {}).map(([f, v]) => `<span class="${v > 0 ? 'good' : 'bad'}">${v > 0 ? '▲' : '▼'} ${esc((M.FIL.find(y => y.id === f) || { name: f }).name)}</span>`).join('')}${x.ia ? '<span class="bad">▼ emplois de bureau</span>' : ''}</div>
-        <div class="wn-q"><b>${esc(x.q)}</b>${x.resp.map(r => { const off = r.kind === 'eu' && ((S.euLaws || {})[r.id] || !avail.has(r.id)); return `<button class="wn-r" data-action="trend-act" data-k="${r.kind}" data-id="${r.id}" ${off ? 'disabled' : ''}>${I(r.kind === 'eu' ? 'globe' : r.kind === 'fil' ? 'industrie' : r.kind === 'ent' ? 'tech' : 'laws')}<span>${esc(r.label)}${r.kind === 'eu' ? `<small>${(S.euLaws || {})[r.id] ? 'adopté' : avail.has(r.id) ? 'porter au Conseil de l’Union' : 'voté récemment'}</small>` : ''}</span></button>`; }).join('')}</div></article>`).join('')}</div></section>`;
+        <span class="wn-more">${esc(x.q)} <em>Graphique et réponses →</em></span></button>`; }).join('')}</div></section>`;
+  }
+  function trendSheet(id) {
+    const x = M.trendsStats(S).find(t => t.id === id); if (!x) return '<p class="muted">Cette tendance est terminée.</p>';
+    const m = M.TREND_M[id], F = M.trendForecast(S, id), H = F.hist.length ? F.hist : [F.value], o = H.length - 1, n = o + F.now.length;
+    const all = H.concat(F.now, F.none, F.all), sc = niceScale(all.concat([m.base]));
+    const chart = lineChart([{ values: H, color: 'var(--ink)', w: 2.4, noDot: true }, { values: F.none, offset: o, color: 'var(--bad)', dash: 1, w: 1.8 }, { values: F.all, offset: o, color: 'var(--good)', dash: 1, w: 1.8 }, { values: F.now, offset: o, color: 'var(--accent)', w: 2.6 }],
+      { n, min: sc.min, max: sc.max, ticks: sc.ticks, h: 190, fmt: v => trFmt(m, v).replace(m.unit, ''), markers: [{ i: o, label: 'aujourd’hui' }], label: m.name });
+    const E = M.euInitStats(S), avail = new Set(E ? E.list.map(p => p.id) : []);
+    const resp = F.mit.map(r => { const on = r.x, d = Math.abs(F.none[F.none.length - 1] - (m.base)) * Math.abs(r.w);
+      const act = r.act.kind === 'eu' ? `data-action="open-eutext" data-id="${r.act.id}"` : r.act.kind === 'fil' ? `data-action="open-fil" data-id="${r.act.id}"` : `data-action="open-policy" data-id="${r.act.id}"`;
+      const st = r.act.kind === 'eu' ? ((S.euLaws || {})[r.act.id] != null ? 'adoptée' : S.euNext === r.act.id ? 'portée au prochain Conseil' : avail.has(r.act.id) ? 'pas encore proposée' : 'votée récemment, pas adoptée') : on > 0.95 ? 'à fond' : on > 0.02 ? `${nf0.format(on * 100)} % de son effet possible` : 'pas utilisée';
+      return `<button class="tr-resp ${on > 0.02 ? 'on' : ''}" ${act}><span class="tr-ic">${I(r.act.kind === 'eu' ? 'globe' : r.act.kind === 'fil' ? 'industrie' : r.act.id)}</span><span><b>${esc(r.label)}</b><small>${r.act.kind === 'eu' ? 'Union européenne' : r.act.kind === 'fil' ? 'Levier de filière' : 'Loi nationale'} · ${esc(st)}</small></span>
+        <span class="tr-g"><small>à plein, dans 3 ans</small><b class="num good">${m.good < 0 ? '−' : '+'}${esc(trFmt(m, d))}</b></span><span class="tr-bar"><i style="width:${(on * 100).toFixed(0)}%"></i></span></button>`; }).join('');
+    return `<div class="sheet-head"><span class="sheet-icon">${I('globe')}</span><div><div class="label">Le monde en ce moment · depuis ${esc(M.quarterLabel(x.at))}</div><h2>${esc(x.name)}</h2><p class="small muted">${esc(x.text)}</p></div></div>
+      <div class="facts"><div><span class="label">${esc(m.short)}</span><b>${esc(trFmt(m, F.value))}</b><small>aujourd’hui</small></div>
+        <div><span class="label">Dans 3 ans, avec vos mesures</span><b class="${m.good * (F.now[F.now.length - 1] - F.none[F.none.length - 1]) > 0.01 ? 'good' : ''}">${esc(trFmt(m, F.now[F.now.length - 1]))}</b><small>sans rien faire : ${esc(trFmt(m, F.none[F.none.length - 1]))}</small></div>
+        <div><span class="label">Avec toutes les réponses</span><b class="good">${esc(trFmt(m, F.all[F.all.length - 1]))}</b><small>le mieux possible</small></div></div>
+      <div class="label">${esc(m.name)}</div>${chart}
+      <div class="legend"><span><i style="background:var(--ink)"></i>Jusqu’ici</span><span><i style="background:var(--accent)"></i>Prévision avec vos mesures</span><span><i style="background:var(--bad)"></i>Sans rien faire</span><span><i style="background:var(--good)"></i>Avec toutes les réponses</span></div>
+      <div class="label">${esc(x.q)}</div><div class="tr-resps">${resp}</div>
+      <p class="small muted">Chaque réponse réduit${m.good > 0 ? ' (ici : augmente)' : ''} la tendance d’une part ; elles se cumulent. La barre montre la part de son effet que vous utilisez. Ouvrez une réponse pour la régler ou, pour l’Union, pour l’examiner avant de la porter au Conseil.</p>
+      ${Object.keys(x.fil || {}).length ? `<div class="label">Ce qu’elle fait à vos filières</div><div class="fl-pols">${Object.entries(x.fil).map(([f, v]) => { const G = M.FIL.find(y => y.id === f); return G ? `<button class="fl-pol" data-action="open-fil" data-id="${f}"><span class="fc-ic">${I(G.icon)}</span><span><b>${esc(G.name)}</b><small>${v > 0 ? 'portée' : 'bousculée'} par cette tendance, d’autant moins que vous y répondez</small></span><b class="num ${v > 0 ? 'good' : 'bad'}">${v > 0 ? '▲' : '▼'}</b></button>` : ''; }).join('')}</div>` : ''}`;
+  }
+  // un texte européen, examiné avant de le porter au Conseil
+  function euTextSheet(id) {
+    const P = M.EUP[id]; if (!P) return '';
+    const X = M.euInitStats(S), p = X ? X.list.find(q => q.id === id) : null, done = (S.euLaws || {})[id] != null, on = S.euNext === id, f = p ? (p.fB || p.f) : null;
+    return `<div class="sheet-head"><span class="sheet-icon">${I('globe')}</span><div><div class="label">Texte européen${done ? ' · adopté' : on ? ' · porté au prochain Conseil' : ''}</div><h2>${esc(P.name)}</h2><p class="small muted">${esc(P.desc || '')}</p></div></div>
+      <div class="label">Ses effets chez vous s’il est adopté</div>${lawEffects(P, P.money ? P.money * S.gdp / 2600 : null)}
+      ${f ? `<div class="lw-two"><div class="lw-f"><small>Conseil des États (65 % de la population, 15 pays)</small>${oddsBar(f.council)}</div><div class="lw-f"><small>Parlement européen</small>${oddsBar(f.ep)}</div></div><div class="lw-f"><small>Chances d’adoption${on ? ' avec votre effort' : ''}</small>${oddsBar(f.total)}</div>` : ''}
+      ${done ? '<p class="notice good">Ce texte est déjà en vigueur.</p>' : !p ? '<p class="notice">Ce texte a été voté récemment sans être adopté : il ne peut pas revenir avant trois ans.</p>'
+        : `<p class="small">Le porter vous coûte du capital politique au moment du Conseil de ${esc(M.quarterLabel(X.nextTurn))}, selon l’effort diplomatique que vous réglerez. Vous pourrez encore l’amender ou chercher des alliés le jour du vote.</p>
+        <div class="actions"><button class="btn ${on ? '' : 'primary'}" data-action="eu-init" data-id="${on ? '' : id}">${on ? 'Retirer ce texte' : 'Porter ce texte au Conseil de ' + esc(M.quarterLabel(X.nextTurn))}</button>${X.next && !on ? `<small class="muted">Remplacera « ${esc(M.EUP[X.next].name)} ».</small>` : ''}</div>`}`;
   }
   function viewMonde() {
     const tab = ui.mondeTab || 'europe';
@@ -4053,6 +4145,10 @@
       case 'map-mode': ui.mapMode = id; break;
       case 'open-sector': ui.sheet = M.FIL.some(f => f.id === id) ? { type: 'fil', id } : { type: 'sector', id }; break;
       case 'open-fil': ui.sheet = { type: 'fil', id }; break;
+      case 'tr-p': ui.trP = id; break;
+      case 'open-trend': ui.sheet = { type: 'trend', id }; break;
+      case 'open-eutext': ui.sheet = { type: 'eutext', id }; break;
+      case 'open-sector-detail': ui.sheet = { type: 'sector', id }; break;
       case 'open-firm': ui.sheet = { type: 'firm', id }; break;
       case 'ent-tab': ui.entTab = id; resetMainScroll(); break;
       case 'bud-span': ui.budSpan = id; break;
@@ -4066,7 +4162,7 @@
       case 'en-goal': { const g = S.grid.goal; if (id === 'share') M.gridSetGoal(S, Math.round((g.share + +el.dataset.v) * 20) / 20, g.year); else M.gridSetGoal(S, g.share, g.year + +el.dataset.v); save(); break; }
       case 'en-noop': return;
       case 'parl-tab': ui.parlTab = id; resetMainScroll(); break;
-      case 'trend-act': { const k = el.dataset.k; if (k === 'eu') { if (S.euNext !== id) M.euInitiative(S, id); ui.view = 'parlement'; ui.parlTab = 'europe'; toast('Texte choisi : il sera porté au prochain Conseil de l’Union. Réglez votre effort diplomatique.'); } else if (k === 'fil') ui.sheet = { type: 'fil', id }; else if (k === 'ent') { ui.view = 'entreprises'; ui.entTab = id; } else ui.sheet = { type: 'policy', id }; save(); resetMainScroll(); break; }
+      case 'trend-act': { const k = el.dataset.k; if (k === 'eu') ui.sheet = { type: 'eutext', id }; else if (k === 'fil') ui.sheet = { type: 'fil', id }; else if (k === 'ent') { ui.view = 'entreprises'; ui.entTab = id; } else ui.sheet = { type: 'policy', id }; save(); resetMainScroll(); break; }
       case 'go-power': ui.view = 'monde'; ui.mondeTab = 'puissance'; ui.sheet = null; resetMainScroll(); break;
       case 'pw-via': M.pwSet(S, id, 'via', el.dataset.v); save(); break;
       case 'pw-goal': M.pwSet(S, id, 'goal', el.dataset.g || null); save(); break;
@@ -4142,7 +4238,7 @@
     const el = e.target;
     if (el.dataset.action === 'custom-name') { ui.setup.custom.name = el.value || 'Mon parti'; return; }
     if (el.dataset.action === 'custom-short') { ui.setup.custom.short = el.value; return; }
-    if (el.dataset.action === 'sl') { const lab = el.closest('.sl').querySelector('.sl-v'); if (lab) lab.textContent = SLF[el.dataset.fmt](+el.value); el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min) * 100).toFixed(1) + '%'); return; }
+    if (el.dataset.action === 'sl') { const lab = (el.closest('.sl') || el.parentElement).querySelector('.sl-v, .eo-tg'); if (lab) lab.textContent = SLF[el.dataset.fmt](+el.value); el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min) * 100).toFixed(1) + '%'); return; }
     if (el.dataset.action === 'pdraft') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtNum(+el.value, +el.dataset.step) + el.dataset.unit; return; }
     if (el.dataset.action === 'lev') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtLev(el.dataset.lid, +el.value); return; }
     if (el.dataset.action === 'cideo' || el.dataset.action === 'cong') { const lab = el.parentElement.querySelector('.axis-top .num'); if (lab) lab.textContent = (el.value > 0 ? '+' : '') + nf1.format(el.value / 10); return; }
@@ -4160,7 +4256,7 @@
       if (k === 'eu') r = M.euInitEffort(S, v);
       if (k === 'fil') r = M.filSet(S, f, v);
       if (k === 'euc') { if (f === 'stance') ui.euStance = v > 0 ? 'pour' : v < 0 ? 'contre' : 'abstention'; if (f === 'ver') ui.euVer = v; if (f === 'effort') ui.euEffort = v; r = { ok: true }; }
-      if (k === 'grid') { if (f === 'shield') r = M.gridSetShield(S, v); else if (f === 'goalShare') r = M.gridSetGoal(S, v, S.grid.goal.year); else if (f === 'goalYear') r = M.gridSetGoal(S, S.grid.goal.share, v); else r = M.gridSetTarget(S, f, v); }
+      if (k === 'grid') { if (f === 'shield') r = M.gridSetShield(S, v); else if (f === 'goalShare') r = M.gridSetGoal(S, v, S.grid.goal.year); else if (f === 'goalYear') r = M.gridSetGoal(S, S.grid.goal.share, v); else r = M.gridSetRate(S, f, v); }
       if (r && r.error) toast(r.error);
       save(); render(); const again = document.getElementById(el.id); if (again) again.focus();
       return;

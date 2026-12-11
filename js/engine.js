@@ -434,6 +434,12 @@
       parts.emploi.push({ kind: 'macro', label: 'Rebond de l’emploi après la crise', value: 0.2 * Math.max(0, 0.45 - s.ind.emploi) });
     }
     if (s.calibrated && hasTrait(s, 'isolated')) parts.economie.push({ kind: 'macro', label: 'Isolement diplomatique', value: -0.02 });
+    // avec le parc électrique, le prix de l'électricité vient d'un seul calcul : coût du parc (gaz compris) et bouclier tarifaire
+    if (s.grid && s.grid.share0) {
+      parts.energie = parts.energie.filter(p => !((p.kind === 'policy' || p.kind === 'lever') && (p.id === 'nucleaire' || p.id === 'renouvelables')) && !(p.kind === 'synergy' && /gaz importé|décarbonée/.test(p.label)) && !/Production d’électricité|Choc gazier|Ventes d’électricité/.test(p.label));
+      const dp = gridRetail(s) - (s.grid.cost0 + 45);
+      if (Math.abs(dp) > 0.3) parts.energie.push({ kind: 'macro', label: dp > 0 ? 'Électricité plus chère (coût du parc)' : (s.grid.shield ? 'Électricité moins chère (parc et bouclier tarifaire)' : 'Électricité moins chère (coût du parc)'), value: -dp / 300 });
+    }
     return parts;
   }
   // rendements décroissants : plus un indicateur est déjà haut (ou bas), plus il est dur de le pousser encore
@@ -1322,7 +1328,8 @@
       ...(() => { const fg = {}, ft = {}; try { figures(s).forEach(f => { fg[f.id] = round(f.value, 3); if (f.target != null) ft[f.id] = round(f.target, 3); }); risksAll(s).forEach(r => { fg['risques.' + r.id] = round(r.risk * 100, 1); }); movementStats(s).forEach(m => { fg['mouvements.' + m.id] = round(Math.min(1, m.tension) * 100, 1); }); } catch (e) { /* chiffres indisponibles avant le calibrage */ } return { fg, ft }; })(),
       fl: Object.fromEntries([...fin.lines.revenue.map(l => [l.id, round(l.value, 2)]), ...fin.lines.spending.map(l => [l.id, round(-l.value, 2)])]),
       pl: Object.fromEntries(POLICIES.map(p => [p.id, round(s.pol[p.id], 4)])),
-      ...(() => { try { const ts = tradeStats(s); return { tr: { x: round(ts.exports, 1), m: round(ts.imports, 1), s: Object.fromEntries(tradeSectors(s).map(r => [r.id, round(r.bal, 1)])) }, sj: Object.fromEntries(sectorStats(s).rows.map(r => [r.id, round(r.jobs, 4)])) }; } catch (e) { return {}; } })()
+      ...(() => { try { const ts = tradeStats(s); return { tr: { x: round(ts.exports, 1), m: round(ts.imports, 1), s: Object.fromEntries(tradeSectors(s).map(r => [r.id, round(r.bal, 1)])) }, sj: Object.fromEntries(sectorStats(s).rows.map(r => [r.id, round(r.jobs, 4)])), tp: tradeByPartner(s).map(p => [round(p.x, 1), round(p.m, 1)]) }; } catch (e) { return {}; } })(),
+      fs: s.fil ? { ...s.fil.size } : null, tm: (s.trends || []).length ? Object.fromEntries(s.trends.filter(t => !t.done && TREND_M[t.id]).map(t => [t.id, round(trendMetric(s, t.id, s.turn - t.at, trendFactor(s, t.id)), 2)])) : null
     });
   }
 
@@ -2600,11 +2607,32 @@
     rows.sort((a, b) => b.value - a.value);
     return { start, now, rows, cover: t.exports / t.imports, cover0: T0.x / T0.m, gdpPct: now / s.gdp, gdpPct0: (T0.x - T0.m) / T0.gdp };
   }
+  // ventes et achats par partenaire : le marché unique, les États-Unis, la Chine, les pays émergents
+  const IMP_SHARE = { union: 0.58, atlantique: 0.07, orient: 0.1, sud: 0.25 }, EXP_SHARE = { union: 0.55, atlantique: 0.09, orient: 0.05, sud: 0.31 };
+  function tradeByPartner(s) {
+    const t = tradeStats(s), sc = s.gdp / GDP0, deals = activeDeals(s), IMP = (CUR && CUR.imp) || 0.33, big = IMP * GDP0 * sc;
+    const loss = {}, gain = {}, dimp = {}; POWERS.forEach(P => { loss[P.id] = 0; gain[P.id] = 0; dimp[P.id] = 0; });
+    (s.retal || []).forEach(x => { loss[x.power] += (TRADE_SECT.find(q => q.id === x.sector) || { e: 0 }).e * sc * powerShare(x.power) * x.level; });
+    deals.forEach(d => { const D_ = DEAL[d.id]; gain[D_.power] += D_.get.exp * sc * d.ramp; dimp[D_.power] += D_.give.imp * sc * d.ramp; });
+    const L = Object.values(loss).reduce((a, b) => a + b, 0), G = Object.values(gain).reduce((a, b) => a + b, 0);
+    const W = POWERS.reduce((a, q) => a + powerShare(q.id), 0);
+    // achats : l'énergie vient surtout des pays émergents et des États-Unis, les voitures électriques de Chine ; vos droits de douane détournent les achats
+    const en = energyImports(s), ev = (s.macro && s.macro.ev) ?? 0.18, cn = (s.trends || []).find(x => x.id === 've_chine' && !x.done);
+    const car = 45 * sc * ev * (cn ? trendMetric(s, 've_chine', s.turn - cn.at, trendFactor(s, 've_chine')) : 8) / 100 * 3;
+    const tar = {}; Object.keys(PW_ACT).forEach(pid => { tar[pid] = s.pw && s.pw.app && s.pw.app[pid] ? 0.4 * s.pw.app[pid].tariff * big * PW_ACT[pid].imp : 0; });
+    const EN = { sud: 0.6, atlantique: 0.25, union: 0.15, orient: 0 };
+    const D = Object.values(dimp).reduce((a, b) => a + b, 0), Tt = Object.values(tar).reduce((a, b) => a + b, 0);
+    const rest = t.imports - en.total - car - D + Tt;
+    return POWERS.map(P => ({ id: P.id, name: P.name,
+      x: (t.exports + L - G) * EXP_SHARE[P.id] + gain[P.id] - loss[P.id],
+      m: Math.max(0, rest * IMP_SHARE[P.id] + en.total * EN[P.id] + (P.id === 'orient' ? car : 0) + dimp[P.id] - (tar[P.id] || 0)),
+      parts: { energie: en.total * EN[P.id], voitures: P.id === 'orient' ? car : 0, surtaxes: -loss[P.id], accords: gain[P.id], vosDroits: -(tar[P.id] || 0) } }));
+  }
   // les grands partenaires : poids dans vos ventes, relation, surtaxes et accords
   function tradePartners(s) {
     const t = tradeStats(s), deals = activeDeals(s);
     return POWERS.map(P => {
-      const share = powerShare(P.id) / POWERS.reduce((a, q) => a + powerShare(q.id), 0);
+      const share = EXP_SHARE[P.id] ?? powerShare(P.id) / POWERS.reduce((a, q) => a + powerShare(q.id), 0);
       const lev = LEVERS.filter(l => l.deal && DEAL[l.deal].power === P.id);
       return { id: P.id, name: P.name, share, sales: t.exports * share, rel: s.rel ? s.rel[P.id] : 0.5, prov: P.id === 'union' ? 0 : provocation(s, P.id),
         retal: (s.retal || []).filter(x => x.power === P.id).map(x => ({ sector: x.sector, name: TS_NAME[x.sector], since: x.since })),
@@ -3630,34 +3658,34 @@
   // stage : émergente, croissance, mature, déclin ; world : croissance mondiale (%/an) ; deps : ce dont la filière a besoin (filière nationale ou fournisseur étranger)
   const FIL = [
     { id: 'automobile', name: 'Automobile', ind: 'automobile', icon: 'automobile', stage: 'declin', world: -0.5, deps: [{ f: 'batteries', w: 0.5 }, { f: 'puces', w: 0.3 }, { ext: 'orient', what: 'batteries et lithium', w: 0.4 }],
-      levers: [{ id: 'prime_ve', name: 'Prime à la voiture électrique fabriquée en Europe', max: 4, unit: ' Md€/an', cost: 1, fx: 0.012, grp: { classeMoyenne: 0.01, ouvriers: 0.01 } }, { id: 'gigafactory', name: 'Aides aux usines de batteries', max: 3, unit: ' Md€/an', cost: 1, fx: 0.006, feed: { batteries: 0.025 } }, { id: 'reconversion', name: 'Reconversion des sous-traitants', max: 2, unit: ' Md€/an', cost: 1, fx: 0.008, grp: { ouvriers: 0.015 } }] },
+      pols: ['automobile', 'protectionnisme'], levers: [{ id: 'auto_conv', name: 'Conversion des usines à l’électrique', max: 4, unit: ' Md€/an', cost: 1, fx: 0.012, feed: { batteries: 0.015 }, grp: { ouvriers: 0.01 } }, { id: 'auto_reconv', name: 'Reconversion des sous-traitants', max: 2, unit: ' Md€/an', cost: 1, fx: 0.008, grp: { ouvriers: 0.015 } }] },
     { id: 'aeronautique', name: 'Aéronautique', ind: 'aeronautique', icon: 'aeronautique', stage: 'croissance', world: 3, deps: [{ f: 'puces', w: 0.25 }, { ext: 'atlantique', what: 'moteurs et composants', w: 0.3 }],
-      levers: [{ id: 'aero_rd', name: 'Recherche sur l’avion décarboné', max: 3, unit: ' Md€/an', cost: 1, fx: 0.01 }, { id: 'aero_cmd', name: 'Commandes militaires', max: 4, unit: ' Md€/an', cost: 1, fx: 0.008, feed: { defense: 0.015 } }] },
+      pols: ['defense', 'recherche'], levers: [{ id: 'aero_rd', name: 'Recherche sur l’avion décarboné', max: 3, unit: ' Md€/an', cost: 1, fx: 0.01 }, { id: 'aero_cmd', name: 'Commandes militaires', max: 4, unit: ' Md€/an', cost: 1, fx: 0.008, feed: { defense: 0.015 } }] },
     { id: 'agriculture', name: 'Agriculture et agroalimentaire', ind: 'agriculture', icon: 'agriculture', stage: 'mature', world: 1, deps: [{ ext: 'sud', what: 'engrais et énergie', w: 0.3 }],
-      levers: [{ id: 'agri_aides', name: 'Aides à l’installation des jeunes agriculteurs', max: 3, unit: ' Md€/an', cost: 1, fx: 0.008, grp: { ruraux: 0.02 } }, { id: 'agri_prix', name: 'Prix planchers garantis', max: 3, unit: ' Md€/an', cost: 1, fx: 0.01, grp: { ruraux: 0.03, classeMoyenne: -0.01 } }, { id: 'agri_eau', name: 'Irrigation et adaptation au climat', max: 2, unit: ' Md€/an', cost: 1, fx: 0.008 }] },
+      pols: ['agriculture', 'adaptation'], levers: [{ id: 'agri_aides', name: 'Aides à l’installation des jeunes agriculteurs', max: 3, unit: ' Md€/an', cost: 1, fx: 0.008, grp: { ruraux: 0.02 } }, { id: 'agri_prix', name: 'Prix planchers garantis', max: 3, unit: ' Md€/an', cost: 1, fx: 0.01, grp: { ruraux: 0.03, classeMoyenne: -0.01 } }, { id: 'agri_eau', name: 'Irrigation et adaptation au climat', max: 2, unit: ' Md€/an', cost: 1, fx: 0.008 }] },
     { id: 'pharma', name: 'Médicaments', ind: 'medicaments', icon: 'pharma', stage: 'croissance', world: 4, deps: [{ f: 'biotech', w: 0.3 }, { ext: 'orient', what: 'principes actifs', w: 0.5 }],
-      levers: [{ id: 'pharma_reloc', name: 'Relocaliser les principes actifs', max: 3, unit: ' Md€/an', cost: 1, fx: 0.012 }, { id: 'pharma_essais', name: 'Essais cliniques accélérés', max: 2, unit: ' Md€/an', cost: 1, fx: 0.008, feed: { biotech: 0.02 } }] },
+      pols: ['pharma'], levers: [{ id: 'pharma_reloc', name: 'Relocaliser les principes actifs', max: 3, unit: ' Md€/an', cost: 1, fx: 0.012 }, { id: 'pharma_essais', name: 'Essais cliniques accélérés', max: 2, unit: ' Md€/an', cost: 1, fx: 0.008, feed: { biotech: 0.02 } }] },
     { id: 'industrie', name: 'Chimie, machines et biens d’équipement', ind: 'industrie', icon: 'industrie', stage: 'mature', world: 1.5, deps: [{ ext: 'orient', what: 'composants électroniques', w: 0.25 }, { ext: 'sud', what: 'matières premières', w: 0.25 }],
-      levers: [{ id: 'ind_energie', name: 'Électricité à prix garanti pour l’industrie', max: 4, unit: ' Md€/an', cost: 1, fx: 0.01 }, { id: 'ind_robot', name: 'Robotisation des PME', max: 3, unit: ' Md€/an', cost: 1, fx: 0.009 }] },
+      pols: ['aides_entreprises', 'protectionnisme'], levers: [{ id: 'ind_energie', name: 'Électricité à prix garanti pour l’industrie', max: 4, unit: ' Md€/an', cost: 1, fx: 0.01 }, { id: 'ind_robot', name: 'Robotisation des PME', max: 3, unit: ' Md€/an', cost: 1, fx: 0.009 }] },
     { id: 'numerique', name: 'Numérique et logiciels', ind: 'tech', icon: 'tech', stage: 'croissance', world: 6, deps: [{ f: 'puces', w: 0.4 }, { ext: 'atlantique', what: 'nuage et logiciels', w: 0.4 }],
-      levers: [{ id: 'num_cloud', name: 'Nuage souverain', max: 3, unit: ' Md€/an', cost: 1, fx: 0.01 }, { id: 'num_talents', name: 'Formation de développeurs', max: 2, unit: ' Md€/an', cost: 1, fx: 0.008 }] },
+      pols: ['tech', 'startups'], levers: [{ id: 'num_calcul', name: 'Supercalculateurs et centres de données', max: 3, unit: ' Md€/an', cost: 1, fx: 0.01 }, { id: 'num_talents', name: 'Formation de développeurs', max: 2, unit: ' Md€/an', cost: 1, fx: 0.008 }] },
     // nouvelles filières : petites au départ, rapides si on les soutient
     { id: 'batteries', name: 'Batteries et lithium', icon: 'energie', fresh: 1, jobs: 12, exp: 1, stage: 'emergente', world: 18, deps: [{ ext: 'orient', what: 'lithium raffiné et cathodes', w: 0.6 }], power: { critical: 0.12 },
-      levers: [{ id: 'bat_usines', name: 'Gigafactories', max: 4, unit: ' Md€/an', cost: 1, g: 0.035 }, { id: 'bat_mines', name: 'Mines et raffinage de lithium en Europe', max: 2, unit: ' Md€/an', cost: 1, g: 0.02, sov: 0.15 }] },
+      pols: ['automobile'], levers: [{ id: 'bat_usines', name: 'Gigafactories', max: 4, unit: ' Md€/an', cost: 1, g: 0.035 }, { id: 'bat_mines', name: 'Mines et raffinage de lithium en Europe', max: 2, unit: ' Md€/an', cost: 1, g: 0.02, sov: 0.15 }] },
     { id: 'puces', name: 'Semi-conducteurs', icon: 'tech', fresh: 1, jobs: 25, exp: 4, stage: 'croissance', world: 9, deps: [{ ext: 'atlantique', what: 'machines de gravure', w: 0.4 }, { ext: 'orient', what: 'terres rares et gallium', w: 0.3 }], power: { tech: 0.08, critical: 0.08 },
-      levers: [{ id: 'puce_fabs', name: 'Usines de puces (avec les industriels)', max: 5, unit: ' Md€/an', cost: 1, g: 0.03 }, { id: 'puce_rd', name: 'Recherche et conception', max: 2, unit: ' Md€/an', cost: 1, g: 0.02 }] },
+      pols: ['recherche', 'tech'], levers: [{ id: 'puce_fabs', name: 'Usines de puces (avec les industriels)', max: 5, unit: ' Md€/an', cost: 1, g: 0.03 }, { id: 'puce_rd', name: 'Recherche et conception', max: 2, unit: ' Md€/an', cost: 1, g: 0.02 }] },
     { id: 'hydrogene', name: 'Hydrogène', icon: 'renouvelables', fresh: 1, jobs: 6, exp: 0.3, stage: 'emergente', world: 12, deps: [], power: { critical: 0.04 },
-      levers: [{ id: 'h2_electro', name: 'Électrolyseurs', max: 3, unit: ' Md€/an', cost: 1, g: 0.03 }] },
+      pols: ['renouvelables'], levers: [{ id: 'h2_electro', name: 'Électrolyseurs', max: 3, unit: ' Md€/an', cost: 1, g: 0.03 }] },
     { id: 'spatial', name: 'Spatial', icon: 'aeronautique', fresh: 1, jobs: 30, exp: 3, stage: 'croissance', world: 7, deps: [{ f: 'puces', w: 0.3 }], power: { military: 0.06, tech: 0.03 },
-      levers: [{ id: 'esp_lanceurs', name: 'Lanceurs et constellations', max: 3, unit: ' Md€/an', cost: 1, g: 0.025 }] },
+      pols: ['recherche', 'defense'], levers: [{ id: 'esp_lanceurs', name: 'Lanceurs et constellations', max: 3, unit: ' Md€/an', cost: 1, g: 0.025 }] },
     { id: 'defense', name: 'Défense et armement', icon: 'defense', fresh: 1, jobs: 200, exp: 12, stage: 'croissance', world: 5, deps: [{ f: 'puces', w: 0.3 }, { ext: 'atlantique', what: 'composants sensibles', w: 0.2 }], power: { military: 0.12 },
-      levers: [{ id: 'def_munitions', name: 'Munitions et drones', max: 4, unit: ' Md€/an', cost: 1, g: 0.02 }, { id: 'def_export', name: 'Soutien à l’export d’armement', max: 2, unit: ' Md€/an', cost: 1, g: 0.015, grp: { progressistes: -0.01 } }] },
+      pols: ['defense'], levers: [{ id: 'def_munitions', name: 'Munitions et drones', max: 4, unit: ' Md€/an', cost: 1, g: 0.02 }, { id: 'def_export', name: 'Soutien à l’export d’armement', max: 2, unit: ' Md€/an', cost: 1, g: 0.015, grp: { progressistes: -0.01 } }] },
     { id: 'biotech', name: 'Santé et biotechnologies', icon: 'medicaments', fresh: 1, jobs: 45, exp: 5, stage: 'croissance', world: 8, deps: [], power: { tech: 0.03 },
-      levers: [{ id: 'bio_fonds', name: 'Fonds d’amorçage biotech', max: 3, unit: ' Md€/an', cost: 1, g: 0.03 }] },
+      pols: ['pharma', 'recherche'], levers: [{ id: 'bio_fonds', name: 'Fonds d’amorçage biotech', max: 3, unit: ' Md€/an', cost: 1, g: 0.03 }] },
     { id: 'luxe', name: 'Luxe et mode', icon: 'entreprises', fresh: 1, jobs: 220, exp: 70, stage: 'mature', world: 4, deps: [{ ext: 'orient', what: 'clients chinois', w: 0.4 }], power: { influence: 0.04 },
-      levers: [{ id: 'luxe_savoir', name: 'Écoles des métiers d’art', max: 1, unit: ' Md€/an', cost: 1, g: 0.012 }] },
+      pols: ['tourisme'], levers: [{ id: 'luxe_savoir', name: 'Écoles des métiers d’art', max: 1, unit: ' Md€/an', cost: 1, g: 0.012 }] },
     { id: 'culture', name: 'Jeux vidéo, cinéma et culture', icon: 'culture', fresh: 1, jobs: 90, exp: 6, stage: 'croissance', world: 6, deps: [], power: { influence: 0.05 },
-      levers: [{ id: 'cult_credit', name: 'Crédits d’impôt à la création', max: 2, unit: ' Md€/an', cost: 1, g: 0.025, grp: { jeunes: 0.01 } }] }
+      pols: ['culture'], levers: [{ id: 'cult_credit', name: 'Crédits d’impôt à la création', max: 2, unit: ' Md€/an', cost: 1, g: 0.025, grp: { jeunes: 0.01 } }] }
   ];
   const FILM = Object.fromEntries(FIL.map(f => [f.id, f]));
   const STAGE_K = { emergente: 1.4, croissance: 1.15, mature: 0.8, declin: 0.55 };
@@ -3681,8 +3709,8 @@
   function filRisk(s, id) { return filChain(s, id).reduce((a, d) => a + d.risk, 0); }
   function filTrend(s, id) { return (s.trends || []).filter(t => !t.done).reduce((a, t) => a + ((TREND[t.id].fil || {})[id] || 0) * trendK(s, t), 0); }
   function filStage(s, F) {
-    if (!F.fresh) return F.id === 'automobile' && filSize(s, 'batteries') > 1.8 ? 'croissance' : F.stage;
-    const sz = s.fil ? s.fil.size[F.id] : 1; return sz > 3 ? 'mature' : sz > 1.4 && F.stage === 'emergente' ? 'croissance' : F.stage;
+    // le cycle de vie est celui du marché mondial : il ne dépend pas de vos choix
+    return F.stage === 'emergente' && (s.turn || 0) >= 16 ? 'croissance' : F.stage;
   }
   function filSize(s, id) { return (s.fil && s.fil.size[id]) || 1; }
   // les leviers des filières existantes jouent sur leur indicateur ; le cycle de vie module leur efficacité
@@ -3708,9 +3736,7 @@
     filInit(s);
     if (!s.fil.risk0) s.fil.risk0 = Object.fromEntries(FIL.map(F => [F.id, filRisk(s, F.id)]));
     FIL.filter(f => f.fresh).forEach(F => {
-      const k = STAGE_K[filStage(s, F)], sup = F.levers.reduce((a, l) => a + l.g * Math.sqrt(filLv(s, l.id)), 0);
-      const feed = FIL.reduce((a, G) => a + G.levers.reduce((b, l) => b + ((l.feed || {})[F.id] || 0) * Math.sqrt(filLv(s, l.id)), 0), 0);
-      const g = (F.world / 100) / 4 * 0.6 + (sup + feed) * k / 4 * 2 - filRisk(s, F.id) * 0.02 + filTrend(s, F.id) * 0.5;
+      const g = filGrowthParts(s, F.id).reduce((a, p) => a + p.value, 0) / 4;
       s.fil.size[F.id] = clamp(s.fil.size[F.id] * (1 + g), 0.4, 12);
     });
     if (s.turn % 4 === 0) { s.fil.hist.push({ turn: s.turn, size: { ...s.fil.size } }); if (s.fil.hist.length > 20) s.fil.hist.shift(); }
@@ -3723,6 +3749,28 @@
       return { ...F, stageNow: filStage(s, F), stageName: STAGE_N[filStage(s, F)], jobs, jobs0, size: sz, exp: F.fresh ? F.exp * sz * sc : null, chain: filChain(s, F.id), risk: filRisk(s, F.id), trend: filTrend(s, F.id),
         lv: F.levers.map(l => ({ ...l, v: filLv(s, l.id) })), spend: F.levers.reduce((a, l) => a + filLv(s, l.id) * l.cost, 0) * (s.gdp / (s.gdp0 || s.gdp)), hist: (s.fil.hist || []).map(h => h.size[F.id]).filter(v => v != null) };
     });
+  }
+  // croissance annuelle d'une filière neuve, cause par cause (en fraction par an)
+  function filFeed(s, id) { const lvF = FIL.reduce((a, G) => a + G.levers.reduce((b, l) => b + ((l.feed || {})[id] || 0) * Math.sqrt(filLv(s, l.id)), 0), 0); return lvF + (id === 'batteries' && s.levEff ? 0.012 * Math.sqrt(Math.max(0, (s.levEff.gigafactories ?? 1) - 1)) : 0); }
+  function filGrowthParts(s, id) {
+    const F = FILM[id]; if (!F || !F.fresh) return [];
+    const k = STAGE_K[filStage(s, F)], out = [];
+    out.push({ label: 'Croissance du marché mondial', value: (F.world / 100) * 0.6, kind: 'world' });
+    F.levers.forEach(l => { const v = filLv(s, l.id); if (v > 0) out.push({ label: l.name, value: l.g * Math.sqrt(v) * k * 2, kind: 'lever', lid: l.id }); });
+    const fd = filFeed(s, id); if (fd > 0.0005) out.push({ label: 'Commandes des autres filières', value: fd * k * 2, kind: 'feed' });
+    const r = filRisk(s, id); if (r > 0.005) out.push({ label: 'Approvisionnement fragile', value: -r * 0.08, kind: 'chain' });
+    const tr = filTrend(s, id); if (Math.abs(tr) > 0.001) out.push({ label: 'Actualité mondiale', value: tr * 2, kind: 'trend' });
+    return out;
+  }
+  // effet d'un levier à un niveau donné : sur la filière, en emplois, sur les autres filières
+  function filLeverFx(s, lid, v) {
+    const F = FIL.find(f => f.levers.some(l => l.id === lid)); if (!F) return null;
+    const L = F.levers.find(l => l.id === lid), k = STAGE_K[filStage(s, F)], q = Math.sqrt(Math.max(0, v));
+    const out = { cost: v * L.cost * (s.gdp / (s.gdp0 || s.gdp)), feeds: [], grp: L.grp || null, sov: L.sov ? L.sov * v : 0 };
+    if (F.ind) { const sec = SECTORS.find(x => x.ind === F.ind); out.ind = L.fx * q * k * 1.6; out.jobs = sec ? out.ind * sec.jobs * sec.el * 1e6 : 0; }
+    else { out.growth = L.g * q * k * 2; out.jobs = F.jobs * 1000 * filSize(s, F.id) * (Math.pow(1 + out.growth, 4) - 1); }
+    Object.entries(L.feed || {}).forEach(([fid, w]) => { const G = FILM[fid]; out.feeds.push({ id: fid, name: G.name, growth: w * q * STAGE_K[filStage(s, G)] * 2 }); });
+    return out;
   }
   function filPower(s) { const out = { critical: 0, tech: 0, military: 0, influence: 0 }; if (!s.fil) return out; FIL.filter(f => f.fresh && f.power).forEach(F => { const g = clamp((filSize(s, F.id) - 1) / 3, -0.3, 1); Object.entries(F.power).forEach(([k, w]) => { out[k] += w * g; }); }); return out; }
 
@@ -3741,16 +3789,60 @@
     { id: 'pharma_penurie', name: 'Pénuries de médicaments', text: 'Amoxicilline, paracétamol, anticancéreux : les ruptures se multiplient, faute de production en Europe.', dur: 12, start: 20,
       fil: { pharma: -0.03 }, q: 'Relocaliser les médicaments essentiels ?', resp: [{ kind: 'fil', id: 'pharma', label: 'Relocaliser les principes actifs' }, { kind: 'policy', id: 'pharma', label: 'Politique du médicament' }] }
   ];
-  const TREND = Object.fromEntries(TRENDS.map(t => [t.id, t]));
-  function trendK(s, t) { const age = s.turn - t.at, d = TREND[t.id].dur; return clamp(Math.min(age + 2, d - age) / 6, 0.2, 1) * (t.k ?? 1); }
+  // ce que chaque tendance mesure, et ce qui l'atténue (w > 0) ou l'amplifie (w < 0) : x entre 0 et 1
+  const euOn = id => s => (s.euLaws || {})[id] != null ? 1 : 0;
+  const levX = (id, a, b) => s => s.levEff && s.levEff[id] != null ? clamp((s.levEff[id] - a) / (b - a), 0, 1) : 0;
+  const polX = (id, span) => s => clamp((s.eff[id] - POL[id].start) / span, 0, 1);
+  const filX = lid => s => { const L = FIL.flatMap(f => f.levers).find(l => l.id === lid); return L ? filLv(s, lid) / L.max : 0; };
+  const TREND_M = {
+    ve_chine: { name: 'Part des marques chinoises dans les voitures électriques vendues en Europe', short: 'Part de marché chinoise', unit: ' %', base: 8, amp: 24, good: -1, mit: [
+      { label: 'Surtaxe européenne sur les voitures chinoises', w: 0.5, x: euOn('surtaxe_ve'), act: { kind: 'eu', id: 'surtaxe_ve' } },
+      { label: 'Droits de douane nationaux sur les voitures (au-delà de 10 %)', w: 0.3, x: levX('douane_ve', 10, 50), act: { kind: 'policy', id: 'automobile' } },
+      { label: 'Conversion des usines à l’électrique', w: 0.2, x: filX('auto_conv'), act: { kind: 'fil', id: 'automobile' } },
+      { label: 'Usines de batteries soutenues', w: 0.15, x: levX('gigafactories', 1, 6), act: { kind: 'policy', id: 'automobile' } }] },
+    ia_gen: { name: 'Emplois de bureau supprimés et non reclassés', short: 'Emplois non reclassés', unit: ' 000', base: 0, amp: 420, good: -1, dec: 0, mit: [
+      { label: 'Reconversion des métiers menacés par l’IA', w: 0.45, x: levX('reconversion', 0.5, 4), act: { kind: 'policy', id: 'tech' } },
+      { label: 'Formation des chômeurs et des seniors', w: 0.25, x: levX('formation', 2, 10), act: { kind: 'policy', id: 'droit_travail' } },
+      { label: 'Encadrement de l’IA (au-delà de 30 %)', w: 0.15, x: levX('regul_ia', 30, 80), act: { kind: 'policy', id: 'tech' } }] },
+    rearmement: { name: 'Commandes d’armement captées par vos industriels', short: 'Commandes captées', unit: ' Md€/an', base: 2, amp: 9, good: 1, mit: [
+      { label: 'Munitions et drones', w: -0.5, x: filX('def_munitions'), act: { kind: 'fil', id: 'defense' } },
+      { label: 'Budget des armées', w: -0.4, x: polX('defense', 0.3), act: { kind: 'policy', id: 'defense' } },
+      { label: 'Plan européen de réarmement', w: -0.3, x: euOn('rearm'), act: { kind: 'eu', id: 'rearm' } }] },
+    secheresses: { name: 'Récoltes perdues par rapport à une année normale', short: 'Récoltes perdues', unit: ' %', base: 0, amp: 18, good: -1, mit: [
+      { label: 'Irrigation et adaptation au climat', w: 0.45, x: filX('agri_eau'), act: { kind: 'fil', id: 'agriculture' } },
+      { label: 'Adaptation au climat', w: 0.3, x: polX('adaptation', 0.4), act: { kind: 'policy', id: 'adaptation' } },
+      { label: 'Plan européen de résilience de l’eau', w: 0.2, x: euOn('eau'), act: { kind: 'eu', id: 'eau' } }] },
+    ira: { name: 'Investissements industriels partis aux États-Unis', short: 'Investissements partis', unit: ' Md€/an', base: 0, amp: 14, good: -1, mit: [
+      { label: 'Plan industriel européen', w: 0.45, x: euOn('plan_industriel'), act: { kind: 'eu', id: 'plan_industriel' } },
+      { label: 'Gigafactories', w: 0.15, x: filX('bat_usines'), act: { kind: 'fil', id: 'batteries' } },
+      { label: 'Usines de puces', w: 0.15, x: filX('puce_fabs'), act: { kind: 'fil', id: 'puces' } },
+      { label: 'Aides aux entreprises', w: 0.2, x: polX('aides_entreprises', 0.3), act: { kind: 'policy', id: 'aides_entreprises' } }] },
+    pharma_penurie: { name: 'Médicaments en rupture de stock', short: 'Ruptures', unit: ' références', base: 700, amp: 3800, good: -1, dec: 0, mit: [
+      { label: 'Relocaliser les principes actifs', w: 0.5, x: filX('pharma_reloc'), act: { kind: 'fil', id: 'pharma' } },
+      { label: 'Médicaments et biotech', w: 0.3, x: polX('pharma', 0.3), act: { kind: 'policy', id: 'pharma' } }] }
+  };
+  const TREND = Object.fromEntries(TRENDS.map(t => [t.id, { ...t, m: TREND_M[t.id] }]));
+  // facteur d'intensité : 1 sans réponse, < 1 si vos mesures l'atténuent, > 1 si elles l'amplifient (tendance favorable)
+  function trendFactor(s, id, mode) { const M_ = TREND_M[id]; if (!M_) return 1; return M_.mit.reduce((a, m) => a * (1 - m.w * (mode === 'none' ? 0 : mode === 'all' ? 1 : m.x(s))), 1); }
+  const trendShape = (age, dur) => clamp((age + 1) / (0.55 * dur), 0, 1);
+  function trendMetric(s, id, age, f) { const M_ = TREND_M[id], T = TREND[id]; return M_.base + M_.amp * trendShape(age, T.dur) * f; }
+  function trendK(s, t) { const age = s.turn - t.at, d = TREND[t.id].dur; return clamp(Math.min(age + 2, d - age) / 6, 0.2, 1) * trendFactor(s, t.id); }
+  // prévisions sur trois ans : sans rien faire, avec vos mesures actuelles, avec toutes les réponses
+  function trendForecast(s, id, Y = 12) {
+    const t = (s.trends || []).find(x => x.id === id); if (!t) return null;
+    // les mesures jouent progressivement : chaque scénario part d'aujourd'hui et s'écarte en un an
+    const age = s.turn - t.at, f0 = trendFactor(s, id), run = f => Array.from({ length: Y + 1 }, (_, i) => trendMetric(s, id, age + i, f0 + (f - f0) * Math.min(1, i / 4)));
+    const hist = s.history.filter(h => h.tm && h.tm[id] != null).map(h => h.tm[id]);
+    return { hist, now: run(trendFactor(s, id)), none: run(trendFactor(s, id, 'none')), all: run(trendFactor(s, id, 'all')), value: trendMetric(s, id, age, trendFactor(s, id)),
+      mit: TREND_M[id].mit.map(m => ({ label: m.label, w: m.w, x: m.x(s), act: m.act, gain: TREND_M[id].amp * trendShape(age + 8, TREND[id].dur) * m.w * 1 })) };
+  }
   function trendsTurn(s, report) {
     s.trends = s.trends || [];
     TRENDS.forEach(T => { if (!s.trends.some(t => t.id === T.id) && s.turn >= T.start && (T.start === 0 || rand(s) < 0.25)) { s.trends.push({ id: T.id, at: s.turn, k: 1 }); if (!s.forecast && s.turn > 0) { log(s, 'info', `Le monde change : ${T.name.charAt(0).toLowerCase() + T.name.slice(1)}.`); (report.events = report.events || []).push({ kind: 'trend', title: T.name, text: T.text + ' ' + T.q, cost: 0 }); } } });
     s.trends.forEach(t => { if (!t.done && s.turn - t.at >= TREND[t.id].dur) { t.done = true; if (!s.forecast) log(s, 'info', `Fin d’une tendance : ${TREND[t.id].name.toLowerCase()}.`); } });
-    // une réponse européenne adoptée atténue la tendance
-    s.trends.forEach(t => { if (t.done) return; const eu = TREND[t.id].resp.find(r => r.kind === 'eu'); if (eu && (s.euLaws || {})[eu.id]) t.k = 0.4; });
+
   }
-  function trendsStats(s) { return (s.trends || []).filter(t => !t.done).map(t => ({ ...TREND[t.id], at: t.at, k: trendK(s, t), euDone: TREND[t.id].resp.some(r => r.kind === 'eu' && (s.euLaws || {})[r.id]) })); }
+  function trendsStats(s) { return (s.trends || []).filter(t => !t.done).map(t => ({ ...TREND[t.id], at: t.at, k: trendK(s, t), euDone: TREND[t.id].resp.some(r => r.kind === 'eu' && (s.euLaws || {})[r.id]), factor: trendFactor(s, t.id), value: trendMetric(s, t.id, s.turn - t.at, trendFactor(s, t.id)), age: s.turn - t.at })); }
 
   // --------------------------------------------------------------------------- crises de puissance : une coupure qui exige une réponse
   const CRISES = [
@@ -4525,11 +4617,19 @@
     const min = CLOSABLE.includes(t) ? 0 : cap, max = T.q ? Math.max(plan, cap + T.unit * T.max * 2) : cap;
     return { min: Math.floor(min * 10) / 10, max: Math.ceil(max * 10) / 10, step: T.unit >= 1 ? T.unit / 2 : T.unit, cap, plan };
   }
+  // le plus simple : un rythme de construction par filière, en GW par an ; les chantiers partent chaque trimestre et arrivent après leur délai
+  function gridRateMax(s, t) { const T = TECH[t]; return T && T.q ? Math.round(T.max * T.unit / (gridBuildQ(s, t) / 4) * 10) / 10 : 0; }
+  function gridRate(s, t) { return (s.grid && s.grid.rate && s.grid.rate[t]) || 0; }
+  function gridSetRate(s, t, v) { if (!s.grid || !TECH[t] || !TECH[t].q) return { ok: false }; (s.grid.rate = s.grid.rate || {})[t] = clamp(+v, 0, gridRateMax(s, t)); return { ok: true }; }
+  // ce que coûte un rythme : investissement par an, part de l'État par an
+  function gridRateCost(s, t, v) { const T = TECH[t], k = s.gdp / (s.gdp0 || s.gdp); return { inv: v * T.capex * k, state: v * T.capex * T.state * k }; }
   function gridSetTarget(s, t, v) {
     if (!s.grid || !TECH[t]) return { ok: false };
     const R_ = gridRange(s, t); (s.grid.target = s.grid.target || {})[t] = clamp(+v, R_.min, R_.max);
     return { ok: true };
   }
+  // prix payé par les ménages : coût de production + réseau et taxes (45 €/MWh) − bouclier
+  function gridRetail(s) { return gridState(s).cost + 45 - ((s.grid && s.grid.shield) || 0); }
   function gridSetShield(s, v) { if (!s.grid) return { ok: false }; s.grid.shield = clamp(+v, 0, 40); return { ok: true }; }
   function gridApplyTargets(s) {
     const g = s.grid, tg = g.target || {};
@@ -4561,15 +4661,18 @@
     const F = s.phys ? physStats(s) : null, H = 8.76;
     const closing = F ? F.fleet.filter(r => r.yearsLeft <= (g.goal.year - yr)).length * nucUnitGW() : 0;
     const running = (g.builds || []).filter(b => b.state === 'run' && b.start + b.q <= goalT);
-    const addTwh = running.filter(b => LOWC.includes(b.tech)).reduce((a, b) => a + b.gw * (b.tech === 'hydro' ? TECH.hydro.cfNew : techCf(s, b.tech)) * H, 0);
+    const cfOf = t => t === 'hydro' ? TECH.hydro.cfNew : techCf(s, t);
+    const progTwh = Object.entries(g.rate || {}).filter(([t]) => LOWC.includes(t)).reduce((a, [t, v]) => a + Math.max(0, goalT - s.turn - gridBuildQ(s, t)) / 4 * v * cfOf(t) * H, 0);
+    const addTwh = running.filter(b => LOWC.includes(b.tech)).reduce((a, b) => a + b.gw * cfOf(b.tech) * H, 0) + progTwh;
     const growth = (gridDemand(s).D - g.D0) / Math.max(1, s.turn / 4 || 1), Dg = G.D + Math.max(0.004 * g.D0, s.turn >= 4 ? growth : 0.004 * g.D0) * (dt / 4);
     const lowNow = LOWC.reduce((a, t) => a + (G.gen[t] || 0), 0);
     const lowAt = lowNow - closing * techCf(s, 'nuc') * H + addTwh;
     const need = Math.max(0, g.goal.share * Dg - lowAt);
+    // le rythme supplémentaire qu'il faudrait, filière par filière
     const opts = ['sol', 'eol', 'off', 'nuc', 'smr'].map(t => {
-      const T = TECH[t], per = T.unit * techCf(s, t) * H, n = Math.ceil(need / per), q = gridBuildQ(s, t);
-      return { t, n, gw: n * T.unit, cost: gridBuildCost(s, t, n), q, ok: s.turn + q <= goalT, waves: Math.ceil(n / Math.max(1, T.max)), firm: n * T.unit * T.credit };
-    }).filter(o => o.n > 0);
+      const T = TECH[t], q = gridBuildQ(s, t), yrs = Math.max(0, (goalT - s.turn - q) / 4), gwNeed = need / (techCf(s, t) * H), rate = yrs > 0 ? gwNeed / yrs : Infinity;
+      return { t, gw: gwNeed, rate, q, ok: yrs > 0.24 && gridRate(s, t) + rate <= gridRateMax(s, t) + 1e-9, cost: gridRateCost(s, t, rate).inv, firm: gwNeed * T.credit };
+    }).filter(o => o.gw > 0.05);
     return { year: g.goal.year, share: g.goal.share, Dg, lowAt, lowShareAt: lowAt / Dg, need, closing, onTrack: need < 1, opts };
   }
   // ce qui vous attend : la même année électrique, projetée année après année avec vos chantiers et les fermetures prévues
@@ -4577,9 +4680,9 @@
     const g = s.grid; if (!g) return [];
     const F = s.phys ? physStats(s) : null, keepAdd = { ...g.add }, keepClosed = { ...g.closed }, unitN = nucUnitGW();
     const plan = (g.builds || []).filter(b => b.state === 'run').map(b => ({ t: b.tech, gw: b.gw, at: b.start + b.q }));
-    // ce que vos curseurs vont lancer, vague après vague
-    Object.entries(g.target || {}).forEach(([t_, tg]) => { const T = TECH[t_]; if (!T || !T.q) return; let gap = tg - gridPlanned(s, t_), wave = 0, free = T.max - gridRunning(s, t_); while (gap > 0.25 * T.unit && wave < 6) { const n = Math.min(Math.ceil(gap / T.unit - 0.25), wave === 0 ? free : T.max); if (n > 0) { plan.push({ t: t_, gw: n * T.unit, at: s.turn + 1 + gridBuildQ(s, t_) * (wave + 1) - (wave ? 0 : 0) }); gap -= n * T.unit; } wave++; } });
-    const closeT = {}; Object.entries(g.target || {}).forEach(([t_, tg]) => { if (CLOSABLE.includes(t_) && tg < gridCap(s, t_) - 0.1) closeT[t_] = gridCap(s, t_) - tg; });
+    // ce que votre programme va lancer, trimestre après trimestre
+    Object.entries(g.rate || {}).forEach(([t_, v]) => { const T = TECH[t_]; if (!T || !T.q || v <= 0) return; const q = gridBuildQ(s, t_); for (let i = 1; i <= Y * 4; i++) plan.push({ t: t_, gw: v / 4, at: s.turn + i + q, prog: 1 }); });
+    const closeT = {};
     const growth = 0.007 * g.D0, out = [];
     try {
       for (let y = 0; y <= Y; y++) {
@@ -4591,22 +4694,28 @@
         if (g.coalOff && !g.coalOff.done && y >= 1) g.closed.coal = (g.cap0.coal || 0);
         g._dOff = growth * y;
         const G = gridState(s);
-        out.push({ year: START_YEAR + Math.floor(turn / 4), margin: G.margin, low: G.low, cost: G.cost, net: G.exp - G.imp - G.uns, D: G.D, peak: G.peak, firm: G.firm, news: plan.filter(p => p.at > turn - 4 && p.at <= turn).map(p => TECH[p.t].short), shut: F && y > 0 ? F.fleet.filter(r => r.yearsLeft <= y && r.yearsLeft > y - 1).length : 0 });
+        out.push({ year: START_YEAR + Math.floor(turn / 4), margin: G.margin, low: G.low, cost: G.cost, net: G.exp - G.imp - G.uns, D: G.D, peak: G.peak, firm: G.firm, news: [...new Set(plan.filter(p => p.at > turn - 4 && p.at <= turn).map(p => TECH[p.t].short))], shut: F && y > 0 ? F.fleet.filter(r => r.yearsLeft <= y && r.yearsLeft > y - 1).length : 0 });
       }
     } finally { g.add = keepAdd; g.closed = keepClosed; delete g._dOff; }
     return out;
   }
   function gridTurn(s, report) {
     const g = s.grid; if (!g) return;
-    if (!s.forecast) gridApplyTargets(s);
+    // le programme de construction : chaque trimestre, un quart du rythme annuel part en chantier
+    Object.entries(g.rate || {}).forEach(([t, v]) => { if (v > 0.001 && TECH[t] && TECH[t].q) { const T = TECH[t], gw = v / 4, q = gridBuildQ(s, t); g.builds.push({ id: ++g.n, tech: t, n: gw / T.unit, gw, cost: gridBuildCost(s, t, gw / T.unit), state0: T.state, q, prog: 0, start: s.turn, state: 'run', prog_: 1 }); Object.entries(T.grp || {}).forEach(([gid, w]) => { s.moodTemp[gid] = (s.moodTemp[gid] || 0) + w * 0.15 * Math.sqrt(v / Math.max(0.1, gridRateMax(s, t))); }); } });
+    const done = {};
     (g.builds || []).forEach(b => {
       if (b.state !== 'run') return;
       b.prog += 1 / b.q;
       if (b.prog >= 1 - 1e-9) {
         b.state = 'done'; b.end = s.turn; g.add[b.tech] = (g.add[b.tech] || 0) + b.gw;
+        if (b.prog_) { done[b.tech] = (done[b.tech] || 0) + b.gw; return; }
         if (!s.forecast) { const txt = `${TECH[b.tech].name} : ${b.n > 1 ? b.n + ' × ' : ''}${TECH[b.tech].unitName} mis en service (+${nfx(b.gw)} GW).`; log(s, 'bonus', txt); (report.events = report.events || []).push({ kind: 'energy_build', title: 'Mise en service', text: txt, cost: 0, good: true }); }
       }
     });
+    // les chantiers du programme terminés : un seul message par filière, et une annonce les années rondes
+    if (!s.forecast) Object.entries(done).forEach(([t, gw]) => { log(s, 'bonus', `${TECH[t].name} : +${nfx(gw)} GW mis en service ce trimestre.`); });
+    g.builds = (g.builds || []).filter(b => b.state === 'run' || s.turn - (b.end ?? b.start) < 8);
     if (g.coalOff && s.turn - g.coalOff.at >= 4 && !g.coalOff.done) { g.closed.coal = (g.cap0.coal || 0) + (g.add.coal || 0); g.coalOff.done = true; if (!s.forecast) log(s, 'bonus', 'Énergie : la dernière centrale à charbon a fermé.'); }
     gridSync(s);
     // bilan annuel de l'objectif
@@ -4629,7 +4738,7 @@
     const G = gridState(s);
     return { ...G, techs: TECH_ORDER.map(t => ({ id: t, ...TECH[t], capNow: G.cap[t], twh: G.gen[t] || 0, cost: G.costs[t], cf: techCf(s, t), running: gridRunning(s, t), buildable: !!TECH[t].q })),
       builds: (g.builds || []).filter(b => b.state === 'run').map(b => ({ ...b, T: TECH[b.tech], left: Math.max(0, Math.ceil((1 - b.prog) * b.q)) })), done: (g.builds || []).filter(b => b.state === 'done'),
-      goal: g.goal, plan: gridPlan(s), alerts: gridAlerts(s), shield: g.shield || 0, shieldCost: gridShieldCost(s), retail: G.cost + 45 - (g.shield || 0), retail0: g.cost0 + 45, ranges: Object.fromEntries(TECH_ORDER.map(t => [t, { ...gridRange(s, t), target: (g.target || {})[t] ?? gridPlanned(s, t) }])), cost0: g.cost0, margin0: g.margin0, co20: g.co20, low0: g.low0, D0: g.D0, spend: gridSpend(s), coalOff: g.coalOff, icap: gridCfg().icap, ets: ets(s) };
+      goal: g.goal, plan: gridPlan(s), alerts: gridAlerts(s), shield: g.shield || 0, shieldCost: gridShieldCost(s), retail: G.cost + 45 - (g.shield || 0), retail0: g.cost0 + 45, ranges: Object.fromEntries(TECH_ORDER.map(t => [t, { ...gridRange(s, t), target: (g.target || {})[t] ?? gridPlanned(s, t) }])), rates: Object.fromEntries(TECH_ORDER.filter(t => TECH[t].q).map(t => [t, { v: gridRate(s, t), max: gridRateMax(s, t), q: gridBuildQ(s, t), ...gridRateCost(s, t, gridRate(s, t)), pipe: gridPlanned(s, t) - gridCap(s, t) }])), cost0: g.cost0, margin0: g.margin0, co20: g.co20, low0: g.low0, D0: g.D0, spend: gridSpend(s), coalOff: g.coalOff, icap: gridCfg().icap, ets: ets(s) };
   }
   function physCfg() { return PHYS[(CUR || COUNTRY.france).id] || PHYS.france; }
   function physInit(s) {
@@ -6160,7 +6269,7 @@
     { ks: 'services.police', theme: 'securite', label: 'État de la police' }, { ks: 'services.justice', theme: 'securite', label: 'État de la justice' }, { ks: 'secteurs.defense_pib', theme: 'securite' },
     // Énergie et climat
     { ks: 'climat.emissions', theme: 'ecologie', primary: 1 },
-    { id: 'prix_elec', theme: 'ecologie', primary: 2, ind: 'energie', a: 120, b: -300, gridValue: s => 120 + (gridState(s).cost - s.grid.cost0) - (s.grid.shield || 0), gridParts: s => [{ label: 'Coût de production des centrales', value: gridState(s).cost - s.grid.cost0 }, { label: 'Bouclier tarifaire', value: -(s.grid.shield || 0) }].filter(p => Math.abs(p.value) > 0.3), label: 'Prix de l’électricité', unit: ' €/MWh', dec: 0, good: -1, levers: ['nucleaire', 'renouvelables'] },
+    { id: 'prix_elec', theme: 'ecologie', primary: 2, ind: 'energie', a: 120, b: -300, gridValue: s => gridRetail(s), gridParts: s => [{ label: 'Coût de production des centrales', value: gridState(s).cost - s.grid.cost0 }, { label: 'Bouclier tarifaire', value: -(s.grid.shield || 0) }].filter(p => Math.abs(p.value) > 0.3), label: 'Prix de l’électricité', unit: ' €/MWh', dec: 0, good: -1, levers: ['nucleaire', 'renouvelables'] },
     { id: 've', theme: 'ecologie', primary: 3, label: 'Voitures électriques vendues', unit: ' %', dec: 0, good: 1, value: s => (s.macro.ev ?? 0.18) * 100, base: 18, target: s => evTarget(s) * 100, parts: s => evTargetParts(s).map(p => ({ label: p.label, value: p.value * 100 })), partsTitle: 'Ce qui fait passer à l’électrique', levers: ['automobile', 'taxe_carbone'] },
     { id: 'pollution', theme: 'ecologie', primary: 4, ind: 'environnement', a: 40, b: -100, label: 'Jours de pollution', unit: ' /an', dec: 0, good: -1, levers: ['normes_env', 'transports'] },
     { ks: 'climat.risque_clim', theme: 'ecologie' }, { ks: 'climat.resilience', theme: 'ecologie' },
@@ -6229,7 +6338,7 @@
         parts = indDeltaParts(s, f.ind, f.b);
         const t = targets(s).t[f.ind];
         target = f.value ? value + f.b * (t - s.ind[f.ind]) : f.a + f.b * (t - (st[f.ind] ?? IND[f.ind].start));
-        if (f.gridValue && s.grid && s.grid.share0) { value = f.gridValue(s); parts = f.gridParts(s); target = null; base = f.a; }
+        if (f.gridValue && s.grid && s.grid.share0) { value = f.gridValue(s); parts = f.gridParts(s); target = null; base = s.grid.cost0 + 45; }
         if (f.engines) parts = growthEngines(s);
       } else { value = f.value(s); parts = f.parts ? f.parts(s) : []; if (f.target) target = f.target(s); }
       out.push({ id: f.id, theme: f.theme, primary: f.primary || 0, label: f.label, unit: f.unit, dec: f.dec, good: f.good, value, base, target, targetLabel: 'tend vers', parts, partsTitle, ind: f.ind || null, levers: f.levers || [], desc: f.desc || (f.ind ? IND[f.ind].desc : '') });
@@ -6653,7 +6762,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, CAP_MAX, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridForecast, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, filStats, filSet, FIL, aiTier, trendsStats, TREND, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, CAP_MAX, gridSetRate, gridRateCost, gridRateMax, tradeByPartner, trendForecast, TREND_M, filGrowthParts, filLeverFx, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridForecast, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, filStats, filSet, FIL, aiTier, trendsStats, TREND, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

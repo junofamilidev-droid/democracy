@@ -393,8 +393,13 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   freine l’aval) et un poids dans le rapport de force. Les filières neuves partent petites et grandissent vite
   si on les soutient.
 - **Le monde en ce moment** : des tendances réelles (voitures électriques chinoises, IA générative, réarmement,
-  sécheresses, subventions américaines, pénuries de médicaments) pèsent sur les filières, avec des réponses
-  européennes ou nationales qui les atténuent.
+  sécheresses, subventions américaines, pénuries de médicaments), chacune mesurée (part de marché chinoise,
+  emplois non reclassés, récoltes perdues…), avec un graphique, des prévisions sur trois ans (sans rien faire,
+  avec vos mesures, avec toutes les réponses) et des réponses européennes à examiner avant de les porter au Conseil.
+- **Une fiche par filière** qui distingue le marché mondial et la santé chez vous (emplois, courbe, causes), chiffre
+  l’effet de chaque curseur et réunit les lois du Parlement qui la concernent.
+- **Commerce par partenaire** : ventes, achats et solde avec l’Union, les États-Unis, la Chine et les émergents.
+- **Électricité** : un rythme de construction par filière (GW par an) et un prix unique, du parc au ressenti des électeurs.
 - **Rapport de force utile** : un tableau de ce que vos positions vous rapportent, des accords chiffrés (gagnants,
   perdants, durée) et des crises de puissance (terres rares, acier, pétrole) à désamorcer.
 - **Course à l’IA** : votre rang ouvre des paliers (productivité, attractivité, technologie européenne) ; l’IA
