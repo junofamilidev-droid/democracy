@@ -400,8 +400,8 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
   l’effet de chaque curseur et réunit les lois du Parlement qui la concernent.
 - **Commerce par partenaire** : ventes, achats et solde avec l’Union, les États-Unis, la Chine et les émergents.
 - **Électricité** : un rythme de construction par filière (GW par an) et un prix unique, du parc au ressenti des électeurs.
-- **Rapport de force utile** : un tableau de ce que vos positions vous rapportent, des accords chiffrés (gagnants,
-  perdants, durée) et des crises de puissance (terres rares, acier, pétrole) à désamorcer.
+- **Rapports de force** : un classement de huit puissances (vous, l’Union, États-Unis, Chine, Golfe et émergents, Russie, Inde, Royaume-Uni) qui bouge en direct, une tuile par puissance (rang, relation, cran d’escalade, alertes) et une fiche de gestion : qui dépend de qui, filière par filière ; droits de douane, contrôle des exportations, sanctions, filtrage, aide, transferts de technologie et ventes d’armes, seul, avec l’Union ou avec les alliés ; leur effet sur leur rang et le vôtre. Chaque puissance a ses objectifs, annonce ses ripostes un trimestre à l’avance, fait des offres, se souvient des coups et des promesses. Votre propre puissance se lit moteur par moteur, avec un objectif de rang.
+- **L’Union européenne** : un hémicycle et des fiches par groupe politique, le parcours d’un texte de la Commission à son entrée en vigueur, les grands chiffres en un coup d’œil.
 - **Course à l’IA** : votre rang ouvre des paliers (productivité, attractivité, technologie européenne) ; l’IA
   automatise des emplois de bureau, la formation amortit le choc.
 - **Ce trimestre** : en tête du plateau, un seul tableau réunit ce qui attend votre décision, ce qu’il faut surveiller (avec le niveau de risque) et l’actualité du monde chiffrée. L’onglet Pays (carte et chantiers régionaux) est mis de côté pour l’instant ; les investisseurs choisissent seuls le meilleur site.

@@ -1432,7 +1432,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -2000,6 +2000,7 @@
   // ------------------------------------------------------------------ curseurs : on règle, la fin du trimestre tranche
   // formats des curseurs du Conseil des ministres et des sommets
   function fmtSL(fmt, v) {
+    if (fmt === 'rank') return Math.round(v) + (Math.round(v) === 1 ? 'er' : 'e');
     if (fmt === 'duo_c') return ['aucune', 'un peu', 'réelle', 'grande', 'large'][Math.round(v * 4)] || '';
     if (fmt === 'duo_s') return ['vous seul', 'un peu', 'partagée', 'surtout à lui', 'à lui'][Math.round(v * 4)] || '';
     if (fmt === 'pty_g') return ['aucun', 'quelques-uns', 'des postes', 'beaucoup', 'tout ce qu’il veut'][Math.round(v * 2)] || '';
@@ -3272,7 +3273,94 @@
     const seg = (v, cls, l) => `<i class="${cls}" style="width:${(v * 100).toFixed(1)}%" title="${l} : ${nf0.format(v * 100)} %">${v > 0.14 ? `<span>${nf0.format(v * 100)} %</span>` : ''}</i>`;
     return `<span class="tri">${seg(o.cede, 'c', 'Ils cèdent')}${seg(o.retal, 'r', 'Ils ripostent')}${seg(o.esc, 'e', 'Escalade')}</span>`;
   }
+  // ------------------------------------------------------------------ rapports de force : un classement, six tuiles, une fiche par puissance
+  const escDots = n => `<span class="esc-d">${[0, 1, 2, 3, 4].map(i => `<i class="${i <= n ? 'on e' + n : ''}"></i>`).join('')}</span>`;
+  function rankStrip(W) {
+    return `<div class="wr-strip">${W.R.map(r => `<button class="wr ${r.me ? 'me' : ''}" data-action="${r.me ? 'open-pwme' : r.id === 'union' ? 'monde-tab' : 'open-actor'}" data-id="${r.me ? '' : r.id === 'union' ? 'europe' : r.id}" style="--ac:${r.color}">
+      <span class="wr-r">${r.rank}</span><span class="wr-n"><b>${esc(r.me ? r.name : r.name.replace('Golfe et pays émergents', 'Golfe et émergents'))}</b><small>${r.idx} pts${r.d ? ` <em class="${r.d > 0 ? 'good' : 'bad'}">${r.d > 0 ? '▲' : '▼'}${Math.abs(r.d)}</em>` : ''}</small></span></button>`).join('')}</div>`;
+  }
+  function actorTile(a) {
+    const relT = a.rel > 0.6 ? 'good' : a.rel > 0.4 ? '' : 'bad';
+    const tags = [a.accord ? `<span class="good">${I('handshake')}accord</span>` : '', a.crisis ? `<span class="bad">${I('alert')}crise</span>` : '', a.retal ? `<span class="bad">${I('exportations')}surtaxes subies</span>` : '', a.m.tariff > 0.004 ? `<span>vos droits ${Math.round(a.m.tariff * 100)} %</span>` : '', a.m.sanc > 0.05 ? `<span class="bad">sanctions</span>` : '', a.m.export > 0.05 ? `<span>contrôles</span>` : '', a.m.arms + a.m.tech + a.m.aid > 0.05 ? `<span class="good">coopération</span>` : '', a.coal && a.coal.ok && a.m.via !== 'nation' ? `<span class="good">${a.m.via === 'ue' ? 'avec l’Union' : 'avec les alliés'}</span>` : ''].filter(Boolean).join('');
+    const alert = a.offer ? `<p class="at-al offer">${I('handshake')}<span>Offre : ${esc(a.offer.title.toLowerCase())}</span></p>` : a.intent ? `<p class="at-al bad">${I('alert')}<span>${esc(a.intent.text.split(':')[0])}</span></p>` : '';
+    return `<button class="at" data-action="open-actor" data-id="${a.id}" style="--ac:${a.color}">
+      <div class="at-h"><span class="at-rk">${a.rank}<small>e</small></span><span class="at-n"><b>${esc(a.name)}</b><small>${a.idx} pts de puissance${a.d ? ` · <em class="${a.d > 0 ? 'good' : 'bad'}">${a.d > 0 ? '▲' : '▼'} ${Math.abs(a.d)}</em>` : ''}</small></span></div>
+      <div class="at-rel"><small>Relation</small><span class="meter ${relT === 'good' ? 'lv-good' : relT === 'bad' ? 'lv-bad' : 'lv-mid'}"><i style="width:${(a.rel * 100).toFixed(0)}%"></i></span><b class="num">${nf0.format(a.rel * 100)}</b></div>
+      <div class="at-esc">${escDots(a.esc)}<small>${esc(a.escName)}</small></div>
+      ${tags ? `<div class="at-tags">${tags}</div>` : ''}${alert}</button>`;
+  }
   function viewPower() {
+    const W = M.wpStats(S), P = M.powerStats(S), me = W.me;
+    const net = P.gains.reduce((a, g) => a + g.value, 0);
+    const credW = P.cred > 0.65 ? 'redoutée' : P.cred > 0.45 ? 'prise au sérieux' : P.cred > 0.3 ? 'écoutée poliment' : 'ignorée';
+    const goal = W.goal;
+    return `${P.nego ? negoPanel(P) : ''}<section class="panel pw2-hero"><div class="panel-head"><h3>Le classement des puissances</h3><p>Économie, armée, technologie, monnaie, indépendance et influence. Vos mesures font monter ou descendre les autres, et vous avec. Cliquez sur une puissance pour la gérer.</p></div>
+        ${rankStrip(W)}
+        <div class="pw2-k">
+          <button class="pk" data-action="open-pwme"><small>Votre rang</small><b>${me.rank}<sup>e</sup></b><em>${goal.rank ? `objectif : ${goal.rank}e en ${goal.year}${goal.done ? (goal.done === 'ok' ? ' · atteint' : ' · manqué') : ''}` : 'fixer un objectif →'}</em></button>
+          <div class="pk"><small>Votre crédibilité</small><b>${nf0.format(P.cred * 100)}</b><em>${credW}</em></div>
+          <div class="pk"><small>Bilan de vos rapports de force</small><b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${mdf(Math.abs(net))}</b><em>par an</em></div>
+          <div class="pk"><small>Accords en vigueur</small><b>${P.accords.length}</b><em>${P.crises.length ? `<span class="bad">${P.crises.length} crise${P.crises.length > 1 ? 's' : ''} en cours</span>` : 'aucune crise'}</em></div>
+        </div></section>
+      <div class="at-grid">${W.actors.map(actorTile).join('')}</div>
+      <p class="small muted pw2-foot">${I('info')} Les droits de douane changent en fin de trimestre et coûtent du capital ; les autres mesures agissent progressivement. Une puissance frappée prépare sa riposte : elle est annoncée un trimestre à l’avance, le temps de reculer ou de chercher des alliés.</p>`;
+  }
+  // la fiche d'une puissance
+  function actorSheet(id) {
+    const W = M.wpStats(S), a = W.actors.find(x => x.id === id); if (!a) return '';
+    const P = M.powerStats(S), p = a.pid ? P.partners.find(x => x.id === a.pid) : null, m = a.m, E = a.E;
+    const D = a.D, dmax = Math.max(...D.mine.map(x => x.v), ...D.theirs.map(x => x.v), 1);
+    const sl2 = (f, label, o) => sl(label, m[f], { k: 'wp', pid: a.id, f, ...o });
+    const fav = D.ratio >= 1.2 ? ['Ils ont plus à perdre que vous : vous pouvez durcir le ton.', 'good'] : D.ratio <= 0.8 ? ['Vous avez plus à perdre qu’eux : la confrontation vous coûterait cher.', 'bad'] : ['Dépendance équilibrée.', ''];
+    const ladder = M.ESC.map((n, i) => `<span class="esc-s ${i === a.esc ? 'on e' + i : i < a.esc ? 'past' : ''}"><i></i><small>${esc(n)}</small></span>`).join('');
+    return `<div class="sheet-head as-h" style="--ac:${a.color}"><span class="sheet-icon as-rk">${a.rank}<small>e</small></span><div><div class="label">Rapport de force · ${a.idx} points de puissance${a.d ? ` (${a.d > 0 ? '+' : '−'}${Math.abs(a.d)} sur un an)` : ''}</div><h2>${esc(a.name)}</h2><p class="small muted">Ce qu’ils veulent : ${esc(a.wants.join(' ; ').toLowerCase())}.</p></div></div>
+      <div class="as-meters"><div><small>Relation</small><span class="meter ${a.rel > 0.6 ? 'lv-good' : a.rel > 0.4 ? 'lv-mid' : 'lv-bad'}"><i style="width:${(a.rel * 100).toFixed(0)}%"></i></span><b>${nf0.format(a.rel * 100)}</b></div>
+        <div><small>Confiance</small><span class="meter lv-good"><i style="width:${(a.trust * 100).toFixed(0)}%"></i></span><b>${nf0.format(a.trust * 100)}</b></div>
+        <div><small>Rancune</small><span class="meter lv-bad"><i style="width:${(a.grudge * 100).toFixed(0)}%"></i></span><b>${nf0.format(a.grudge * 100)}</b></div></div>
+      <div class="esc-l">${ladder}</div>
+      ${a.offer ? `<div class="as-offer"><div><small>Leur offre · jusqu’en ${esc(M.quarterLabel(a.offer.until))}</small><b>${esc(a.offer.title)}</b><p class="small">${esc(a.offer.text)}</p></div><div class="actions"><button class="btn primary" data-action="wp-offer" data-id="${a.id}" data-v="1">Accepter</button><button class="btn" data-action="wp-offer" data-id="${a.id}" data-v="0">Décliner</button></div></div>` : ''}
+      ${a.intent ? `<div class="nuance on">${I('alert')}<span><b>Leur intention</b> : ${esc(a.intent.text)}</span></div>` : ''}
+      <div class="label">Qui dépend de qui</div>
+      <div class="dep2"><div><small>Ce que vous perdriez en cas de rupture</small>${D.mine.map(x => `<div class="dp"><span>${esc(x.what)}${x.crit > 0.75 ? ' <em class="bad">critique</em>' : ''}</span><span class="dp-b"><i class="me" style="width:${(x.v / dmax * 100).toFixed(1)}%"></i></span><b class="num">${mdf(x.v)}</b></div>`).join('')}</div>
+        <div><small>Ce qu’ils perdraient</small>${D.theirs.map(x => `<div class="dp"><span>${esc(x.what)}</span><span class="dp-b"><i class="them" style="width:${(x.v / dmax * 100).toFixed(1)}%"></i></span><b class="num">${mdf(x.v)}</b></div>`).join('')}</div></div>
+      <p class="small ${fav[1]}">${fav[0]} Rapporté à la taille de chacun, leur douleur vaut <b>×${nf1.format(D.ratio)}</b> la vôtre.</p>
+      <div class="label">Vos mesures</div>
+      <div class="seg-row sm wp-via">${Object.entries(M.WP_VIA).map(([v, V]) => `<button class="seg-b ${m.via === v ? 'on' : ''}" data-action="wp-via" data-id="${a.id}" data-v="${v}">${esc(V.name)}${v !== 'nation' ? ` · ${nf0.format(a.coalOdds[v] * 100)} %` : ''}</button>`).join('')}</div>
+      <p class="small muted">${m.via === 'nation' ? 'Seul, vos mesures pèsent peu et vous encaissez seul les ripostes.' : `${m.via === 'ue' ? 'Avec l’Union' : 'Avec les alliés'}, l’effet est ×${M.WP_VIA[m.via].k} et la riposte se dilue, si la coalition se forme (chance indiquée).`}${a.coal ? ` Dernière tentative : ${a.coal.ok ? 'coalition formée' : 'refusée'}.` : ''}</p>
+      <div class="wp-sl"><div><div class="label sub">Faire pression</div>
+        ${sl2('tariff', 'Droits de douane', { fmt: 'pct', min: 0, max: 0.4, step: 0.05, ends: ['aucun', '40 %'] })}
+        ${sl2('export', 'Contrôle des exportations de technologies', { fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['aucun', 'total'] })}
+        ${sl2('sanc', 'Sanctions financières', { fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['aucune', 'lourdes'] })}
+        ${sl2('invest', 'Filtrage de leurs investissements', { fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['ouvert', 'fermé'] })}</div>
+        <div><div class="label sub">Coopérer</div>
+        ${sl2('aid', 'Aide et coopération', { fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['aucune', 'forte'] })}
+        ${sl2('tech', 'Transferts de technologie', { fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['aucun', 'larges'] })}
+        ${sl2('arms', 'Ventes d’armes et contrats de défense', { fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['aucune', 'massives'] })}
+        ${p && ['orient', 'sud'].includes(a.pid) ? sl('Stocks stratégiques', p.set.stock, { k: 'pw', pid: a.pid, f: 'stock', fmt: 'months', min: 0, max: 12, step: 1, ends: ['aucun', '12 mois'], hint: 'Protègent d’une coupure · ' + mdf(0.12 * p.set.stock) + ' par an' }) : ''}</div></div>
+      <div class="wp-fx"><span><small>Leur puissance</small><b class="${a.dThem < 0 ? 'good' : a.dThem > 0 ? 'bad' : ''}">${a.dThem > 0 ? '+' : a.dThem < 0 ? '−' : ''}${nf1.format(Math.abs(a.dThem))} pt/an</b></span>
+        <span><small>La vôtre</small><b class="${a.dMe > 0 ? 'good' : a.dMe < 0 ? 'bad' : ''}">${a.dMe > 0 ? '+' : a.dMe < 0 ? '−' : ''}${nf1.format(Math.abs(a.dMe))} pt/an</b></span>
+        <span><small>Budget</small><b class="${E.money >= 0 ? 'good' : 'bad'}">${E.money >= 0 ? '+' : '−'}${mdf(Math.abs(E.money))}/an</b></span>
+        <span><small>Ventes perdues</small><b class="${E.lostX > 0.1 ? 'bad' : ''}">${E.lostX > 0.1 ? mdf(E.lostX) + '/an' : 'aucune'}</b></span></div>
+      ${p && m.tariff > 0.004 ? `<div class="pw-o"><small>Droits de douane à ${Math.round(m.tariff * 100)} % : ce qu’ils feront en fin de trimestre</small>${oddsTri(p.oddsSet)}<div class="tri-leg"><span><i class="c"></i>Ils cèdent</span><span><i class="r"></i>Ils ripostent</span><span><i class="e"></i>Escalade</span></div></div>` : ''}
+      ${p ? `<div class="label">Négocier un accord</div>
+        <div class="pw-goals"><button class="pw-g ${!p.set.goal ? 'on' : ''}" data-action="pw-goal" data-id="${p.id}" data-g="">Aucune demande</button>${p.goals.map(g => `<button class="pw-g ${p.set.goal === g.id ? 'on' : ''}" data-action="pw-goal" data-id="${p.id}" data-g="${g.id}" title="${esc(g.give)}">${esc(g.name)}</button>`).join('')}</div>
+        ${p.set.goal ? (() => { const G = p.goals.find(g => g.id === p.set.goal); return `${G ? `<div class="pw-deal"><b>${esc(G.give)}</b><small>${G.dur ? 'Durée : ' + G.dur / 4 + ' ans · ' : ''}Gagnants : ${esc(G.win)}${G.lose ? ' · Perdants : ' + esc(G.lose) : ''}</small></div>` : ''}
+          ${sl('Ton', p.set.firm, { k: 'pw', pid: p.id, f: 'firm', fmt: 'firm', min: 0, max: 1, step: 0.1, ends: ['en partenaire', 'ferme'] })}${sl('Concessions offertes', p.set.conc, { k: 'pw', pid: p.id, f: 'conc', fmt: 'conc', min: 0, max: 1, step: 0.1, ends: ['aucune', 'importantes'], hint: 'Ils pourraient demander : ' + esc(p.ask.join(' ; ').toLowerCase()) + '.' })}
+          <div class="pw-acc"><span><small>Ils acceptent en fin de trimestre</small><b class="${p.accept > 0.5 ? 'good' : p.accept > 0.25 ? 'warn' : 'bad'}">${nf0.format(p.accept * 100)} %</b></span><span><small>Ils se braquent</small><b class="${p.brk > 0.1 ? 'bad' : 'muted'}">${nf0.format(p.brk * 100)} %</b></span></div>`; })() : '<p class="small muted">Choisissez ce que vous voulez obtenir : la négociation se joue en fin de trimestre.</p>'}` : ''}
+      ${a.mem.length ? `<div class="label">Ce qu’ils retiennent</div><ul class="clean as-mem">${a.mem.slice(0, 6).map(x => `<li class="${x.kind}"><small>${esc(M.quarterLabel(x.turn))}</small>${esc(x.text)}</li>`).join('')}</ul>` : ''}`;
+  }
+  // votre puissance : ses moteurs et votre objectif
+  function pwMeSheet() {
+    const W = M.wpStats(S), me = W.me, g = W.goal, h = S.history.filter(x => x.wr && x.wr.moi != null);
+    const tot = W.engines.reduce((a, e) => a + e.pts, 0);
+    return `<div class="sheet-head"><span class="sheet-icon as-rk">${me.rank}<small>e</small></span><div><div class="label">Votre puissance · ${me.idx} points</div><h2>${esc(me.name)} dans le monde</h2><p class="small muted">Votre rang dépend de six moteurs. Chacun se nourrit de vos politiques, et vos mesures envers les autres puissances font monter ou descendre leur rang.</p></div></div>
+      <div class="pe-list">${W.engines.map(e => `<div class="pe"><span class="pe-n"><b>${esc(e.name)}</b><small>${esc(e.how)}</small></span><span class="pe-b"><i style="width:${Math.min(100, e.v / 1.2 * 100).toFixed(1)}%"></i></span><b class="num">${e.pts}</b>${e.levers.length ? `<span class="pe-l">${e.levers.map(id => `<button class="mini-chip" data-action="open-policy" data-id="${id}">${I(id)}${esc(M.POL[id].name)}</button>`).join('')}</span>` : '<span class="pe-l"><small class="muted">dépend de l’Union</small></span>'}</div>`).join('')}<div class="pe tot"><span class="pe-n"><b>Total</b></span><span></span><b class="num">${tot}</b><span></span></div></div>
+      ${h.length > 1 ? `<div class="label">Votre indice, trimestre par trimestre</div>${(() => { const v = h.map(x => x.wr.moi), sc = niceScale(v); return lineChart([{ values: v, color: 'var(--accent)', area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, h: 100 }); })()}` : ''}
+      <div class="label">Votre objectif</div>
+      <div class="wp-goal">${sl('Rang visé', g.rank || me.rank, { k: 'wpg', f: 'rank', fmt: 'rank', min: 1, max: 8, step: 1, ends: ['1er', '8e'] })}${sl('Échéance', g.year, { k: 'wpg', f: 'year', fmt: 'year', min: 2028, max: 2038, step: 1, ends: ['2028', '2038'] })}</div>
+      <p class="small">${g.rank ? (g.done ? (g.done === 'ok' ? `<b class="good">Objectif atteint.</b>` : `<b class="bad">Objectif manqué.</b>`) : `Atteindre la ${g.rank}e place en ${g.year} : ${me.rank <= g.rank ? '<b class="good">vous y êtes déjà, il faut tenir.</b>' : `il vous manque ${W.R[g.rank - 1].idx - me.idx + 1} points sur ${esc(W.R[g.rank - 1].name)}.`} Réussi, il rapporte du capital politique et de la confiance.`) : 'Fixez un rang et une échéance : réussi, l’objectif rapporte du capital politique et de la confiance.'}</p>`;
+  }
+  function viewPowerOld() {
     const P = M.powerStats(S), max = Math.max(...P.actors.map(a => a.idx));
     const credW = P.cred > 0.65 ? ['redoutée', 'good'] : P.cred > 0.45 ? ['prise au sérieux', ''] : P.cred > 0.3 ? ['écoutée poliment', 'warn'] : ['ignorée', 'bad'];
     const ranking = `<section class="panel pw-hero"><div class="pw-rank"><div class="panel-head"><h3>Qui pèse combien</h3><p>Marché (hors inflation), armée, technologie, monnaie, indépendance énergétique et en matières critiques, influence diplomatique (votre crédibilité). Les autres puissances grandissent aussi.</p></div>
@@ -3527,7 +3615,58 @@
     if (o.social > 0.3) w.push('ferme sur l’immigration'); else if (o.social < -0.2) w.push('libérale sur les mœurs');
     return w.join(', ');
   }
+  // ------------------------------------------------------------------ l'Union européenne : le Parlement, le parcours d'un texte, les grands chiffres
+  const EU_ORDER = ['gue', 'verts', 'sd', 'renew', 'ppe', 'cre', 'pfe', 'ni'];
+  function epAlign(id) { const G = M.EPG[id], me = M.party(S, S.partyId).ideo, d = Math.sqrt((G.ideo.econ - me.econ) ** 2 + (G.ideo.social - me.social) ** 2 + 0.6 * (G.ideo.eco - me.eco) ** 2); return d < 0.45 ? ['proche de vous', 'good'] : d < 0.9 ? ['à convaincre', 'warn'] : ['éloigné', 'bad']; }
+  function euPath() {
+    const X = M.euInitStats(S), last = (S.euVoted || []).slice(-1)[0], lastOk = last && (S.euLaws || {})[last] != null;
+    const cur = X && X.next ? M.EUP[X.next] : null, councilOpen = !!S.euCouncil;
+    const steps = [
+      { k: 'Proposition', d: 'La Commission choisit les textes. En dépensant du capital, vous pouvez imposer le vôtre.', st: cur || councilOpen ? 'done' : 'now' },
+      { k: 'Conseil des États', d: '65 % de la population et 15 États sur 27. Vos alliances pèsent.', st: councilOpen ? 'now' : cur ? 'next' : '' },
+      { k: 'Parlement européen', d: '361 voix sur 720. Les groupes votent selon leurs idées et la majorité de la Commission.', st: '' },
+      { k: 'En vigueur', d: 'Le texte s’applique chez vous et chez vos voisins.', st: '' }];
+    return `<section class="panel eu2-path"><div class="panel-head"><h3>Le parcours d’un texte européen</h3><p>${cur ? `Vous portez <b>« ${esc(cur.name)} »</b> au Conseil de ${esc(M.quarterLabel(X.nextTurn))}.` : councilOpen ? 'Un Conseil de l’Union attend votre position ce trimestre.' : `Prochain Conseil : ${X ? esc(M.quarterLabel(X.nextTurn)) : '—'}. Aucun texte porté par votre pays.`}</p></div>
+      <ol class="eu2-steps">${steps.map((x, i) => `<li class="${x.st}"><span class="eu2-n">${i + 1}</span><b>${x.k}</b><small>${x.d}</small></li>`).join('')}</ol>
+      <div class="eu2-path-f">${last ? `<span class="${lastOk ? 'good' : 'bad'}">${I(lastOk ? 'check' : 'alert')} Dernier texte voté : « ${esc(M.EUP[last].name)} » ${lastOk ? 'adopté' : 'rejeté'}</span>` : '<span class="muted">Aucun texte encore voté sous votre mandat.</span>'}<button class="btn sm ${cur ? '' : 'primary'}" data-action="go-eu-parl">${cur ? 'Régler votre effort diplomatique' : 'Porter un texte au Conseil'}</button></div></section>`;
+  }
   function viewEurope() {
+    const e = M.euStats(S); if (!e) return '<section class="panel"><p class="small muted">Institutions européennes indisponibles dans cette partie.</p></section>';
+    const com = e.com, tot = EU_ORDER.reduce((a, id) => a + e.ep[id], 0);
+    const fin = M.finances(S), line = id => (fin.lines.revenue.find(l => l.id === id) || fin.lines.spending.find(l => l.id === id) || { value: 0 }).value;
+    const pac = line('_eu_pac'), coh = line('_eu_coh'), contrib = line('_eu_contrib'), net = pac + coh + line('_eu_def') - contrib;
+    const presEnd = e.pres + 1, presState = e.presiding ? 'en cours' : S.turn > presEnd ? 'terminée' : 'à venir';
+    const groups = EU_ORDER.map(id => ({ id, color: M.EPG[id].color, seats: e.ep[id], short: M.EPG[id].short, dim: !com.coal.includes(id) && id !== e.myGroup }));
+    return `<section class="panel eu2-hero">
+        <div class="eu2-hemi">${bigHemi(groups, 'groups', { r: 5, center: `<text x="320" y="292" class="hc-big">${com.seats}</text><text x="320" y="316" class="hc-sub">sièges pour la Commission · 361 requis</text>` })}
+          <p class="small muted">Prochaines élections européennes : <b>${esc(M.quarterLabel(e.epNext))}</b>. Vos eurodéputés suivent votre score national.</p></div>
+        <div class="eu2-side"><div class="label">Le Parlement européen · ${tot} sièges</div>
+          <div class="eu2-groups">${EU_ORDER.filter(id => e.ep[id]).map(id => { const G = M.EPG[id], on = com.coal.includes(id), al = epAlign(id);
+            return `<button class="eg ${id === e.myGroup ? 'me' : ''}" data-action="open-epg" data-id="${id}" style="--gc:${G.color}"><span class="eg-sw"></span><span class="eg-n"><b>${esc(G.short)}</b><small>${esc(G.name)}</small></span><span class="eg-s num">${e.ep[id]}</span><span class="eg-t">${id === e.myGroup ? '<em class="me">votre famille</em>' : on ? '<em>majorité</em>' : ''}<small class="${al[1]}">${al[0]}</small></span></button>`; }).join('')}</div></div></section>
+      <div class="eu2-k">
+        <div class="ek"><small>Commission</small><b>${esc(M.EPG[com.lead].short)}</b><em>${com.coal.map(id => esc(M.EPG[id].short)).join(' + ')} · ${esc(ideoWords(com.ideo))}</em></div>
+        <div class="ek"><small>Banque centrale</small><b>${pt1(e.ecb)}</b><em>inflation de la zone ${pt1(e.ezInfl)} · chez vous ${pt1(e.myInfl)}</em></div>
+        <div class="ek ${e.presiding ? 'on' : ''}"><small>Présidence du Conseil</small><b>${esc(presState)}</b><em>${esc(M.quarterLabel(e.pres))} – ${esc(M.quarterLabel(presEnd))}</em></div>
+        <button class="ek" data-action="open-mff"><small>Votre solde avec l’Union</small><b class="${net >= 0 ? 'good' : 'bad'}">${net >= 0 ? '+' : '−'}${mdf(Math.abs(net))}</b><em>par an · budget 2028-2034 →</em></button>
+      </div>
+      ${euPath()}
+      ${edpPanel(e, { pac, coh, contrib })}
+      ${alliancesPanel(e)}
+      <section class="panel"><div class="panel-head"><h3>Lois de l’Union en vigueur</h3><p>Adoptées par le Conseil et le Parlement européen, elles s’imposent à votre pays.</p></div>
+        ${M.euLawsActive(S).length ? `<div class="eu2-laws">${M.euLawsActive(S).map(P => `<div class="el"><small>${esc(M.quarterLabel(S.euLaws[P.id]))}</small><b>${esc(P.name)}</b><span>${esc(P.desc)}</span>${lawEffects(P, P.money ? P.money * S.gdp / 2600 : null)}</div>`).join('')}</div>` : '<p class="small muted">Aucune loi européenne adoptée depuis le début du mandat.</p>'}</section>`;
+  }
+  // un groupe du Parlement européen
+  function epgSheet(id) {
+    const e = M.euStats(S), G = M.EPG[id]; if (!e || !G) return '';
+    const on = e.com.coal.includes(id), al = epAlign(id), X = M.euInitStats(S);
+    const likes = X ? X.list.map(p => ({ p, a: (p.axis ? (p.axis.econ || 0) * G.ideo.econ + (p.axis.social || 0) * G.ideo.social + (p.axis.eco || 0) * G.ideo.eco : 0) })).sort((a, b) => b.a - a.a) : [];
+    return `<div class="sheet-head"><span class="sheet-icon" style="background:${G.color}">${I('parliament')}</span><div><div class="label">Groupe du Parlement européen · ${e.ep[id]} sièges</div><h2>${esc(G.name)}</h2><p class="small muted">${esc(ideoWords(G.ideo).charAt(0).toUpperCase() + ideoWords(G.ideo).slice(1))}.</p></div></div>
+      <div class="facts"><div><span class="label">Sièges</span><b>${e.ep[id]}</b><small>sur 720</small></div><div><span class="label">Place</span><b>${id === e.myGroup ? 'votre famille' : on ? 'majorité' : 'opposition'}</b><small>${on ? 'soutient la Commission' : 'hors de la majorité'}</small></div><div><span class="label">Avec vous</span><b class="${al[1]}">${al[0]}</b><small>selon vos idées</small></div></div>
+      ${likes.length ? `<div class="label">Les textes qu’ils soutiendraient le plus</div><div class="why">${likes.slice(0, 3).map(x => `<div class="why-row"><span class="why-l">${esc(x.p.name)}</span><b class="good">pour</b></div>`).join('')}</div>
+        <div class="label">Ceux qu’ils combattraient</div><div class="why">${likes.slice(-2).map(x => `<div class="why-row"><span class="why-l">${esc(x.p.name)}</span><b class="bad">contre</b></div>`).join('')}</div>` : ''}
+      <p class="small muted">Au Parlement européen, les groupes votent selon leurs idées et leur place dans la majorité. Un texte proche de leurs priorités, porté avec un effort diplomatique, les rallie plus facilement.</p>`;
+  }
+  function viewEuropeOld() {
     const e = M.euStats(S); if (!e) return '<section class="panel"><p class="small muted">Institutions européennes indisponibles dans cette partie.</p></section>';
     const h = S.history.filter(x => x.ezi != null).slice(-20);
     const presEnd = e.pres + 1, presState = e.presiding ? 'en cours' : S.turn > presEnd ? 'terminée' : 'à venir';
@@ -4367,6 +4506,12 @@
       case 'open-sector': ui.sheet = M.FIL.some(f => f.id === id) ? { type: 'fil', id } : { type: 'sector', id }; break;
       case 'open-fil': ui.sheet = { type: 'fil', id }; break;
       case 'tr-p': ui.trP = id; break;
+      case 'open-epg': ui.sheet = { type: 'epg', id }; break;
+      case 'go-eu-parl': ui.view = 'parlement'; ui.parlTab = 'europe'; ui.sheet = null; resetMainScroll(); break;
+      case 'open-actor': ui.sheet = { type: 'actor', id }; break;
+      case 'open-pwme': ui.sheet = { type: 'pwme' }; break;
+      case 'wp-via': M.wpSet(S, id, 'via', el.dataset.v); save(); break;
+      case 'wp-offer': { const r = M.wpOffer(S, id, el.dataset.v === '1'); if (r.ok) toast(el.dataset.v === '1' ? 'Offre acceptée.' : 'Offre déclinée.'); save(); break; }
       case 'open-mff': ui.sheet = { type: 'mff' }; break;
       case 'open-hh': ui.sheet = { type: 'hh', id }; break;
       case 'open-council': ui.sheet = { type: 'council' }; if (S.council) S.council.seen = true; save(); break;
@@ -4483,6 +4628,8 @@
       if (k === 'fil') r = M.filSet(S, f, v);
       if (k === 'euc') { if (f === 'stance') ui.euStance = v > 0 ? 'pour' : v < 0 ? 'contre' : 'abstention'; if (f === 'ver') ui.euVer = v; if (f === 'effort') ui.euEffort = v; r = { ok: true }; }
       if (k === 'mff') r = M.mffSet(S, f, v);
+      if (k === 'wp') r = M.wpSet(S, el.dataset.pid, f, v);
+      if (k === 'wpg') { const g = S.wp.goal; r = f === 'rank' ? M.wpSetGoal(S, v, g.year) : M.wpSetGoal(S, g.rank || M.wpStats(S).me.rank, v); }
       if (k === 'pty') r = M.partySet(S, f, v);
       if (k === 'duo') r = M.duoSet(S, f, v);
       if (k === 'cm') r = M.councilSet(S, f, v);
