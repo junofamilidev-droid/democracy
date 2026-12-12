@@ -20,6 +20,7 @@
   const app = document.getElementById('app');
   const nf0 = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 });
   const nf1 = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const nf2f = new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), nf2 = v => nf2f.format(+v);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pct = (v, d = 0) => (d ? nf1 : nf0).format(v * 100) + ' %';
   const md = v => nf0.format(v) + ' Md€';
@@ -233,6 +234,27 @@
     return `<section class="guide"><div class="guide-h"><b>Comment jouer</b><button class="btn sm" data-action="guide-done">Compris</button></div>
       <ol>${steps.map(([ic, h, d], i) => `<li><span class="g-n">${i + 1}</span><span class="g-ic">${I(ic)}</span><span><b>${h}</b><small>${d}</small></span></li>`).join('')}</ol></section>`;
   }
+  // ------------------------------------------------------------------ budget européen 2028-2034
+  function mffBar(d) { const other = Math.max(0, 1 - d.pac - d.coh - d.def); return `<span class="mf-bar">${[['pac', d.pac, '#6f9a3a'], ['coh', d.coh, '#2f7fd1'], ['def', d.def, '#7c5cd6'], ['autres', other, '#b0b0b8']].map(([k, v, c]) => `<i style="width:${(v * 100).toFixed(1)}%;background:${c}" title="${k} ${Math.round(v * 100)} %"></i>`).join('')}</span>`; }
+  function mffSheet() {
+    const F = M.mffStats(S); if (!F) return '<p class="muted">Pas de négociation en cours.</p>';
+    if (F.state !== 'open') { const d = F.deal; return `<div class="sheet-head"><span class="sheet-icon">${I('globe')}</span><div><div class="label">Union européenne</div><h2>Budget européen 2028-2034</h2><p class="small muted">${d ? (d.rollover ? 'Faute d’accord, le budget précédent est reconduit.' : `Adopté en ${esc(M.quarterLabel(d.at))} : ${nf2(d.taille)} % du revenu national européen.`) : 'La négociation s’ouvrira bientôt.'}</p></div></div>
+      ${d ? `<div class="mf-row"><span>Cadre adopté</span>${mffBar(d)}<b class="num ${toneOf(F.now ? F.now.net : 0)}">${F.now ? mdS(F.now.net) : '—'}</b></div>` : ''}`; }
+    const P = F.P, v = F.set, pc = x => nf0.format(x * 100) + ' %';
+    const col = (label, d, m, cls) => `<div class="mf-row ${cls || ''}"><span>${label}<small>${nf2(d.taille)} % du revenu national</small></span>${mffBar(d)}<b class="num ${toneOf(m.net)}">${mdS(m.net)}</b></div>`;
+    return `<div class="sheet-head"><span class="sheet-icon">${I('globe')}</span><div><div class="label">Conseil européen · ${esc(M.quarterLabel(F.next))}${F.round ? ` · ${F.round + 1}e sommet` : ''}</div><h2>Le budget européen 2028-2034</h2><p class="small muted">Sept ans d’argent commun, décidés à l’unanimité des 27 : sa taille, ce qui va à l’agriculture, aux régions, à la défense et à l’industrie, et ce que chaque pays verse. Sans accord après trois sommets, l’ancien budget est reconduit.</p></div></div>
+      <div class="mf-leg"><span><i style="background:#6f9a3a"></i>Agriculture (PAC)</span><span><i style="background:#2f7fd1"></i>Cohésion des régions</span><span><i style="background:#7c5cd6"></i>Défense et industrie</span><span><i style="background:#b0b0b8"></i>Recherche, migrations, administration</span><b>Votre solde net par an</b></div>
+      ${col('Budget actuel', { taille: 1.12, pac: 0.31, coh: 0.30, def: 0.08 }, P.now)}${col('Ce que veulent les autres', P.C, P.cons)}${col('Votre proposition', v, P.mine, 'me')}${col('Accord probable', P.deal, P.dealM, 'deal')}
+      <div class="mf-sl">${sl('Taille du budget', v.taille, { k: 'mff', f: 'taille', fmt: 'mf_t', min: 0.9, max: 1.4, step: 0.02, ends: ['0,9 % (frugal)', '1,4 % (ambitieux)'] })}
+        ${sl('Part de l’agriculture', v.pac, { k: 'mff', f: 'pac', fmt: 'pct', min: 0.15, max: 0.4, step: 0.01, ends: ['15 %', '40 %'] })}
+        ${sl('Part de la cohésion des régions', v.coh, { k: 'mff', f: 'coh', fmt: 'pct', min: 0.15, max: 0.4, step: 0.01, ends: ['15 %', '40 %'] })}
+        ${sl('Part de la défense et de l’industrie', v.def, { k: 'mff', f: 'def', fmt: 'pct', min: 0.03, max: 0.3, step: 0.01, ends: ['3 %', '30 %'] })}
+        ${sl('Réclamer un rabais sur votre contribution', v.rabais, { k: 'mff', f: 'rabais', fmt: 'mf_r', min: 0, max: 1, step: 0.1, ends: ['non', 'fermement'] })}
+        ${sl('Votre fermeté', v.ferme, { k: 'mff', f: 'ferme', fmt: 'mf_f', min: 0, max: 1, step: 0.1, ends: ['chercher le compromis', 'menacer du veto'] })}</div>
+      <div class="lw-f"><small>Chances d’un accord à ce sommet</small>${oddsBar(P.p)}</div>
+      <p class="small">Votre poids dans le compromis : <b>${nf0.format(P.w * 100)} %</b> (taille de votre économie, crédibilité, fermeté). Plus vous êtes ferme, plus l’accord vous ressemble, mais plus le risque de blocage monte, et vos partenaires s’en souviendront.</p>
+      <p class="small muted">S’il est adopté, le nouveau budget s’applique dès 2028 : vos versements et vos fonds changent dans le budget de l’État, l’agriculture, les régions et l’industrie en ressentent les effets.</p>`;
+  }
   // ------------------------------------------------------------------ Conseil des ministres
   function fxChips(o) {
     const a = [...Object.entries(o.fx || {}).filter(([, w]) => Math.abs(w) > 1e-4).map(([k, w]) => `<span class="lw-fx ${w > 0 ? 'good' : 'bad'}">${w > 0 ? '▲' : '▼'} ${esc(M.IND[k].name)}</span>`),
@@ -282,6 +304,7 @@
     // à décider
     const dec = [];
     { const C = M.councilStats(S); if (C) { const n = C.items.filter(x => x.v > 0).length; dec.push({ action: 'open-council', id: '', icon: 'cabinet', tone: S.council && !S.council.seen ? 'new' : '', title: `Conseil des ministres : ${C.items.length} arbitrage${C.items.length > 1 ? 's' : ''}`, sub: n ? `${n} réglé${n > 1 ? 's' : ''} · ${C.items.map(x => x.title.toLowerCase()).join(', ')}` : C.items.map(x => x.title).join(' · ') }); } }
+    { const F = M.mffStats(S); if (F && F.state === 'open') dec.push({ action: 'open-mff', id: '', icon: 'budget', tone: 'warn', title: 'Budget européen 2028-2034', sub: `Conseil européen ${M.quarterLabel(F.next)} · votre solde ${mdS(F.P.dealM.net)} par an · accord ${Math.round(F.P.p * 100)} %` }); }
     { const U = M.summitStats(S); if (U) dec.push({ action: 'open-summit', id: '', icon: 'globe', title: `${U.S.name} à ${U.place}`, sub: `fin du trimestre · chances d’un communiqué favorable ${Math.round(U.P.p * 100)} %` }); }
     { const LS = M.legStats(S); LS.live.filter(T => !T.mine && !T.stanceSet).slice(0, 2).forEach(T => dec.push({ action: 'view', id: 'parlement', icon: 'parliament', title: `Prendre position sur « ${T.L.name} »`, sub: `Texte du groupe ${T.byShort} · vote ${T.stage === 'seance' ? 'ce trimestre' : 'au trimestre prochain'}` }));
       LS.live.filter(T => T.mine && T.stage === 'commission' && !T.scopeSeen).slice(0, 1).forEach(T => dec.push({ action: 'view', id: 'parlement', icon: 'parliament', title: `Régler la portée de « ${T.L.name} »`, sub: 'Votre texte est en commission' })); }
@@ -294,6 +317,7 @@
     (S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).forEach(x => watch.push({ action: 'open-policy', id: 'protectionnisme', icon: 'exportations', tone: 'bad', title: `Guerre commerciale avec ${D.POWERS.find(p => p.id === x.power).name}`, sub: 'surtaxes sur vos exportations' }));
     M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').forEach(a => watch.push({ action: 'open-actor', id: a.id, icon: a.icon, tone: 'bad', title: a.act.name, sub: a.short }));
     M.firmStats(S).filter(c => c.ev && !c.dead).forEach(c => watch.push({ action: 'open-firm', id: c.id, icon: 'industrie', tone: 'bad', title: `${c.name} : ${EV_NAME[c.ev.kind].toLowerCase()}`, sub: `décision dans ${c.ev.until - S.turn} trimestre(s)` }));
+    { const Dd = M.duoStats(S); if (Dd && Dd.rel < 0.35 && Dd.kind !== 'roi') watch.push({ action: 'view', id: 'gouvernement', icon: 'cabinet', tone: Dd.rel < 0.2 ? 'bad' : 'warn', title: `${Dd.K.short.charAt(0).toUpperCase() + Dd.K.short.slice(1)} prend ses distances`, sub: `${Dd.name} · relation ${Math.round(Dd.rel * 100)} / 100`, gauge: 1 - Dd.rel }); }
     if (S.court) watch.push({ action: 'open-actor', id: 'ong', icon: 'justice', tone: S.court.stage === 'condamne' ? 'bad' : 'warn', title: S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours' });
     Object.entries(S.strikes || {}).forEach(([mid, st]) => watch.push({ action: 'open-stat', id: 'mouvements.' + mid, icon: M.MOV[mid].icon, tone: 'bad', title: M.MOV[mid].title, sub: st.hold ? `depuis ${st.q + 1} trimestre(s)` : 'mouvement en cours' }));
     M.svcStats(S).filter(x => x.state < 0.88).forEach(x => watch.push({ action: 'open-policy', id: x.id, icon: x.id, tone: 'bad', title: `${x.name} à bout`, sub: `moyens à ${pct(x.state)} du niveau de départ` }));
@@ -971,16 +995,33 @@
     const { parts } = M.targets(S);
     const head = (icon, label, title, desc) => `<div class="sheet-head"><span class="sheet-icon">${I(icon)}</span><div><div class="label">${label}</div><h2>${title}</h2><p class="small muted">${desc}</p></div></div>`;
     if (kind === 'housing') {
-      const h = e.housing;
-      return head('logement', 'Économie réelle', 'Prix de l’immobilier', 'Les prix montent quand la demande de logements dépasse l’offre, et redescendent quand on construit plus qu’on ne demande. Des prix trop hauts finissent par décourager les acheteurs.') + `
-        <div class="facts"><div><span class="label">Prix réels</span><b>${nf0.format(h.priceReal)}</b><small>100 au début du mandat, inflation déduite</small></div>
-          <div><span class="label">Tendance</span><b class="${h.eq > h.priceReal + 2 ? 'bad' : h.eq < h.priceReal - 2 ? 'good' : ''}">vers ${nf0.format(h.eq)}</b><small>si rien ne change</small></div>
-          <div><span class="label">Demande / offre</span><b>${nf0.format(h.demand * 100)} / ${nf0.format(h.supply * 100)}</b><small>${h.demand > h.supply ? 'pénurie : les prix montent' : 'l’offre suit : les prix se calment'}</small></div>
-          <div><span class="label">Construction</span><b>${nf0.format(h.build)}</b><small>logements par an</small></div></div>
+      const h = M.housingDash(S), hs = h.hist;
+      const mini = (title, vals, color, fmt, ref) => { if (vals.length < 2) return ''; const sc = niceScale(vals.concat(ref != null ? [ref] : [])); return `<div><div class="label">${title}</div>${lineChart([{ values: vals, color, area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, fmt, h: 100, ref })}</div>`; };
+      return head('logement', 'Le quotidien', 'Le logement', 'Les prix et les loyers montent quand la demande dépasse l’offre. La construction met des années à suivre. Les plus fragiles le paient en premier : c’est le mal-logement.') + `
+        <div class="facts"><div><span class="label">Prix réels des logements</span><b class="${h.priceReal > 104 ? 'bad' : h.priceReal < 97 ? 'good' : ''}">${nf0.format(h.priceReal)}</b><small>100 au début, tend vers ${nf0.format(h.eq)}</small></div>
+          <div><span class="label">Loyers réels</span><b class="${h.rentReal > 102 ? 'bad' : h.rentReal < 98 ? 'good' : ''}">${nf0.format(h.rentReal)}</b><small>${sign(h.rentG * 100, v => nf1.format(v))} % par an</small></div>
+          <div><span class="label">Mises en chantier</span><b>${nf0.format(h.build / 1000)} 000</b><small>logements par an</small></div>
+          <div><span class="label">Mal-logés</span><b class="${h.malLog > h.malLog0 * 1.03 ? 'bad' : h.malLog < h.malLog0 * 0.97 ? 'good' : ''}">${nf1.format(h.malLog)} M</b><small>${nf1.format(h.malLog0)} M au début</small></div></div>
+        <div class="hd-charts">${mini('Prix réels (100 au début)', hs.map(x => x.p), 'var(--c-economie)', v => nf0.format(v), 100)}${mini('Loyers réels (100 au début)', hs.map(x => x.r), 'var(--warn)', v => nf0.format(v), 100)}${mini('Mises en chantier (milliers par an)', hs.map(x => x.b), 'var(--accent)', v => nf0.format(v))}${mini('Mal-logés (millions)', hs.map(x => x.m), 'var(--bad)', v => nf1.format(v))}</div>
         <div class="cols2"><div><div class="label">Ce qui pousse la demande</div>${partRows(h.demandParts, 0.15)}</div>
           <div><div class="label">Ce qui fait construire</div>${partRows(h.buildParts, 0.15)}<p class="small muted">La construction met plusieurs trimestres à suivre.</p></div></div>
+        <div><div class="label">D’où vient le mal-logement (écart au début, en millions)</div><div class="why">${h.msParts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${p.value > 0 ? 'bad' : 'good'}">${sign(p.value, v => nf1.format(v))} M</b></div>`).join('') || '<p class="small muted">Rien n’a bougé.</p>'}</div></div>
         ${h.priceReal > 122 ? `<div class="nuance on">${I('alert')}<span><b>Bulle</b> : si la banque centrale remonte ses taux, la bulle peut éclater (krach, chantiers à l’arrêt, récession).</span></div>` : ''}
-        <div><div class="label">Vos leviers</div>${polButtons(['urbanisme', 'logement_social', 'loyers', 'impot_fortune', 'immigration'])}</div>`;
+        <div><div class="label">Vos leviers</div>${polButtons(['urbanisme', 'logement_social', 'loyers', 'impot_fortune', 'immigration'])}<p class="small muted">Urbanisme : zéro artificialisation, préfabrication, prêt à taux zéro, avantage fiscal à l’investissement locatif. Impôt sur la fortune : frais de notaire, taxe sur les logements vacants. Encadrement des loyers : freine les loyers, mais trop serré il décourage les propriétaires de louer.</p></div>`;
+    }
+    if (kind === 'prices') {
+      const P = M.priceStats(S), hs = P.hist;
+      const tot = P.parts.reduce((a, p) => a + p.value, 0);
+      return head('pouvoir_achat', 'Le quotidien', 'Prix et salaires', 'Chaque début d’année, patronat et syndicats négocient les salaires : ils rattrapent l’inflation passée, et plus encore quand les bras manquent. Des salaires qui montent plus vite que la productivité poussent à leur tour les prix : c’est la boucle prix-salaires.') + `
+        <div class="facts"><div><span class="label">Inflation</span><b class="${P.infl > 0.035 ? 'bad' : ''}">${nf1.format(P.infl * 100)} %</b><small>tend vers ${nf1.format(tot * 100)} %</small></div>
+          <div><span class="label">Salaires</span><b>${nf1.format(P.wageG * 100)} %</b><small>tend vers ${nf1.format(P.wageT * 100)} %</small></div>
+          <div><span class="label">Salaire réel</span><b class="${P.real > 1.005 ? 'good' : P.real < 0.995 ? 'bad' : ''}">${sign((P.real - 1) * 100, v => nf1.format(v))} %</b><small>depuis le début du mandat</small></div>
+          <div><span class="label">Chômage</span><b>${nf1.format(P.u * 100)} %</b><small>${P.u < 0.065 ? 'les salaires sont tirés vers le haut' : 'il freine les salaires'}</small></div></div>
+        ${hs.length > 1 ? `<div class="label">Inflation et hausse des salaires, sur un an</div>${(() => { const all = hs.flatMap(x => [x.infl, x.wg]).map(v => v * 100), sc = niceScale(all.concat([0, 2])); return lineChart([{ values: hs.map(x => x.infl * 100), color: 'var(--bad)', w: 2.2 }, { values: hs.map(x => x.wg * 100), color: 'var(--good)', w: 2.2 }], { min: sc.min, max: sc.max, ticks: sc.ticks, ref: 2, h: 130, fmt: v => nf1.format(v) + ' %' }); })()}<div class="legend"><span><i style="background:var(--bad)"></i>Inflation</span><span><i style="background:var(--good)"></i>Salaires</span><span class="muted">la ligne : objectif de 2 %</span></div>` : ''}
+        <div class="cols2"><div><div class="label">D’où vient l’inflation (points de hausse des prix)</div><div class="why">${P.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${p.id === 'socle' ? '' : p.value > 0 ? 'bad' : 'good'}">${sign(p.value * 100, v => nf1.format(v))}</b></div>`).join('')}<div class="why-row tot"><span class="why-l"><b>Inflation visée</b></span><b class="num">${nf1.format(tot * 100)} %</b></div></div></div>
+          <div><div class="label">Ce qui fait monter les salaires</div><div class="why">${P.wageParts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${p.value >= 0 ? 'good' : 'bad'}">${sign(p.value * 100, v => nf1.format(v))}</b></div>`).join('')}<div class="why-row tot"><span class="why-l"><b>Hausse visée</b></span><b class="num">${nf1.format(P.wageT * 100)} %</b></div></div></div></div>
+        <p class="small muted">L’inflation et les salaires rejoignent leur cible en quelques trimestres. La banque centrale relève ses taux quand l’inflation de la zone dépasse 2 %.</p>
+        <div><div class="label">Vos leviers</div>${polButtons(['salaire_minimum', 'tva', 'taxe_carbone', 'protectionnisme', 'apprentissage'])}</div>`;
     }
     if (kind === 'trade') {
       const t = e.trade;
@@ -1392,7 +1433,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1471,6 +1512,7 @@
         <div class="ph-pos"><div class="label">Vous gouvernez</div><b>${esc(positionLabel(pos))}</b>
           <button class="btn sm" data-action="congress" ${S.congressTerm === S.term ? 'disabled' : ''}>${I('compass')} Convoquer un congrès</button></div>
       </section>
+      ${partyPanel()}
       ${mandatePanel()}
       <div class="cols">
         <section class="panel"><div class="panel-head"><h3>Boussole politique</h3><p>Chaque point est un électeur, vert s’il vous soutient. La ligne pointillée suit votre politique réelle depuis le début.</p></div>
@@ -1485,7 +1527,6 @@
               <div class="eff-row ${coh < 0.3 && hw > 0.5 ? 'bad' : ''}"><span class="eff-ic">${I('split')}</span><span>Risque de scission</span><b>${coh < 0.3 && hw > 0.5 && S.loyalty < 0.55 ? '15 % / trim.' : 'nul'}</b></div>
             </div>
           </section>
-          ${rivalPanel()}
           <section class="panel"><div class="panel-head"><h3>Atouts et handicaps</h3></div>
             <ul class="clean traits">${party.traits.map(t => `<li class="${t.good ? 'good' : 'bad'}"><span class="tr-ic">${I(t.good ? 'check' : 'alert')}</span><span><b>${esc(t.label)}</b><small>${esc(t.text)}</small></span></li>`).join('')}</ul>
           </section>
@@ -1507,6 +1548,25 @@
         </section>
       </div>
     </div>`;
+  }
+  function partyPanel() {
+    const P = M.partyStats(S), r = S.rival, inf = r.infl, nextPrimary = M.turnsLeft(S) - 4, me = M.party(S, S.partyId);
+    const fr = P.cur.reduce((a, c) => a + c.frond, 0);
+    return `<section class="panel pty"><div class="panel-head"><h3>Votre parti</h3><p>${P.seats} députés, trois courants. Chacun juge votre politique à l’aune de ses idées : mécontent, il fournit des frondeurs qui votent contre vos textes, et son chef peut briguer votre place.</p></div>
+      <div class="pty-w">${P.cur.map(c => `<i style="width:${(c.w * 100).toFixed(1)}%;--c:${c.id === 'gauche' ? '#d4475a' : c.id === 'droite' ? '#2f6fd1' : me.color}" title="${esc(c.name)} : ${c.seats} députés"><span>${esc(c.name)} · ${c.seats}</span></i>`).join('')}</div>
+      <div class="pty-grid">${P.cur.map(c => { const tone = c.sat > 0.6 ? 'good' : c.sat < 0.35 ? 'bad' : c.sat < 0.45 ? 'warn' : '';
+        return `<article class="pty-c ${tone}"><header><span class="pty-av">${esc(c.leader.split(' ').map(x => x[0]).join(''))}</span><span><b>${esc(c.name)}</b><small>chef de file : ${esc(c.leader)}${c.rival ? ' · votre rival' : ''}</small></span></header>
+          <div class="pty-sat"><span class="meter ${c.sat > 0.6 ? 'lv-good' : c.sat > 0.4 ? 'lv-mid' : 'lv-bad'}"><i style="width:${(c.sat * 100).toFixed(0)}%"></i></span><b class="num">${nf0.format(c.sat * 100)}</b><small>${c.target > c.sat + 0.03 ? '▲' : c.target < c.sat - 0.03 ? '▼' : '='}</small></div>
+          <p class="small">${c.frond ? `<b class="bad">≈ ${c.frond} frondeur${c.frond > 1 ? 's' : ''}</b> sur ${c.seats} députés.` : `${c.seats} députés, aucun frondeur.`} Ce courant veut ${esc(c.wants)}.</p>
+          <div class="why">${c.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))}</b></div>`).join('')}</div>
+          ${sl('Gages accordés (postes, investitures, arbitrages)', c.gage, { k: 'pty', f: c.id, fmt: 'pty_g', min: 0, max: 2, step: 0.5, ends: ['aucun', 'beaucoup'] })}
+        </article>`; }).join('')}</div>
+      <p class="small muted">Chaque gage coûte du capital politique chaque trimestre (${P.cost > 0 ? `aujourd’hui ${nf1.format(P.cost)} par an` : 'aucun aujourd’hui'}). ${fr ? `Au total, environ ${fr} députés de votre camp voteraient contre un texte ordinaire.` : 'Votre groupe vote comme un seul homme.'}</p>
+      <div class="pty-rival"><div class="who-line">${avatar(r)}<div><b>${esc(r.name)}</b><small>${r.inCabinet ? 'Membre de votre gouvernement' : 'Chef de ' + esc((P.cur.find(c => c.rival) || { name: 'un courant' }).name.toLowerCase())} · prépare sa candidature</small></div><span class="pill ${inf > 0.5 ? 'bad' : inf > 0.3 ? 'warn' : 'good'}">Influence ${pct(inf)}</span></div>
+        <div class="meter ${inf > 0.5 ? 'lv-bad' : inf > 0.3 ? 'lv-mid' : 'lv-good'}"><i style="width:${inf * 100}%"></i></div>
+        <p class="small muted">Son influence grandit quand son courant est mécontent, quand vous trahissez la ligne ou baissez dans les sondages. Au-delà de 50 % un an avant l’élection${nextPrimary > 0 ? ` (dans ${nextPrimary} trimestre${nextPrimary > 1 ? 's' : ''})` : ''}, vous serez défié pour l’investiture.</p>
+        <div class="actions"><button class="btn sm" data-action="rival" data-id="coopt" ${r.inCabinet || S.capital < 6 ? 'disabled' : ''}>Lui offrir un ministère · 6</button><button class="btn sm danger" data-action="rival" data-id="confront" ${S.capital < 8 ? 'disabled' : ''}>Le recadrer publiquement · 8</button></div></div>
+    </section>`;
   }
   function rivalPanel() {
     const r = S.rival, inf = r.infl;
@@ -1631,6 +1691,40 @@
   }
 
   // ------------------------------------------------------------------ vue : opinion
+  // ------------------------------------------------------------------ le quotidien : quatre ménages, prix et salaires, logement
+  const eur = v => (v < 0 ? '−' : '') + nf0.format(Math.abs(Math.round(v))) + ' €';
+  const eurS = v => (v > 0 ? '+' : v < 0 ? '−' : '±') + nf0.format(Math.abs(Math.round(v))) + ' €';
+  function hhCard(h) {
+    const tone = h.real > 15 ? 'good' : h.real < -15 ? 'bad' : '';
+    const mx = Math.max(h.inc, h.exp);
+    return `<button class="hh ${tone}" data-action="open-hh" data-id="${h.id}">
+      <div class="hh-h"><span class="hh-av" aria-hidden="true">${esc(h.name.charAt(0))}</span><span><b>${esc(h.name)}, ${h.age} ans</b><small>${esc(h.job)}, ${esc(h.where)}</small></span></div>
+      <div class="hh-m"><span><small>Reste à vivre</small><b class="num">${eur(h.rest)}</b><em class="${tone}">${Math.abs(h.real) < 5 ? 'comme au début du mandat' : `${eurS(h.real)} par mois depuis le début`}</em></span>${spark(h.hist.length > 1 ? h.hist : [h.rest0, h.rest0], h.real > 5 ? 'up' : h.real < -5 ? 'down' : 'flat')}</div>
+      <div class="hh-bar"><span><i class="in" style="width:${(h.inc / mx * 100).toFixed(1)}%"></i></span><span><i class="out" style="width:${(h.exp / mx * 100).toFixed(1)}%"></i></span></div>
+      <div class="hh-l"><small>${nf0.format(h.inc)} € de revenus</small><small>${nf0.format(h.exp)} € de dépenses</small></div></button>`;
+  }
+  function dailyPanel() {
+    const HH = M.households(S), P = M.priceStats(S), H = M.housingDash(S);
+    const real = P.wageG - P.infl;
+    return `<section class="panel daily"><div class="panel-head"><h3>Le quotidien</h3><p>Quatre ménages suivis tout le mandat : ce qui reste à la fin du mois, en euros d’aujourd’hui. Puis les prix, les salaires et le logement qui l’expliquent.</p></div>
+      <div class="hh-grid">${HH.map(hhCard).join('')}</div>
+      <div class="dl-grid">
+        <button class="dl" data-action="open-eco" data-id="prices"><small>Prix et salaires</small><span class="dl-k"><span><b class="num">${nf1.format(P.infl * 100)} %</b><em>inflation</em></span><span><b class="num">${nf1.format(P.wageG * 100)} %</b><em>salaires</em></span></span><span class="dl-v ${real > 0.002 ? 'good' : real < -0.002 ? 'bad' : ''}">${real > 0.002 ? 'Les salaires gagnent sur les prix' : real < -0.002 ? 'Les prix mangent les salaires' : 'Salaires et prix au coude à coude'}</span></button>
+        <button class="dl" data-action="open-eco" data-id="housing"><small>Logement</small><span class="dl-k"><span><b class="num">${nf0.format(H.rentReal)}</b><em>loyers réels (100 au début)</em></span><span><b class="num">${nf1.format(H.malLog)} M</b><em>mal-logés</em></span></span><span class="dl-v ${H.malLog < H.malLog0 * 0.97 ? 'good' : H.malLog > H.malLog0 * 1.03 ? 'bad' : ''}">${nf0.format(H.build / 1000)} 000 logements mis en chantier par an</span></button>
+      </div></section>`;
+  }
+  function hhSheet(id) {
+    const h = M.households(S).find(x => x.id === id); if (!h) return '';
+    const rows = [...h.lines].sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+    return `<div class="sheet-head"><span class="sheet-icon hh-av big">${esc(h.name.charAt(0))}</span><div><div class="label">Un ménage suivi</div><h2>${esc(h.name)}, ${h.age} ans</h2><p class="small muted">${esc(h.job)}, ${esc(h.where)}.</p></div></div>
+      <div class="facts"><div><span class="label">Reste à vivre</span><b>${eur(h.rest)}</b><small>par mois</small></div><div><span class="label">Depuis le début du mandat</span><b class="${toneOf(h.real)}">${eurS(h.real)}</b><small>en euros d’aujourd’hui</small></div><div><span class="label">Au début</span><b>${eur(h.rest0)}</b><small>par mois</small></div></div>
+      ${h.hist.length > 1 ? `<div class="label">Reste à vivre, trimestre par trimestre (euros du début du mandat)</div>${(() => { const sc = niceScale(h.hist.concat([h.rest0])); return lineChart([{ values: h.hist, color: 'var(--accent)', area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, ref: h.rest0, h: 120, fmt: v => nf0.format(v) + ' €' }); })()}` : ''}
+      <div class="label">Son budget du mois</div>
+      <div class="hh-t"><div class="hh-r head"><span>Poste</span><span>Au début</span><span>Aujourd’hui</span><span>Écart</span></div>${rows.map(l => `<div class="hh-r"><span>${esc(l.label)}</span><span class="num">${eur(l.v0)}</span><span class="num">${eur(l.v)}</span><b class="num ${l.d > 2 ? 'good' : l.d < -2 ? 'bad' : 'muted'}">${Math.abs(l.d) < 2 ? '=' : eurS(l.d)}</b></div>`).join('')}
+        <div class="hh-r tot"><span>Reste à vivre</span><span class="num">${eur(h.rest0)}</span><span class="num">${eur(h.rest)}</span><b class="num ${toneOf(h.rest - h.rest0)}">${eurS(h.rest - h.rest0)}</b></div></div>
+      <p class="small muted">Écarts en euros courants. Les salaires suivent les négociations annuelles et le salaire minimum, les pensions leur revalorisation, les loyers le marché et l’encadrement, l’énergie le prix de l’électricité et du baril, les courses l’inflation, la TVA et les récoltes.</p>
+      <div class="label">Ce qui peut l’aider</div>${polButtons({ ouvriere: ['salaire_minimum', 'allocations_familiales', 'taxe_carbone', 'logement_social'], retraite: ['pensions', 'hopital', 'taxe_carbone', 'tva'], cadre: ['impot_revenu', 'loyers', 'urbanisme', 'transports'], mere: ['salaire_minimum', 'creches', 'loyers', 'revenu_base'] }[h.id])}`;
+  }
   function viewOpinion() {
     const pl = M.poll(S);
     const share = M.shares(S);
@@ -1640,7 +1734,7 @@
     const sample = M.voterSample(S, 300);
     const col = sc => sc > 0.15 ? 'var(--good)' : sc > 0 ? 'var(--good-mid)' : sc > -0.15 ? 'var(--bad-mid)' : 'var(--bad)';
     const rows = D.GROUPS.map(g => ({ g, a: pl.byGroup[g.id], s: share[g.id] })).sort((a, b) => b.a - a.a);
-    return `<div class="page"><div class="cols">
+    return `<div class="page">${dailyPanel()}<div class="cols">
       <section class="panel"><div class="panel-head"><h3>Intentions de vote</h3><span class="small muted">Participation estimée ${pct(pl.turnout)}</span></div>
         ${lineChart([{ values: h.map(x => x.pollShown ?? x.poll), color: 'var(--accent)', area: true }], { min: 0.2, max: 0.8, ref: 0.5, ticks: [0.2, 0.35, 0.5, 0.65, 0.8], fmt: v => Math.round(v * 100) + '%', markers: marks, xlabels: xl, label: 'Évolution des sondages' })}
         ${S.opposition ? `<div class="duel"><span style="--pc:${M.party(S, S.partyId).color}"><b>Vous</b> ${pct(S.pollShown ?? S.poll)}</span><span class="duel-bar"><i style="width:${(S.pollShown ?? S.poll) * 100}%;background:${M.party(S, S.partyId).color}"></i><i style="background:${M.party(S, S.opposition.party).color};flex:1"></i></span><span><b>${esc(S.opposition.leader)}</b> ${pct(1 - (S.pollShown ?? S.poll))}</span></div><p class="small muted">Duel de second tour face au chef de l’opposition (${esc(M.party(S, S.opposition.party).name)}).</p>` : ''}
@@ -1907,6 +2001,12 @@
   // ------------------------------------------------------------------ curseurs : on règle, la fin du trimestre tranche
   // formats des curseurs du Conseil des ministres et des sommets
   function fmtSL(fmt, v) {
+    if (fmt === 'duo_c') return ['aucune', 'un peu', 'réelle', 'grande', 'large'][Math.round(v * 4)] || '';
+    if (fmt === 'duo_s') return ['vous seul', 'un peu', 'partagée', 'surtout à lui', 'à lui'][Math.round(v * 4)] || '';
+    if (fmt === 'pty_g') return ['aucun', 'quelques-uns', 'des postes', 'beaucoup', 'tout ce qu’il veut'][Math.round(v * 2)] || '';
+    if (fmt === 'mf_t') return nf2(v) + ' % du revenu';
+    if (fmt === 'mf_r') return +v < 0.05 ? 'non' : +v < 0.5 ? 'discrètement' : 'fermement';
+    if (fmt === 'mf_f') return +v < 0.3 ? 'conciliant' : +v < 0.7 ? 'ferme' : 'menace de veto';
     if (fmt.startsWith('cm_')) { const x = (M.councilStats(S) || { items: [] }).items.find(y => y.id === fmt.slice(3)); return +v === 0 ? 'rien' : String(Math.round(v * 100) / 100).replace('.', ',') + (x ? x.unit : ''); }
     if (fmt.startsWith('sm_')) { const k = fmt.slice(3), n = +v;
       if (k === 'chine') return n < -0.3 ? 'coopérer' : n > 0.3 ? 'fermeté' : 'équilibre';
@@ -2132,8 +2232,50 @@
   }
 
   // ------------------------------------------------------------------ vue : gouvernement
+  // ------------------------------------------------------------------ le duo au sommet : une petite scène en 3D (CSS), qui s'incline sous la souris
+  function duoScene(D) {
+    const me = M.party(S, S.partyId), c2 = D.partyObj ? D.partyObj.color : '#c9a227', rel = D.rel;
+    const ini = n => n === 'Le Roi' ? '♛' : n.split(' ').map(x => x[0]).join('').slice(0, 2);
+    const cols = Array.from({ length: 6 }, (_, i) => `<span class="d3-col" style="--x:${-150 + i * 60}px"><i class="f"></i><i class="r"></i><i class="l"></i><i class="cap"></i></span>`).join('');
+    const bust = (cls, color, label, name) => `<div class="d3-p ${cls}" style="--pc:${color}"><span class="d3-ped"><i class="t"></i><i class="f"></i><i class="r"></i><i class="l"></i></span><span class="d3-body"></span><span class="d3-head"><b>${esc(label)}</b></span><span class="d3-ring"></span><span class="d3-name">${esc(name)}</span></div>`;
+    return `<div class="duo3d" data-tilt style="--rel:${rel.toFixed(2)};--lk:${rel > 0.6 ? 'var(--good)' : rel > 0.4 ? 'var(--warn)' : 'var(--bad)'}" aria-hidden="true">
+      <div class="d3-sky"></div>
+      <div class="d3-stage">
+        <div class="d3-floor"></div>
+        <div class="d3-palace"><span class="d3-steps"></span>${cols}<span class="d3-ped-roof"></span><span class="d3-flag" style="--fc:${me.color}"></span></div>
+        ${bust('me', me.color, 'Vous', S.leader && S.leader !== 'Vous' ? S.leader : M.inst().chef)}
+        ${bust('him', c2, ini(D.name), D.name)}
+        <div class="d3-link"><i></i></div>
+      </div></div>`;
+  }
+  function duoPanel() {
+    const D = M.duoStats(S); if (!D) return '';
+    const tone = D.rel > 0.6 ? 'good' : D.rel > 0.4 ? 'warn' : 'bad', word = D.rel > 0.75 ? 'Complicité' : D.rel > 0.6 ? 'Confiance' : D.rel > 0.4 ? 'Méfiance polie' : D.rel > 0.25 ? 'Tensions' : 'Guerre froide';
+    const neutral = D.kind === 'roi' || D.kind === 'arbitre';
+    return `<section class="panel duo"><div class="duo-grid">
+      <div class="duo-side">${duoScene(D)}<div class="label">${esc(D.K.title)}${D.partyObj ? ` · <span style="color:${D.partyObj.color}">${esc(D.partyObj.short)}</span>` : ''}</div><h3 class="duo-n">${esc(D.name)}</h3>
+        <div class="duo-rel ${tone}"><span class="meter lv-${tone === 'good' ? 'good' : tone === 'warn' ? 'mid' : 'bad'}"><i style="width:${(D.rel * 100).toFixed(0)}%"></i></span><b>${word}</b><small>${D.target > D.rel + 0.03 ? '▲ s’améliore' : D.target < D.rel - 0.03 ? '▼ se dégrade' : 'stable'}</small></div>
+        <ul class="duo-pw">${D.K.powers.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+        ${D.log.length ? `<div class="label">Ses derniers gestes</div><ul class="clean duo-log">${D.log.slice(0, 4).map(x => `<li class="${x.kind}"><small>${esc(M.quarterLabel(x.turn))}</small>${esc(x.text)}</li>`).join('')}</ul>` : ''}</div>
+      <div class="duo-side">
+        <div class="label">${neutral ? 'Ce qu’il surveille' : 'Ses priorités'}</div>
+        <div class="duo-ag">${D.agenda.map(a => `<button class="duo-a ${a.moved * 1 > 0.02 ? 'ok' : a.moved < -0.02 ? 'ko' : ''}" data-action="open-policy" data-id="${a.id}">${I(a.id)}<span><b>${esc(a.name)}</b><small>${a.dir > 0 ? 'en veut plus' : 'en veut moins'} · ${a.moved > 0.02 ? 'vous l’avez suivi' : a.moved < -0.02 ? 'vous êtes allé contre' : 'rien n’a bougé'}</small></span></button>`).join('')}</div>
+        <div class="label">Ce qui fait votre relation</div><div class="why">${D.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${sign(p.value * 100, v => nf0.format(v))}</b></div>`).join('')}</div>
+        <div class="label">Votre entretien de la semaine</div>
+        ${sl('Place laissée à ses priorités', D.meet.concede, { k: 'duo', f: 'concede', fmt: 'duo_c', min: 0, max: 1, step: 0.25, ends: ['aucune', 'large'], hint: 'Coûte du capital politique chaque trimestre, rapproche vos positions.' })}
+        ${sl('Lui laisser la lumière', D.meet.spot, { k: 'duo', f: 'spot', fmt: 'duo_s', min: 0, max: 1, step: 0.25, ends: ['vous seul', 'à lui'], hint: 'Les bonnes nouvelles sont annoncées par votre partenaire au sommet : la relation y gagne, votre propre image s’efface un peu.' })}
+      </div></div></section>`;
+  }
+  // l'inclinaison de la scène suit la souris
+  function bindTilt() {
+    app.querySelectorAll('[data-tilt]').forEach(el => {
+      if (el._tilt) return; el._tilt = 1;
+      el.addEventListener('pointermove', e => { const r = el.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5; el.style.setProperty('--ry', (x * 26).toFixed(2) + 'deg'); el.style.setProperty('--rx', (58 - y * 14).toFixed(2) + 'deg'); el.classList.add('live'); });
+      el.addEventListener('pointerleave', () => { el.style.removeProperty('--ry'); el.style.removeProperty('--rx'); el.classList.remove('live'); });
+    });
+  }
   function viewGouvernement() {
-    return `<div class="page">${futurePanel()}<section class="panel">
+    return `<div class="page">${duoPanel()}${futurePanel()}<section class="panel">
       <div class="panel-head"><h3>Le gouvernement</h3><p>Chaque ministre a une feuille de route chiffrée pour l’année. Tenue, elle lui donne de l’assurance et vous rapporte du capital ; manquée, elle entame sa loyauté. Un ministre déloyal peut démissionner avec fracas.</p></div>
       <div class="cabinet">${D.MINISTRIES.map(mi => {
         const m = S.cabinet[mi.id];
@@ -3614,9 +3756,10 @@
     const g = S.gameOver, party = M.party(S, S.partyId);
     const h0 = S.history[0], wins = S.elections.filter(e => e.won).length;
     const years = S.turn / 4;
-    const head = g.reason === 'demission' ? (g.share > 0.5 ? 'Une sortie par la grande porte' : 'Le chef du gouvernement jette l’éponge') : g.reason === 'censure' ? 'Le gouvernement renversé' : g.reason === 'primaire' ? 'Désavoué par son propre camp' : wins > 0 ? `Fin de règne après ${wins + 1} campagnes` : 'Battu dès la première élection';
+    const head = g.reason === 'demission' ? (g.share > 0.5 ? 'Une sortie par la grande porte' : 'Le chef du gouvernement jette l’éponge') : g.reason === 'censure' ? 'Le gouvernement renversé' : g.reason === 'primaire' ? 'Désavoué par son propre camp' : g.reason === 'renvoi' ? 'Remercié par l’Élysée' : wins > 0 ? `Fin de règne après ${wins + 1} campagnes` : 'Battu dès la première élection';
     const sub = g.reason === 'demission' ? `${g.leader && g.leader !== 'Vous' ? esc(g.leader) : 'Le chef du gouvernement'} annonce sa démission après ${duration(S.turn)}, crédité de ${pct(g.share)} dans les sondages.` : g.reason === 'censure' ? `Une motion de censure adoptée par ${g.yes} députés met fin à ${duration(S.turn)} de pouvoir.`
       : g.reason === 'primaire' ? `${esc(g.rival)} remporte la primaire et prendra la tête de ${esc(party.name)}.`
+      : g.reason === 'renvoi' ? `${esc(g.by)} vous demande votre démission après ${duration(S.turn)} et nomme un nouveau chef de gouvernement.`
       : `Avec ${pct(g.share, 1)} des voix, ${esc(party.name)} cède le pouvoir après ${duration(S.turn)}.`;
     const deltas = D.INDICATORS.map(i => ({ i, d: S.ind[i.id] - h0.ind[i.id] })).sort((a, b) => b.d - a.d);
     const best = deltas.slice(0, 3), worst = deltas.slice(-3).reverse();
@@ -3954,6 +4097,7 @@
     app.innerHTML = M.localize(header() + `<div class="shell">${imm ? '' : sidebar()}<main class="main">${VIEWS[ui.view]()}</main></div>` + sheet() + mdl + (ui.overlay === 'energy' && !mdl ? energyOverlay() : ''));
     { const ov = app.querySelector('.ov-b'); if (ov) ov.scrollTop = ovKeep; }
     if (imm) bindAtlas(); else if (atlasTip) atlasTip.hidden = true;
+    bindTilt();
     const m2 = app.querySelector('.main'); if (m2) m2.scrollTop = keep.main;
     const s2 = app.querySelector('.sidebar'); if (s2) s2.scrollTop = keep.side;
     const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = keep.sheet;
@@ -4224,6 +4368,8 @@
       case 'open-sector': ui.sheet = M.FIL.some(f => f.id === id) ? { type: 'fil', id } : { type: 'sector', id }; break;
       case 'open-fil': ui.sheet = { type: 'fil', id }; break;
       case 'tr-p': ui.trP = id; break;
+      case 'open-mff': ui.sheet = { type: 'mff' }; break;
+      case 'open-hh': ui.sheet = { type: 'hh', id }; break;
       case 'open-council': ui.sheet = { type: 'council' }; if (S.council) S.council.seen = true; save(); break;
       case 'open-summit': ui.sheet = { type: 'summit' }; break;
       case 'open-cal': ui.sheet = { type: 'cal' }; break;
@@ -4337,6 +4483,9 @@
       if (k === 'eu') r = M.euInitEffort(S, v);
       if (k === 'fil') r = M.filSet(S, f, v);
       if (k === 'euc') { if (f === 'stance') ui.euStance = v > 0 ? 'pour' : v < 0 ? 'contre' : 'abstention'; if (f === 'ver') ui.euVer = v; if (f === 'effort') ui.euEffort = v; r = { ok: true }; }
+      if (k === 'mff') r = M.mffSet(S, f, v);
+      if (k === 'pty') r = M.partySet(S, f, v);
+      if (k === 'duo') r = M.duoSet(S, f, v);
       if (k === 'cm') r = M.councilSet(S, f, v);
       else if (k === 'sm') r = M.summitSet(S, f, v);
       else if (k === 'grid') { if (f === 'shield') r = M.gridSetShield(S, v); else if (f === 'goalShare') r = M.gridSetGoal(S, v, S.grid.goal.year); else if (f === 'goalYear') r = M.gridSetGoal(S, S.grid.goal.share, v); else r = M.gridSetRate(S, f, v); }

@@ -409,6 +409,10 @@ apparaissent en zoomant. Les sondages restent dans un petit encart repliable.
 - **Sommets** : G7 au printemps, OTAN en été, COP à l’automne, réglés au curseur ; vos promesses (défense, climat) sont vérifiées au sommet suivant et pèsent sur votre crédibilité.
 - **Calendrier du monde** : élection américaine de 2028, élections chez les voisins, congrès chinois, réunions de l’OPEP+, annoncés à l’avance avec leurs issues possibles ; le prix du baril fluctue et pèse sur la facture pétrolière.
 - **Situations de départ** : le pays tel qu’il est, gouvernement minoritaire, crise de la dette, choc pétrolier, récession ou pays en colère.
+- **Le duo au sommet** : selon le pays, le président de la République (dans votre camp ou en cohabitation), le vice-chancelier ou le vice-président issu du partenaire de coalition, ou un chef de l’État arbitre. Ses priorités, votre relation et ce qui la fait bouger, son poids dans les votes, ses désaveux publics, et le renvoi possible. Un entretien réglé au curseur, et une petite scène en 3D qui s’incline sous la souris.
+- **Votre parti** : trois courants (aile sociale, légitimistes, aile réformatrice) avec leur poids en députés, leur satisfaction et ses causes. Mécontents, ils fournissent des frondeurs qui votent contre vos textes ; leur chef peut être votre rival à l’investiture. Des gages au curseur, payés en capital politique.
+- **Le quotidien** : quatre ménages suivis tout le mandat (ouvrière, retraité, jeune cadre, mère seule), leur budget poste par poste et leur reste à vivre ; prix et salaires avec négociations annuelles et boucle prix-salaires ; le logement avec prix, loyers, mises en chantier et mal-logés.
+- **Budget européen 2028-2034** : taille, agriculture, cohésion, défense et industrie, rabais et fermeté au curseur ; votre solde net, les chances d’accord, le veto et ses effets pendant sept ans.
 - **Bilan du trimestre** épuré : sondage, quatre chiffres clés, trois faits, la une, et le détail sur demande.
 - Six partis jouables, trois niveaux de difficulté, mobile et thème sombre.
 
