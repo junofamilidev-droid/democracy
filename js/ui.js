@@ -317,7 +317,6 @@
     (S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).forEach(x => watch.push({ action: 'open-policy', id: 'protectionnisme', icon: 'exportations', tone: 'bad', title: `Guerre commerciale avec ${D.POWERS.find(p => p.id === x.power).name}`, sub: 'surtaxes sur vos exportations' }));
     M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').forEach(a => watch.push({ action: 'open-actor', id: a.id, icon: a.icon, tone: 'bad', title: a.act.name, sub: a.short }));
     M.firmStats(S).filter(c => c.ev && !c.dead).forEach(c => watch.push({ action: 'open-firm', id: c.id, icon: 'industrie', tone: 'bad', title: `${c.name} : ${EV_NAME[c.ev.kind].toLowerCase()}`, sub: `décision dans ${c.ev.until - S.turn} trimestre(s)` }));
-    { const Dd = M.duoStats(S); if (Dd && Dd.rel < 0.35 && Dd.kind !== 'roi') watch.push({ action: 'view', id: 'gouvernement', icon: 'cabinet', tone: Dd.rel < 0.2 ? 'bad' : 'warn', title: `${Dd.K.short.charAt(0).toUpperCase() + Dd.K.short.slice(1)} prend ses distances`, sub: `${Dd.name} · relation ${Math.round(Dd.rel * 100)} / 100`, gauge: 1 - Dd.rel }); }
     if (S.court) watch.push({ action: 'open-actor', id: 'ong', icon: 'justice', tone: S.court.stage === 'condamne' ? 'bad' : 'warn', title: S.court.stage === 'condamne' ? 'Condamné pour inaction climatique' : 'Procès climatique en cours' });
     Object.entries(S.strikes || {}).forEach(([mid, st]) => watch.push({ action: 'open-stat', id: 'mouvements.' + mid, icon: M.MOV[mid].icon, tone: 'bad', title: M.MOV[mid].title, sub: st.hold ? `depuis ${st.q + 1} trimestre(s)` : 'mouvement en cours' }));
     M.svcStats(S).filter(x => x.state < 0.88).forEach(x => watch.push({ action: 'open-policy', id: x.id, icon: x.id, tone: 'bad', title: `${x.name} à bout`, sub: `moyens à ${pct(x.state)} du niveau de départ` }));
@@ -2275,7 +2274,7 @@
     });
   }
   function viewGouvernement() {
-    return `<div class="page">${duoPanel()}${futurePanel()}<section class="panel">
+    return `<div class="page">${futurePanel()}<section class="panel">
       <div class="panel-head"><h3>Le gouvernement</h3><p>Chaque ministre a une feuille de route chiffrée pour l’année. Tenue, elle lui donne de l’assurance et vous rapporte du capital ; manquée, elle entame sa loyauté. Un ministre déloyal peut démissionner avec fracas.</p></div>
       <div class="cabinet">${D.MINISTRIES.map(mi => {
         const m = S.cabinet[mi.id];

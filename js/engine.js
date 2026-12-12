@@ -733,7 +733,6 @@
       : -1.3 + (s.coalition.length ? 0 : 1.0 * Math.max(0, similarity(pty(s, f.id).ideo, pty(s, s.partyId).ideo)));
     if (opts.negotiate) base += hasTrait(s, 'broker') ? 1.2 : 0.9;
     if (f.role !== 'gouvernement') base += crisisBonus(s);
-    base += duoVoteBonus(s, f);
     (opts.amends || []).forEach(am => { if (am.fid === f.id) base += am.state === 'ok' ? AMEND_BONUS : -0.25; });
     return base;
   }
@@ -1891,8 +1890,7 @@
       if (em > tgt * 1.05) { s.rel.union = clamp(s.rel.union - 0.03, 0, 1); log(s, 'crise', `L’Union rappelle le pays à l’ordre : ${Math.round(em)} Mt de CO₂ contre un objectif de ${Math.round(tgt)} Mt.`); }
     }
     dealTurn(s, report);
-    rivalTurn(s, report, coh, hw); partyTurn(s, report); duoTurn(s, report);
-    if (s.gameOver) { checkAchievements(s); report.newAchievements = s.newAch; return report; }
+    rivalTurn(s, report, coh, hw); partyTurn(s, report);
     const pollW = hasTrait(s, 'soft') ? 1.3 : 0.8;
     const curSat = s.party ? s.party.cur.reduce((a, c) => a + c.w * c.sat, 0) : 0.55;
     s.loyalty = clamp(s.loyalty + ((0.55 + pollW * (s.poll - 0.45) + 0.4 * (coh - 0.5) * hw + 0.5 * (curSat - 0.55)) - s.loyalty) * 0.08, 0, 1);
