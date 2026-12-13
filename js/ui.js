@@ -695,7 +695,13 @@
         <span class="fl2-s"><span class="fl2-bar"><i style="width:${(Math.max(0, f.sub) * 100).toFixed(0)}%"></i></span><small class="${f.sub > 0.15 ? 'good' : f.sub < -0.02 ? 'bad' : ''}">${f.fil === 'energie' ? (Math.abs(f.sub) < 0.01 ? 'volume stable' : f.sub < 0 ? `volume +${nf0.format(-f.sub * 100)} %` : `volume −${nf0.format(f.sub * 100)} %`) : nf0.format(f.sub * 100) + ' % produit chez vous'}</small></span>
         <span class="fl2-t ${f.t > 0 ? 'on' : ''}">${f.t > 0 ? 'droits ' + Math.round(f.t * 100) + ' %' : 'régler'} ›</span></button>`; })(); }).join('')}</div>${FA.length > 10 ? '</details>' : ''}
       <p class="small muted">Total : ${mdf(FA.reduce((a, f) => a + f.imp, 0))} d’achats suivis ici, ${mdf(FA.reduce((a, f) => a + f.rev, 0))} de recettes douanières ciblées.</p></section>`;
-    return hero + prods + water + fly + part;
+    const FX = M.flowXAll(S).sort((a, b) => b.x - a.x);
+    const sells = `<section class="panel"><div class="panel-head"><h3>Vos ventes, produit par produit</h3><p>Ce que chaque puissance vous achète, comment ça évolue, et votre soutien à l’export. Cliquez pour régler le soutien et voir la courbe sur trois ans.</p></div>
+      <div class="fl2 all">${FX.map((f, n) => { const a = byId[f.id]; return (n === 10 ? '</div><details class="fl2-more"><summary>Voir les ' + (FX.length - 10) + ' autres produits</summary><div class="fl2 all">' : '') + `<button class="fl2-r ex" data-action="open-flowx" data-id="${f.id}" data-i="${f.i}"><span class="fl2-n"><b>${esc(f.what)}</b><small style="color:${a.color}">${esc(a.name)}</small></span>
+        <span class="fl2-v"><b class="num">${mdf(f.x)}</b><small class="${f.x > f.base * 1.03 ? 'good' : f.x < f.base * 0.97 ? 'bad' : ''}">${Math.abs(f.x - f.base) < f.base * 0.03 ? 'par an' : (f.x > f.base ? '▲ ' : '▼ ') + mdf(Math.abs(f.x - f.base))}</small></span>
+        <span class="fl2-s"><small>${f.xs > 0 ? 'soutien ' + Math.round(f.xs * 100) + ' % · ' + mdf(f.cost) + '/an' : 'sans soutien'}</small></span><span class="fl2-t ${f.xs > 0 ? 'on good' : ''}">${f.xs > 0 ? 'soutenu' : 'soutenir'} ›</span></button>`; }).join('')}</div>${FX.length > 10 ? '</details>' : ''}
+      <p class="small muted">Total : ${mdf(FX.reduce((a, f) => a + f.x, 0))} de ventes suivies ici, dont ${mdf(FX.reduce((a, f) => a + f.gain, 0))} grâce à votre soutien (coût ${mdf(FX.reduce((a, f) => a + f.cost, 0))} par an).</p></section>`;
+    return hero + prods + sells + water + fly + part;
   }
   // ------------------------------------------------------------------ les filières, en fiches lisibles
   function spark(vals, cls) {
@@ -767,6 +773,7 @@
     const polFx = pid => fig ? (fig.parts || []).filter(p => (p.kind === 'policy' || p.kind === 'lever') && p.id === pid).reduce((a, p) => a + p.value, 0) : 0;
     const firms = f.ind ? M.firmStats(S).filter(x => x.sector === f.id && !x.dead) : [];
     return `<div class="sheet-head"><span class="sheet-icon">${I(f.icon)}</span><div><div class="label">Filière${f.fresh ? ' d’avenir' : ''}</div><h2>${esc(f.name)}</h2></div></div>
+      ${f.id === 'place' ? `<div class="nuance">${I('info')}<span><b>Deux choses différentes</b> : la « solidité financière » mesure la sûreté de vos banques (une réglementation stricte la renforce) ; la place financière mesure leur poids économique, leurs emplois et leurs exportations (une fiscalité attractive, une Bourse profonde et des fintech la font grandir). Trop de réglementation freine la place, trop peu fragilise les banques.</span></div>` : ''}
       <div class="fl-two">
         <div class="fl-box" style="--sc:${STAGE_C[f.stageNow]}"><span class="label">${I('globe')} Le marché mondial</span><b class="fl-st">${esc(STAGE_W[f.stageNow])}</b><span class="num ${f.world >= 0 ? 'good' : 'bad'}">${f.world >= 0 ? '+' : '−'}${nf0.format(Math.abs(f.world))} % par an dans le monde</span><small class="muted">${esc(K)}</small>${Math.abs(f.trend) > 0.002 ? `<small class="${f.trend > 0 ? 'good' : 'bad'}">L’actualité ${f.trend > 0 ? 'la porte' : 'la bouscule'} en ce moment.</small>` : ''}</div>
         <div class="fl-box me"><span class="label">${I('map')} Chez vous</span><b class="fl-st ${N.word[1]}">${N.word[0]}</b><span class="num"><b>${jobsK(f.jobs)}</b> emplois · <span class="${toneOf(N.g)}">${sign(N.g * 100, v => nf1.format(v))} % sur un an</span></span>
@@ -1443,7 +1450,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'flow' ? flowSheet(id, ui.sheet.i) : type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'flowx' ? flowXSheet(id, ui.sheet.i) : type === 'flow' ? flowSheet(id, ui.sheet.i) : type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -3341,7 +3348,7 @@
           <span class="fl2-v"><b class="num">${mdf(x.v)}</b><small class="${x.v < x.base * 0.97 ? 'good' : ''}">${x.v < x.base * 0.97 ? '▼ ' + mdf(x.base - x.v) + ' depuis le début' : 'par an'}</small></span>
           <span class="fl2-s"><span class="fl2-bar"><i style="width:${(Math.max(0, x.sub) * 100).toFixed(0)}%"></i></span><small class="${x.sub < -0.02 ? 'bad' : tone}">${x.fil === 'energie' ? (Math.abs(x.sub) < 0.01 ? 'volume stable' : x.sub < 0 ? `volume en hausse de ${nf0.format(-x.sub * 100)} %` : `volume réduit de ${nf0.format(x.sub * 100)} %`) : nf0.format(x.sub * 100) + ' % produit chez vous'}</small></span>
           <span class="fl2-t ${x.t > 0 ? 'on' : ''}">${x.t > 0 ? 'droits ' + Math.round(x.t * 100) + ' %' : 'régler'} ›</span></button>`; }).join('')}
-        ${D.theirs.map(x => `<div class="fl2-r ex"><span class="fl2-n"><b>${esc(x.what)}</b><small>ils vous achètent</small></span><span class="fl2-v"><b class="num">${mdf(x.v)}</b><small class="${x.v > x.base * 1.03 ? 'good' : x.v < x.base * 0.97 ? 'bad' : ''}">${x.v > x.base * 1.03 ? '▲ vos filières gagnent' : x.v < x.base * 0.97 ? '▼ surtaxes ou recul' : 'par an'}</small></span><span></span><span></span></div>`).join('')}</div>
+        ${D.theirs.map(x => `<button class="fl2-r ex" data-action="open-flowx" data-id="${a.id}" data-i="${x.i}"><span class="fl2-n"><b>${esc(x.what)}</b><small>ils vous achètent${x.taxed ? ' · <em class="bad">surtaxé</em>' : ''}</small></span><span class="fl2-v"><b class="num">${mdf(x.v)}</b><small class="${x.v > x.base * 1.03 ? 'good' : x.v < x.base * 0.97 ? 'bad' : ''}">${x.v > x.base * 1.03 ? '▲ ' + mdf(x.v - x.base) + ' depuis le début' : x.v < x.base * 0.97 ? '▼ surtaxes ou recul' : 'par an'}</small></span><span class="fl2-s"><small>${x.xs > 0 ? 'soutien à l’export ' + Math.round(x.xs * 100) + ' %' : 'vos ventes'}</small></span><span class="fl2-t ${x.xs > 0 ? 'on good' : ''}">${x.xs > 0 ? 'soutenu' : 'soutenir'} ›</span></button>`).join('')}</div>
       <p class="small ${fav[1]}">${fav[0]} Rapporté à la taille de chacun, leur douleur vaut <b>×${nf1.format(D.ratio)}</b> la vôtre. Ouvrez un produit pour le taxer précisément et voir la courbe des effets.</p>
       <div class="label">Vos mesures</div>
       <div class="seg-row sm wp-via">${Object.entries(M.WP_VIA).map(([v, V]) => `<button class="seg-b ${m.via === v ? 'on' : ''}" data-action="wp-via" data-id="${a.id}" data-v="${v}">${esc(V.name)}${v !== 'nation' ? ` · ${nf0.format(a.coalOdds[v] * 100)} %` : ''}</button>`).join('')}</div>
@@ -3386,6 +3393,23 @@
       ${x.t > 0 ? `<div class="nuance on">${I('alert')}<span><b>Riposte</b> : ${esc(a.short)} vous a à l’œil. Relever ce droit en fin de trimestre fera monter la tension et peut provoquer une riposte sur vos exportations (${esc(a.D.theirs.map(t => t.what.toLowerCase()).slice(0, 2).join(', '))}).</span></div>` : ''}
       ${x.fil === 'energie' ? `<p class="small">Pour en acheter moins : <button class="link" data-action="en-open">électricité et centrales</button>, <button class="link" data-action="open-policy" data-id="automobile">voitures électriques</button>, <button class="link" data-action="open-policy" data-id="transports">transports publics</button>, <button class="link" data-action="open-policy" data-id="taxe_carbone">taxe carbone</button>.</p>` : ''}
       ${FL ? `<p class="small">Pour produire davantage chez vous : <button class="link" data-action="open-fil" data-id="${FL.id}">ouvrir la filière ${esc(FL.name.toLowerCase())}</button>. Une filière soutenue et protégée grandit plus vite.</p>` : ''}`;
+  }
+  // un produit que vous vendez : soutien à l'export, courbe sur trois ans
+  function flowXSheet(id, i) {
+    const W = M.wpStats(S), a = W.actors.find(x => x.id === id); if (!a) return '';
+    const x = a.D.theirs.find(y => y.i === i); if (!x) return '';
+    const F = M.flowXForecast(S, id, i), f = F.withX[0], L = F.last, L0 = F.last0, FL = M.FIL.find(y => y.id === x.fil);
+    const all = F.x.concat(F.x0), sc = niceScale(all.concat([0])), mn = Math.max(0, sc.min), tk = sc.ticks.filter(v => v >= 0);
+    const chart = lineChart([{ values: F.x0, color: 'var(--muted)', dash: 1, w: 1.8 }, { values: F.x, color: 'var(--good)', w: 2.6 }], { min: mn, max: sc.max, ticks: tk, h: 160, fmt: v => nf0.format(v), xlabels: [0, 4, 8, 12].map(q => ({ i: q, label: M.quarterLabel(S.turn + q).replace(/^T\d /, '') })) });
+    return `<div class="sheet-head"><span class="sheet-icon">${I('exportations')}</span><div><div class="label">${esc(a.name)} · ce qu’ils vous achètent</div><h2>${esc(x.what)}</h2><p class="small muted">Vos ventes montent avec la force de votre filière ${FL ? `« ${esc(FL.name.toLowerCase())} »` : ''} et baissent sous leurs surtaxes. Un soutien à l’export (assurance-crédit, missions, diplomatie économique) les accélère et aide la filière à grandir.</p></div></div>
+      <div class="facts"><div><span class="label">Ventes aujourd’hui</span><b>${mdf(f.x)}</b><small>par an · ${mdf(f.base)} au début</small></div>
+        <div><span class="label">Dans 3 ans, avec ce réglage</span><b class="good">${mdf(L.x)}</b><small>sans soutien : ${mdf(L0.x)}</small></div>
+        <div><span class="label">Coût du soutien</span><b class="${f.cost > 0.05 ? 'bad' : ''}">${f.cost > 0.05 ? mdf(f.cost) + '/an' : 'aucun'}</b><small>pour ${mdf(f.gain)} de ventes en plus</small></div></div>
+      ${sl('Soutien à l’export de ce produit', x.xs || 0, { k: 'flowx', pid: id, f: String(i), fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['aucun', 'massif'] })}
+      <div class="label">Les trois prochaines années (Md€ par an)</div>${chart}
+      <div class="legend"><span><i style="background:var(--good)"></i>Ventes avec votre soutien</span><span><i style="background:var(--muted)"></i>Ventes sans soutien</span></div>
+      ${x.taxed ? `<div class="nuance on">${I('alert')}<span><b>Surtaxe</b> : ${esc(a.short)} taxe ce produit. Négocier ou lever vos propres mesures fera remonter vos ventes.</span></div>` : ''}
+      ${FL ? `<p class="small">Pour vendre davantage : <button class="link" data-action="open-fil" data-id="${FL.id}">ouvrir la filière ${esc(FL.name.toLowerCase())}</button>.</p>` : ''}`;
   }
   // votre puissance : ses moteurs et votre objectif
   function pwMeSheet() {
@@ -4544,6 +4568,7 @@
       case 'open-sector': ui.sheet = M.FIL.some(f => f.id === id) ? { type: 'fil', id } : { type: 'sector', id }; break;
       case 'open-fil': ui.sheet = { type: 'fil', id }; break;
       case 'tr-p': ui.trP = id; break;
+      case 'open-flowx': ui.sheet = { type: 'flowx', id, i: +el.dataset.i }; break;
       case 'open-flow': ui.sheet = { type: 'flow', id, i: +el.dataset.i }; break;
       case 'open-epg': ui.sheet = { type: 'epg', id }; break;
       case 'go-eu-parl': ui.view = 'parlement'; ui.parlTab = 'europe'; ui.sheet = null; resetMainScroll(); break;
@@ -4669,6 +4694,7 @@
       if (k === 'mff') r = M.mffSet(S, f, v);
       if (k === 'wp') r = M.wpSet(S, el.dataset.pid, f, v);
       if (k === 'flow') r = M.flowSet(S, el.dataset.pid, +f, v);
+      if (k === 'flowx') r = M.flowXSet(S, el.dataset.pid, +f, v);
       if (k === 'wpg') { const g = S.wp.goal; r = f === 'rank' ? M.wpSetGoal(S, v, g.year) : M.wpSetGoal(S, g.rank || M.wpStats(S).me.rank, v); }
       if (k === 'pty') r = M.partySet(S, f, v);
       if (k === 'duo') r = M.duoSet(S, f, v);

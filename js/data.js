@@ -272,11 +272,11 @@
       grp: { progressistes: 0.15, conservateurs: -0.05, entrepreneurs: 0.03 } },
     { id: 'allocations_familiales', cat: 'social', name: 'Allocations familiales', start: 0.4, cost: 35, pc: 8, lag: 0.3,
       axis: { econ: -0.4, social: 0.3 }, desc: 'Aides versées aux familles selon le nombre d’enfants.',
-      fx: { natalite: 0.18, egalite: 0.05 },
+      fx: { natalite: 0.32, egalite: 0.05 },
       grp: { familles: 0.40, precaires: 0.10, conservateurs: 0.08, entrepreneurs: -0.05 } },
     { id: 'creches', cat: 'social', name: 'Crèches et garde d’enfants', start: 0.3, cost: 15, pc: 6, lag: 0.2,
       axis: { econ: -0.4, social: -0.3 }, desc: 'Places en crèche, assistantes maternelles, garde périscolaire.',
-      fx: { natalite: 0.12, emploi: 0.04, egalite: 0.03 },
+      fx: { natalite: 0.22, emploi: 0.04, egalite: 0.03 },
       grp: { familles: 0.30, jeunes: 0.10, classeMoyenne: 0.08 } },
     { id: 'dependance', cat: 'social', name: 'Grand âge et dépendance', start: 0.35, cost: 40, pc: 7, lag: 0.3,
       axis: { econ: -0.4 }, desc: 'Maisons de retraite, aides à domicile, soutien aux aidants : la société qui vieillit a besoin de bras.',
@@ -286,7 +286,7 @@
       fx: { mobilite: 0.08, education: 0.03, pouvoir_achat: 0.01 }, grp: { jeunes: 0.18, precaires: 0.05, familles: 0.04 } },
     { id: 'conge_parental', cat: 'social', name: 'Congé parental', start: 0.3, cost: 8, pc: 8, lag: 0.4,
       axis: { econ: -0.5, social: -0.2 }, desc: 'Durée et indemnisation du congé à la naissance, pour les deux parents.',
-      fx: { natalite: 0.10, sante: 0.02, economie: -0.02 },
+      fx: { natalite: 0.18, sante: 0.02, economie: -0.02 },
       grp: { familles: 0.30, jeunes: 0.10, progressistes: 0.08, entrepreneurs: -0.15 } },
 
     // Santé & éducation
