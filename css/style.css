@@ -2764,3 +2764,12 @@ button.fl2-r { cursor: pointer; border-radius: 8px; } button.fl2-r:hover { backg
 .fl2-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; } .fl2-bar i { display: block; height: 100%; background: var(--good); }
 .fl2-t { font-size: .76rem; font-weight: 700; color: var(--accent); text-align: right; } .fl2-t.on { color: var(--bad); }
 @media (max-width: 700px) { .fl2-r { grid-template-columns: 1fr auto; } .fl2-s, .fl2-t { grid-column: 1 / -1; text-align: left; } }
+/* curseur à double sens : fermer à gauche, construire à droite */
+.eo-sl input.eo-bi::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--line) 0 var(--a), var(--c) var(--a) var(--b), var(--line) var(--b) 100%), linear-gradient(90deg, transparent calc(var(--z) - 1px), var(--ink) calc(var(--z) - 1px) calc(var(--z) + 1px), transparent calc(var(--z) + 1px)); }
+.eo-sl input.eo-bi.neg::-webkit-slider-runnable-track { background: linear-gradient(90deg, var(--line) 0 var(--a), var(--bad) var(--a) var(--b), var(--line) var(--b) 100%); }
+.eo-sl input.eo-bi.neg::-webkit-slider-thumb { border-color: var(--bad); }
+.eo-sl input.eo-bi::-moz-range-progress { background: transparent; }
+.eo-sl { grid-template-columns: 1fr 76px; }
+.eo-st .stop { color: var(--bad); font-weight: 600; }
+.eo-bw { position: relative; display: block; }
+.eo-bw::after { content: ''; position: absolute; left: calc(9px + (100% - 18px) * var(--z) / 100%); top: 2px; width: 2px; height: 18px; margin-left: -1px; background: var(--ink); opacity: .35; border-radius: 1px; pointer-events: none; }

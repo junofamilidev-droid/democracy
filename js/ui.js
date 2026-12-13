@@ -2000,6 +2000,7 @@
   // ------------------------------------------------------------------ curseurs : on règle, la fin du trimestre tranche
   // formats des curseurs du Conseil des ministres et des sommets
   function fmtSL(fmt, v) {
+    if (fmt === 'gwy2') return Math.abs(v) < 0.05 ? 'rien' : (v > 0 ? '+' : '−') + nf1.format(Math.abs(v)) + ' GW/an';
     if (fmt === 'rank') return Math.round(v) + (Math.round(v) === 1 ? 'er' : 'e');
     if (fmt === 'duo_c') return ['aucune', 'un peu', 'réelle', 'grande', 'large'][Math.round(v * 4)] || '';
     if (fmt === 'duo_s') return ['vous seul', 'un peu', 'partagée', 'surtout à lui', 'à lui'][Math.round(v * 4)] || '';
@@ -2764,24 +2765,28 @@
     const alerts = G.alerts.length ? `<div class="eo-alerts">${G.alerts.map(a => `<div class="eo-alert ${a.level}">${I('alert')}<span><b>${esc(a.title)}</b> ${esc(a.text)}</span></div>`).join('')}</div>` : '';
     // le parc : une ligne par filière, un seul curseur = le rythme de construction
     const yEnd = M.quarterLabel(S.turn).match(/\d{4}/) ? +M.quarterLabel(S.turn).match(/\d{4}/)[0] + 8 : 2035;
-    let progInv = 0, progState = 0;
+    let progInv = 0, progState = 0, progIndem = 0;
     const rows = G.techs.filter(t => t.capNow > 0.05 || t.buildable).map(t => {
       const R = G.rates[t.id], share = t.twh / Math.max(1, G.prodTot + G.imp);
-      if (R) { progInv += R.inv; progState += R.state; }
-      const by = R && R.v > 0 ? Math.max(0, (8 * 4 - R.q) / 4) * R.v : 0;
-      const status = !R ? (t.id === 'coal' ? (G.coalOff ? `<span class="stop">fermeture programmée</span>` : `<button class="btn sm" data-action="en-coal">Fermer le charbon</button>`) : '<span class="muted">ne se construit plus</span>')
-        : `${R.pipe > 0.05 ? `<span class="run">${gwf(R.pipe)} en chantier</span>` : ''}${R.v > 0 ? `<span class="go">${by > 0.05 ? `+${gwf(by)} en service d’ici ${yEnd}` : `premières mises en service en ${M.quarterLabel(S.turn + 1 + R.q)}`} · ${mdf(R.inv)}/an dont ${mdf(R.state)} pour l’État</span>` : `<span class="muted">${qtime(R.q)} de chantier · ${nf1.format(t.capex)} Md€ le GW · jusqu’à ${gwf(R.max)}/an</span>`}`;
+      if (R && R.v > 0) { progInv += R.inv; progState += R.state; }
+      if (R && R.v < 0) progIndem += R.indem;
+      const by = R && R.v > 0 ? Math.max(0, (8 * 4 - R.q) / 4) * R.v : 0, gone = R && R.v < 0 ? Math.min(t.capNow, -R.v * 8) : 0;
+      const status = !R ? '<span class="muted">—</span>'
+        : R.v < -0.001 ? `<span class="stop">Fermeture : −${gwf(-R.v)} par an · ${gone >= t.capNow - 0.05 ? `tout fermé en ${M.quarterLabel(S.turn + Math.ceil(t.capNow / -R.v * 4))}` : `−${gwf(gone)} d’ici ${yEnd}`} · indemnités ${mdf(R.indem)}/an</span>`
+        : `${R.pipe > 0.05 ? `<span class="run">${gwf(R.pipe)} en chantier</span>` : ''}${R.v > 0 ? `<span class="go">${by > 0.05 ? `+${gwf(by)} en service d’ici ${yEnd}` : `premières mises en service en ${M.quarterLabel(S.turn + 1 + R.q)}`} · ${mdf(R.inv)}/an dont ${mdf(R.state)} pour l’État</span>` : `<span class="muted">${R.max > 0 ? `${qtime(R.q)} de chantier · ${nf1.format(t.capex)} Md€ le GW` : 'ne se construit plus'}${R.min < 0 ? ` · fermeture possible jusqu’à ${gwf(-R.min)}/an` : ''}</span>`}`;
+      const lo = R ? R.min : 0, hi = R ? R.max : 0, rng = Math.max(0.1, hi - lo), z = (-lo / rng * 100), vv = R ? R.v : 0;
+      const fillA = Math.min(z, (vv - lo) / rng * 100), fillB = Math.max(z, (vv - lo) / rng * 100);
       return `<div class="eo-row" style="--c:${t.color}" title="${esc(t.pro + ' ' + t.con)}">
         <span class="eo-name"><i></i><b>${esc(t.short)}</b><small>${t.firm ? 'pilotable' : t.id === 'bat' ? 'stockage' : 'selon la météo'} · ${t.id === 'bat' ? 'lisse la pointe' : nf0.format(t.cost) + ' €/MWh'}</small></span>
         <span class="eo-now num">${gwf(t.capNow)}</span>
-        <span class="eo-sl">${R ? `<input type="range" id="eo-${t.id}" min="0" max="${R.max}" step="${R.max > 4 ? 0.5 : 0.1}" value="${R.v}" data-action="sl" data-k="grid" data-f="${t.id}" data-fmt="gwy" style="--fill:${(R.v / R.max * 100).toFixed(1)}%;--c:${t.color}"><span class="eo-tg num">${R.v > 0 ? nf1.format(R.v) + ' GW/an' : 'aucun'}</span>` : ''}</span>
+        <span class="eo-sl">${R && rng > 0.1 ? `<span class="eo-bw" style="--z:${z.toFixed(1)}%"><input type="range" class="eo-bi ${vv < 0 ? 'neg' : ''}" id="eo-${t.id}" min="${lo}" max="${hi}" step="${rng > 8 ? 0.5 : 0.1}" value="${vv}" data-action="sl" data-k="grid" data-f="${t.id}" data-fmt="gwy2" style="--a:${fillA.toFixed(1)}%;--b:${fillB.toFixed(1)}%;--c:${t.color}"></span><span class="eo-tg num">${fmtSL('gwy2', vv)}</span>` : ''}</span>
         <span class="eo-st">${status}</span>
         <span class="eo-prod">${t.id === 'bat' ? '' : `<span class="eo-pbar"><i style="width:${Math.min(100, share * 100 * 1.4).toFixed(1)}%"></i></span><small class="num">${nf0.format(share * 100)} %</small>`}</span>
       </div>`;
     }).join('');
-    const park = `<section class="eo-card eo-park"><div class="eo-h"><h3>Votre parc électrique</h3><p>Un curseur par filière : <b>combien de gigawatts construire chaque année</b>. Les chantiers partent chaque trimestre et entrent en service après leur délai. Remettez à zéro pour arrêter : les chantiers déjà lancés vont à leur terme.</p></div>
-      <div class="eo-row head"><span>Filière</span><span>Aujourd’hui</span><span>Rythme de construction</span><span>Ce que ça donne</span><span>Part de la production</span></div>${rows}
-      <div class="eo-foot">${I('budget')} ${progInv > 0.05 ? `Votre programme : <b>${mdf(progInv)}</b> d’investissement par an, dont <b>${mdf(progState)}</b> pour l’État.` : 'Aucun programme de construction en cours.'}${G.spend > 0.05 ? ` Chantiers en cours : ${mdf(G.spend)} par an pour l’État.` : ''}</div></section>`;
+    const park = `<section class="eo-card eo-park"><div class="eo-h"><h3>Votre parc électrique</h3><p>Un curseur par filière : <b>à droite, construire</b> (gigawatts par an, chantiers lancés chaque trimestre) ; <b>à gauche, fermer</b> (les plus anciennes installations d’abord, exploitants indemnisés). À zéro, rien ne change : les chantiers lancés vont à leur terme.</p></div>
+      <div class="eo-row head"><span>Filière</span><span>Aujourd’hui</span><span>Fermer ◂ · ▸ Construire</span><span>Ce que ça donne</span><span>Part de la production</span></div>${rows}
+      <div class="eo-foot">${I('budget')} ${progInv > 0.05 ? `Votre programme : <b>${mdf(progInv)}</b> d’investissement par an, dont <b>${mdf(progState)}</b> pour l’État.` : 'Aucun programme de construction en cours.'}${progIndem > 0.05 ? ` Fermetures : <b>${mdf(progIndem)}</b> d’indemnités par an.` : ''}${G.spend > 0.05 ? ` Chantiers en cours : ${mdf(G.spend)} par an pour l’État.` : ''}</div></section>`;
     // le bilan, l'hiver et le prix
     const sup = [...G.techs.filter(t => t.twh > 0.5).map(t => ({ c: t.color, l: t.short, v: t.twh })), ...(G.imp + G.uns > 0.5 ? [{ c: '#b0b0b8', l: 'Importé', v: G.imp + G.uns, hatch: true }] : [])];
     const use = [{ c: 'var(--ink)', l: 'Consommé', v: G.D }, ...(G.exp > 0.5 ? [{ c: '#8aa0c8', l: 'Exporté', v: G.exp, hatch: true }] : []), ...(G.curt > 0.5 ? [{ c: '#d6dce6', l: 'Perdu', v: G.curt }] : [])];
@@ -4631,7 +4636,7 @@
     const el = e.target;
     if (el.dataset.action === 'custom-name') { ui.setup.custom.name = el.value || 'Mon parti'; return; }
     if (el.dataset.action === 'custom-short') { ui.setup.custom.short = el.value; return; }
-    if (el.dataset.action === 'sl') { const lab = (el.closest('.sl') || el.parentElement).querySelector('.sl-v, .eo-tg'); if (lab) lab.textContent = fmtSL(el.dataset.fmt, +el.value); el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min) * 100).toFixed(1) + '%'); return; }
+    if (el.dataset.action === 'sl') { const lab = (el.closest('.sl') || el.closest('.eo-sl') || el.parentElement).querySelector('.sl-v, .eo-tg'); if (lab) lab.textContent = fmtSL(el.dataset.fmt, +el.value); if (el.classList.contains('eo-bi')) { const lo = +el.min, rng = +el.max - lo, z = -lo / rng * 100, p = (+el.value - lo) / rng * 100; el.style.setProperty('--a', Math.min(z, p).toFixed(1) + '%'); el.style.setProperty('--b', Math.max(z, p).toFixed(1) + '%'); el.classList.toggle('neg', +el.value < 0); } el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min) * 100).toFixed(1) + '%'); return; }
     if (el.dataset.action === 'pdraft') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtNum(+el.value, +el.dataset.step) + el.dataset.unit; return; }
     if (el.dataset.action === 'lev') { const lab = el.closest('.lever').querySelector('.lev-val b'); if (lab) lab.textContent = M.fmtLev(el.dataset.lid, +el.value); return; }
     if (el.dataset.action === 'cideo' || el.dataset.action === 'cong') { const lab = el.parentElement.querySelector('.axis-top .num'); if (lab) lab.textContent = (el.value > 0 ? '+' : '') + nf1.format(el.value / 10); return; }

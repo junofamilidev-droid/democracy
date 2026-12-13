@@ -5415,9 +5415,12 @@
   // le plus simple : un rythme de construction par filière, en GW par an ; les chantiers partent chaque trimestre et arrivent après leur délai
   function gridRateMax(s, t) { const T = TECH[t]; return T && T.q ? Math.round(T.max * T.unit / (gridBuildQ(s, t) / 4) * 10) / 10 : 0; }
   function gridRate(s, t) { return (s.grid && s.grid.rate && s.grid.rate[t]) || 0; }
-  function gridSetRate(s, t, v) { if (!s.grid || !TECH[t] || !TECH[t].q) return { ok: false }; (s.grid.rate = s.grid.rate || {})[t] = clamp(+v, 0, gridRateMax(s, t)); return { ok: true }; }
+  // fermer : jusqu'où et à quel rythme (GW par an), selon la filière
+  const CLOSE_PACE = { nuc: 1 / 6, smr: 1 / 3, gaz: 1 / 2, coal: 1, bio: 1 / 2, hydro: 1 / 10, eol: 1 / 5, off: 1 / 5, sol: 1 / 5, bat: 1 / 2 };
+  function gridCloseMax(s, t) { const c = gridCap(s, t); if (c < 0.05) return 0; const v = t === 'nuc' && physCfg().fleet ? Math.max(2 * nucUnitGW(), c * CLOSE_PACE.nuc) : c * (CLOSE_PACE[t] || 0.2); return Math.round(Math.min(c, v) * 10) / 10; }
+  function gridSetRate(s, t, v) { if (!s.grid || !TECH[t]) return { ok: false }; (s.grid.rate = s.grid.rate || {})[t] = clamp(+v, -gridCloseMax(s, t), TECH[t].q ? gridRateMax(s, t) : 0); return { ok: true }; }
   // ce que coûte un rythme : investissement par an, part de l'État par an
-  function gridRateCost(s, t, v) { const T = TECH[t], k = s.gdp / (s.gdp0 || s.gdp); return { inv: v * T.capex * k, state: v * T.capex * T.state * k }; }
+  function gridRateCost(s, t, v) { const T = TECH[t], k = s.gdp / (s.gdp0 || s.gdp); if (v < 0) return { inv: 0, state: 0, indem: -v * (t === 'nuc' ? 0.6 : t === 'coal' || t === 'gaz' ? 0.3 : 0.15) * k }; return { inv: v * T.capex * k, state: v * T.capex * T.state * k, indem: 0 }; }
   function gridSetTarget(s, t, v) {
     if (!s.grid || !TECH[t]) return { ok: false };
     const R_ = gridRange(s, t); (s.grid.target = s.grid.target || {})[t] = clamp(+v, R_.min, R_.max);
@@ -5457,7 +5460,7 @@
     const closing = F ? F.fleet.filter(r => r.yearsLeft <= (g.goal.year - yr)).length * nucUnitGW() : 0;
     const running = (g.builds || []).filter(b => b.state === 'run' && b.start + b.q <= goalT);
     const cfOf = t => t === 'hydro' ? TECH.hydro.cfNew : techCf(s, t);
-    const progTwh = Object.entries(g.rate || {}).filter(([t]) => LOWC.includes(t)).reduce((a, [t, v]) => a + Math.max(0, goalT - s.turn - gridBuildQ(s, t)) / 4 * v * cfOf(t) * H, 0);
+    const progTwh = Object.entries(g.rate || {}).filter(([t]) => LOWC.includes(t)).reduce((a, [t, v]) => a + (v >= 0 ? Math.max(0, goalT - s.turn - gridBuildQ(s, t)) / 4 * v : -Math.min(gridCap(s, t), -v * Math.max(0, goalT - s.turn) / 4)) * cfOf(t) * H, 0);
     const addTwh = running.filter(b => LOWC.includes(b.tech)).reduce((a, b) => a + b.gw * cfOf(b.tech) * H, 0) + progTwh;
     const growth = (gridDemand(s).D - g.D0) / Math.max(1, s.turn / 4 || 1), Dg = G.D + Math.max(0.004 * g.D0, s.turn >= 4 ? growth : 0.004 * g.D0) * (dt / 4);
     const lowNow = LOWC.reduce((a, t) => a + (G.gen[t] || 0), 0);
@@ -5477,7 +5480,7 @@
     const plan = (g.builds || []).filter(b => b.state === 'run').map(b => ({ t: b.tech, gw: b.gw, at: b.start + b.q }));
     // ce que votre programme va lancer, trimestre après trimestre
     Object.entries(g.rate || {}).forEach(([t_, v]) => { const T = TECH[t_]; if (!T || !T.q || v <= 0) return; const q = gridBuildQ(s, t_); for (let i = 1; i <= Y * 4; i++) plan.push({ t: t_, gw: v / 4, at: s.turn + i + q, prog: 1 }); });
-    const closeT = {};
+    const closeT = {}; Object.entries(g.rate || {}).forEach(([t_, v]) => { if (v < -0.001) closeT[t_] = -v; });
     const growth = 0.007 * g.D0, out = [];
     try {
       for (let y = 0; y <= Y; y++) {
@@ -5485,7 +5488,7 @@
         g.add = { ...keepAdd }; plan.filter(p => p.at <= turn).forEach(p => { g.add[p.t] = (g.add[p.t] || 0) + p.gw; });
         g.closed = { ...keepClosed };
         if (F) g.closed.nuc = (g.closed.nuc || 0) + F.fleet.filter(r => r.yearsLeft <= y).length * unitN;
-        if (y >= 1) Object.entries(closeT).forEach(([t_, v]) => { g.closed[t_] = (g.closed[t_] || 0) + v; });
+        if (y >= 1) Object.entries(closeT).forEach(([t_, v]) => { g.closed[t_] = (g.closed[t_] || 0) + Math.max(0, Math.min(gridCap(s, t_), v * y)); });
         if (g.coalOff && !g.coalOff.done && y >= 1) g.closed.coal = (g.cap0.coal || 0);
         g._dOff = growth * y;
         const G = gridState(s);
@@ -5498,6 +5501,19 @@
     const g = s.grid; if (!g) return;
     // le programme de construction : chaque trimestre, un quart du rythme annuel part en chantier
     Object.entries(g.rate || {}).forEach(([t, v]) => { if (v > 0.001 && TECH[t] && TECH[t].q) { const T = TECH[t], gw = v / 4, q = gridBuildQ(s, t); g.builds.push({ id: ++g.n, tech: t, n: gw / T.unit, gw, cost: gridBuildCost(s, t, gw / T.unit), state0: T.state, q, prog: 0, start: s.turn, state: 'run', prog_: 1 }); Object.entries(T.grp || {}).forEach(([gid, w]) => { s.moodTemp[gid] = (s.moodTemp[gid] || 0) + w * 0.15 * Math.sqrt(v / Math.max(0.1, gridRateMax(s, t))); }); } });
+    // le programme de fermeture : chaque trimestre, un quart du rythme annuel ferme ; les exploitants sont indemnisés
+    Object.entries(g.rate || {}).forEach(([t, v]) => {
+      if (v >= -0.001) return; const cap = gridCap(s, t); if (cap < 0.05) { g.rate[t] = 0; return; }
+      let gw = Math.min(cap, -v / 4), shut = 0;
+      if (t === 'nuc' && s.phys && physCfg().fleet) { g.closeAcc = g.closeAcc || {}; g.closeAcc.nuc = (g.closeAcc.nuc || 0) + gw; const u = nucUnitGW(); while (g.closeAcc.nuc >= u - 1e-6) { const r = s.phys.fleet.filter(x => !x.off).sort((a, b) => b.age - a.age)[0]; if (!r) break; r.off = true; s.phys.closed = (s.phys.closed || 0) + 1; g.closeAcc.nuc -= u; shut += u; } gw = shut; }
+      else g.closed[t] = (g.closed[t] || 0) + gw;
+      if (gw <= 0) return;
+      s.debt += gridRateCost(s, t, -gw * 4).indem / 4;
+      if (t === 'nuc') { s.moodTemp.ecologistes = (s.moodTemp.ecologistes || 0) + 0.01 * gw; s.moodTemp.ouvriers = (s.moodTemp.ouvriers || 0) - 0.006 * gw; }
+      if (t === 'coal' || t === 'gaz') { s.moodTemp.ecologistes = (s.moodTemp.ecologistes || 0) + 0.006 * gw; s.moodTemp.ouvriers = (s.moodTemp.ouvriers || 0) - 0.004 * gw; }
+      if (!s.forecast) log(s, 'info', `Énergie : ${TECH[t].name.toLowerCase()} : ${nfx(gw)} GW fermés ce trimestre${t === 'nuc' ? ` (${Math.round(shut / nucUnitGW())} réacteur${shut / nucUnitGW() >= 2 ? 's' : ''})` : ''}. Exploitants indemnisés.`);
+      if (gridCap(s, t) < 0.05) { g.rate[t] = 0; if (!s.forecast) log(s, 'bonus', `Énergie : la dernière installation (${TECH[t].name.toLowerCase()}) a fermé.`); }
+    });
     const done = {};
     (g.builds || []).forEach(b => {
       if (b.state !== 'run') return;
@@ -5533,7 +5549,7 @@
     const G = gridState(s);
     return { ...G, techs: TECH_ORDER.map(t => ({ id: t, ...TECH[t], capNow: G.cap[t], twh: G.gen[t] || 0, cost: G.costs[t], cf: techCf(s, t), running: gridRunning(s, t), buildable: !!TECH[t].q })),
       builds: (g.builds || []).filter(b => b.state === 'run').map(b => ({ ...b, T: TECH[b.tech], left: Math.max(0, Math.ceil((1 - b.prog) * b.q)) })), done: (g.builds || []).filter(b => b.state === 'done'),
-      goal: g.goal, plan: gridPlan(s), alerts: gridAlerts(s), shield: g.shield || 0, shieldCost: gridShieldCost(s), retail: G.cost + 45 - (g.shield || 0), retail0: g.cost0 + 45, ranges: Object.fromEntries(TECH_ORDER.map(t => [t, { ...gridRange(s, t), target: (g.target || {})[t] ?? gridPlanned(s, t) }])), rates: Object.fromEntries(TECH_ORDER.filter(t => TECH[t].q).map(t => [t, { v: gridRate(s, t), max: gridRateMax(s, t), q: gridBuildQ(s, t), ...gridRateCost(s, t, gridRate(s, t)), pipe: gridPlanned(s, t) - gridCap(s, t) }])), cost0: g.cost0, margin0: g.margin0, co20: g.co20, low0: g.low0, D0: g.D0, spend: gridSpend(s), coalOff: g.coalOff, icap: gridCfg().icap, ets: ets(s) };
+      goal: g.goal, plan: gridPlan(s), alerts: gridAlerts(s), shield: g.shield || 0, shieldCost: gridShieldCost(s), retail: G.cost + 45 - (g.shield || 0), retail0: g.cost0 + 45, ranges: Object.fromEntries(TECH_ORDER.map(t => [t, { ...gridRange(s, t), target: (g.target || {})[t] ?? gridPlanned(s, t) }])), rates: Object.fromEntries(TECH_ORDER.filter(t => TECH[t].q || gridCap(s, t) > 0.05).map(t => [t, { v: gridRate(s, t), max: TECH[t].q ? gridRateMax(s, t) : 0, min: -gridCloseMax(s, t), q: TECH[t].q ? gridBuildQ(s, t) : 0, ...gridRateCost(s, t, gridRate(s, t)), pipe: gridPlanned(s, t) - gridCap(s, t) }])), cost0: g.cost0, margin0: g.margin0, co20: g.co20, low0: g.low0, D0: g.D0, spend: gridSpend(s), coalOff: g.coalOff, icap: gridCfg().icap, ets: ets(s) };
   }
   function physCfg() { return PHYS[(CUR || COUNTRY.france).id] || PHYS.france; }
   function physInit(s) {
