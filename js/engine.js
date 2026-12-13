@@ -2537,7 +2537,9 @@
     const sc = s.gdp / GDP0, M_ = s.macro || {};
     const surplus = s.nb ? elecFlows(s).surplus : s.eff.nucleaire + s.eff.renouvelables - 1;
     const price = 1 + 25 * (M_.energy || 0);
-    const gasF = clamp(1 - 0.85 * surplus, 0.1, 2) * (projectDone(s, 'renovation') ? 0.85 : 1);
+    let gasF = clamp(1 - 0.85 * surplus, 0.1, 2) * (projectDone(s, 'renovation') ? 0.85 : 1);
+    // avec le parc électrique : le gaz des centrales suit leur production réelle, celui du chauffage la rénovation et la sobriété
+    if (s.grid && s.grid.share0) { const G = gridState(s); if (s.grid.gas0 == null) s.grid.gas0 = Math.max(1, G.gen.gaz + 0.5 * (G.gen.coal || 0)); const heat = (projectDone(s, 'renovation') ? 0.85 : 1) * (1 - 0.12 * ((s.levEff && s.levEff.sobriete) || 0)) * (1 - 0.15 * pe(s, 'taxe_carbone')) * (1 - 0.2 * pe(s, 'normes_env')) * Math.max(0.6, 1 - 0.012 * s.turn / 4); gasF = clamp(0.65 * heat + 0.35 * (G.gen.gaz + 0.5 * (G.gen.coal || 0)) / s.grid.gas0, 0.1, 2); }
     const ev = M_.ev ?? 0.18;
     const oilF = clamp((1 - 0.75 * (ev - 0.18) / 0.82) * (1 - 0.15 * pe(s, 'transports')) * (1 - 0.1 * pe(s, 'taxe_carbone')), 0.15, 1.5);
     const gas = 45 * gasF * price * sc, oil = 65 * oilF * price * sc * ((s.oil ?? 75) / 75);
@@ -4002,27 +4004,27 @@
   const WPA = [
     { id: 'usa', pid: 'atlantique', name: 'États-Unis', short: 'Washington', color: '#3b5bdb', base: { military: 1, tech: 1, money: 1, critical: 0.5, influence: 0.9 }, g: 0.02,
       wants: ['Que l’Europe achète ses armes et son gaz', 'Contenir la Chine, y compris chez ses alliés'], friends: ['ru'], foes: ['chine', 'russie'],
-      dep: { mine: [['Logiciels et nuage', 'numerique', 25, 0.7], ['Gaz liquéfié', 'energie', 8, 0.6], ['Armes et composants', 'defense', 6, 0.5]], theirs: [['Avions et moteurs', 'aeronautique', 18], ['Luxe, vins et spiritueux', 'luxe', 12], ['Médicaments', 'pharma', 10]] },
+      dep: { mine: [['Logiciels et nuage', 'numerique', 25, 0.7], ['Gaz liquéfié', 'energie', 8, 0.6, 'gas'], ['Armes et composants', 'defense', 6, 0.5], ['Puces de pointe', 'puces', 5, 0.8], ['Médicaments et biotech', 'biotech', 8, 0.4], ['Pièces d’avion et moteurs', 'aeronautique', 4, 0.3]], theirs: [['Avions et moteurs', 'aeronautique', 18], ['Luxe, vins et spiritueux', 'luxe', 12], ['Médicaments', 'pharma', 10], ['Machines et équipements', 'industrie', 6], ['Voitures haut de gamme', 'automobile', 3]] },
       retal: 'Washington taxe votre luxe et vos vins', offers: ['f35', 'gnl'] },
     { id: 'chine', pid: 'orient', name: 'Chine', short: 'Pékin', color: '#d9480f', base: { military: 0.7, tech: 0.75, money: 0.4, critical: 0.95, influence: 0.7 }, g: 0.04,
       wants: ['Écouler ses voitures, panneaux et batteries', 'Garder l’accès à vos technologies'], friends: ['russie'], foes: ['usa', 'inde'],
-      dep: { mine: [['Électronique et puces', 'puces', 40, 0.5], ['Batteries et panneaux', 'batteries', 15, 0.8], ['Terres rares et gallium', 'batteries', 4, 0.95]], theirs: [['Avions', 'aeronautique', 12], ['Cosmétiques et luxe', 'luxe', 10], ['Machines de pointe', 'industrie', 8]] },
+      dep: { mine: [['Électronique et puces', 'puces', 40, 0.5], ['Batteries et panneaux', 'batteries', 15, 0.8], ['Terres rares et gallium', 'batteries', 4, 0.95], ['Voitures électriques', 'automobile', 8, 0.3], ['Textile, jouets, électroménager', 'industrie', 14, 0.2], ['Machines et équipements', 'industrie', 8, 0.3], ['Principes actifs des médicaments', 'pharma', 5, 0.85]], theirs: [['Avions', 'aeronautique', 12], ['Cosmétiques et luxe', 'luxe', 10], ['Machines de pointe', 'industrie', 8], ['Vins, lait et alimentation', 'agriculture', 5], ['Voitures et pièces', 'automobile', 3]] },
       retal: 'Pékin taxe votre cognac, votre porc et vos avions', offers: ['usine_bat', 'airbus'] },
     { id: 'golfe', pid: 'sud', name: 'Golfe et pays émergents', short: 'Riyad', color: '#2b8a3e', base: { military: 0.35, tech: 0.25, money: 0.2, critical: 0.6, influence: 0.4 }, g: 0.03,
       wants: ['Des contrats d’armement et de nucléaire civil', 'Placer ses fonds souverains'], friends: [], foes: [],
-      dep: { mine: [['Pétrole et gaz', 'energie', 35, 0.8], ['Engrais', 'agriculture', 3, 0.5]], theirs: [['Équipements et trains', 'industrie', 12], ['Céréales', 'agriculture', 6], ['Armes', 'defense', 5]] },
+      dep: { mine: [['Pétrole', 'energie', 25, 0.8, 'oil'], ['Gaz', 'energie', 10, 0.7, 'gas'], ['Engrais', 'agriculture', 3, 0.5], ['Plastiques et chimie', 'industrie', 4, 0.3], ['Cuivre et minerais', 'batteries', 3, 0.6]], theirs: [['Équipements et trains', 'industrie', 12], ['Céréales', 'agriculture', 6], ['Armes', 'defense', 5], ['Luxe', 'luxe', 4], ['Centrales et ingénierie', 'industrie', 3]] },
       retal: 'Le Golfe réduit ses livraisons de pétrole', offers: ['fonds', 'rafale'] },
     { id: 'russie', name: 'Russie', short: 'Moscou', color: '#5f3dc4', base: { military: 0.75, tech: 0.3, money: 0.1, critical: 0.7, influence: 0.35 }, gdp: 2000, g: 0.005,
       wants: ['Diviser les Européens', 'Faire lever les sanctions'], friends: ['chine'], foes: ['usa', 'ru'],
-      dep: { mine: [['Uranium enrichi', 'energie', 1.5, 0.9], ['Engrais', 'agriculture', 2, 0.5]], theirs: [['Machines', 'industrie', 3], ['Médicaments', 'pharma', 2]] },
+      dep: { mine: [['Uranium enrichi', 'energie', 1.5, 0.9, 'ura'], ['Engrais', 'agriculture', 2, 0.5], ['Métaux (nickel, titane)', 'aeronautique', 2, 0.6]], theirs: [['Machines', 'industrie', 3], ['Médicaments', 'pharma', 2], ['Luxe', 'luxe', 1]] },
       retal: 'Moscou lance des cyberattaques et coupe ses livraisons d’engrais', offers: ['gaz_ru'], hostile0: 0.9 },
     { id: 'inde', name: 'Inde', short: 'New Delhi', color: '#e8590c', base: { military: 0.45, tech: 0.35, money: 0.15, critical: 0.3, influence: 0.45 }, gdp: 3800, g: 0.065,
       wants: ['Des transferts de technologie', 'Diversifier ses fournisseurs d’armes'], friends: [], foes: ['chine'],
-      dep: { mine: [['Médicaments génériques', 'pharma', 6, 0.6], ['Services informatiques', 'numerique', 5, 0.3]], theirs: [['Avions et armes', 'aeronautique', 6], ['Machines', 'industrie', 5]] },
+      dep: { mine: [['Médicaments génériques', 'pharma', 6, 0.6], ['Services informatiques', 'numerique', 5, 0.3], ['Textile', 'industrie', 3, 0.2], ['Acier', 'industrie', 2, 0.3]], theirs: [['Avions et armes', 'aeronautique', 6], ['Machines', 'industrie', 5], ['Centrales et ingénierie', 'industrie', 2]] },
       retal: 'New Delhi gèle ses commandes d’armement', offers: ['rafale_in'] },
     { id: 'ru', name: 'Royaume-Uni', short: 'Londres', color: '#1971c2', base: { military: 0.4, tech: 0.5, money: 0.45, critical: 0.15, influence: 0.5 }, gdp: 3300, g: 0.012,
       wants: ['Retrouver l’accès au marché unique', 'Peser sur la défense européenne'], friends: ['usa'], foes: ['russie'],
-      dep: { mine: [['Services financiers', 'finance', 10, 0.4], ['Pétrole de la mer du Nord', 'energie', 4, 0.3]], theirs: [['Vins et alimentation', 'agriculture', 8], ['Voitures et pièces', 'automobile', 6]] },
+      dep: { mine: [['Services financiers', 'finance', 10, 0.4], ['Pétrole de la mer du Nord', 'energie', 4, 0.3, 'oil'], ['Médicaments', 'pharma', 4, 0.3], ['Voitures', 'automobile', 3, 0.2]], theirs: [['Vins et alimentation', 'agriculture', 8], ['Voitures et pièces', 'automobile', 6], ['Avions', 'aeronautique', 4], ['Luxe', 'luxe', 4]] },
       retal: 'Londres freine l’accès de vos banques à la City', offers: ['defense_ru'] }
   ];
   const WPAM = Object.fromEntries(WPA.map(a => [a.id, a]));
@@ -4149,8 +4151,13 @@
   const FLOW_TS = { numerique: 'numerique', puces: 'numerique', batteries: 'automobile', energie: 'energie', defense: 'aeronautique', aeronautique: 'aeronautique', pharma: 'pharma', agriculture: 'agri', luxe: 'industrie', industrie: 'industrie', finance: 'finance', automobile: 'automobile', biotech: 'pharma' };
   const FLOW_IND = { numerique: 'tech', pharma: 'medicaments', agriculture: 'agriculture', finance: 'finance', aeronautique: 'aeronautique', industrie: 'industrie', automobile: 'automobile' };
   // part que votre production nationale a reprise depuis le début du mandat (0 = rien, 1 = tout)
-  function flowSub(s, fil, sizeOverride) {
-    if (fil === 'energie') { const E = energyImports(s), e0 = (s.enImp0 ?? E.total / (s.gdp / GDP0)) * (s.gdp / GDP0); return clamp(1 - E.total / Math.max(1, e0), 0, 0.85); }
+  function flowSub(s, fil, sizeOverride, kind) {
+    if (fil === 'energie') {
+      // en volume : voitures électriques, transports, rénovation, centrales à gaz fermées ; l'uranium suit le parc nucléaire
+      const E = energyImports(s); s.wp.e0 = s.wp.e0 || { oilF: E.oilF, gasF: E.gasF };
+      if (kind === 'ura') return 0;
+      return kind === 'gas' ? clamp(1 - E.gasF / s.wp.e0.gasF, -0.5, 0.9) : clamp(1 - E.oilF / s.wp.e0.oilF, -0.5, 0.9);
+    }
     const F = FILM[fil];
     if (F && F.fresh) {
       s.wp.sov0 = s.wp.sov0 || {}; if (s.wp.sov0[fil] == null) s.wp.sov0[fil] = filSov(s, fil);
@@ -4163,13 +4170,15 @@
   function flowTariffs(s, id) { wpInit(s); const a = s.wp.a[id]; a.st = a.st || {}; return a.st; }
   // un flux : ce que vous achetez aujourd'hui, ce que vous auriez acheté sans rien faire
   function flowCalc(s, id, i, tOverride, subOverride) {
-    const A = WPAM[id], [what, fil, v0, crit] = A.dep.mine[i], k = s.gdp / 2600;
-    const t = tOverride != null ? tOverride : (flowTariffs(s, id)[i] || 0), sub = subOverride != null ? subOverride : flowSub(s, fil);
-    const base = v0 * k, afterSub = base * (1 - 0.85 * sub);
+    const A = WPAM[id], [what, fil, v0, crit, kind] = A.dep.mine[i], k = s.gdp / 2600;
+    const t = tOverride != null ? tOverride : (flowTariffs(s, id)[i] || 0), sub = subOverride != null ? subOverride : flowSub(s, fil, null, kind);
+    // énergie : la valeur suit aussi le prix (baril, gaz) ; l'uranium suit la taille du parc nucléaire
+    let pf = 1; if (fil === 'energie') { const E = energyImports(s); pf = kind === 'ura' ? (s.grid ? gridCap(s, 'nuc') / Math.max(1, (s.grid.cap0.nuc || 1)) : 1) : E.price * (kind === 'oil' ? (s.oil ?? 75) / 75 : 1); }
+    const base = v0 * k * pf, afterSub = base * (1 - (fil === 'energie' ? 1 : 0.85) * sub);
     // le droit ciblé fait baisser les achats : une partie est produite chez vous, le reste vient d'ailleurs, plus cher
     const drop = afterSub * clamp(1.4 * t, 0, 0.85), domShare = clamp(0.25 + sub + (FILM[fil] && FILM[fil].fresh ? 0.15 : 0), 0, 0.9);
     const imp = afterSub - drop, dom = base * 0.85 * sub + drop * domShare, diverted = drop * (1 - domShare);
-    return { id, i, key: id + ':' + i, what, fil, crit, t, sub, base, imp, dom, diverted, rev: imp * t, extra: imp * t * 0.9 + diverted * t * 0.5, ts: FLOW_TS[fil] || 'industrie' };
+    return { id, i, key: id + ':' + i, what, fil, crit, kind, t, sub, base, imp, dom, diverted, rev: imp * t, extra: imp * t * 0.9 + diverted * t * 0.5, ts: FLOW_TS[fil] || 'industrie' };
   }
   function flowAll(s) { wpInit(s); const out = []; WPA.forEach(A => A.dep.mine.forEach((_, i) => out.push(flowCalc(s, A.id, i)))); return out; }
   // effets cumulés sur l'économie : achats en moins, recettes, surcoût pour les ménages, production rapatriée
@@ -4191,10 +4200,10 @@
   function flowForecast(s, id, i, tOverride) {
     const A = WPAM[id], fil = A.dep.mine[i][1], F = FILM[fil], t = tOverride != null ? tOverride : (flowTariffs(s, id)[i] || 0);
     const g0 = F && F.fresh ? filGrowthParts(s, fil).filter(p => p.kind !== 'protect').reduce((a, p) => a + p.value, 0) : 0;
-    const sub0 = flowSub(s, fil), run = tt => Array.from({ length: 13 }, (_, q) => {
+    const sub0 = flowSub(s, fil, null, A.dep.mine[i][4]), run = tt => Array.from({ length: 13 }, (_, q) => {
       let sub;
       if (F && F.fresh) { const g = g0 + 0.25 * tt; sub = flowSub(s, fil, filSize(s, fil) * Math.pow(1 + g, q / 4)); }
-      else sub = clamp(sub0 + 0.03 * tt * q / 4, 0, 0.7);
+      else sub = fil === 'energie' ? sub0 : clamp(sub0 + 0.03 * tt * q / 4, 0, 0.7);
       return flowCalc(s, id, i, tt, sub);
     });
     const withT = run(t), without = run(0);
@@ -4970,8 +4979,9 @@
     WORLD.forEach(w => {
       let g;
       if (w.nb) { const n = s.nb ? s.nb[w.nbId || w.id] : null; const N = NEIGHBORS.find(x => x.id === (w.nbId || w.id)); g = 0.012 + (n ? (n.eco - N.eco) * 0.12 : 0); }
-      else g = w.g + 0.01 * s.macro.cycle;
-      s.world[w.id] *= 1 + (g + 0.02) / 4;
+      else g = w.g + 0.01 * s.macro.cycle - (w.id === 'chine' ? Math.min(0.018, 0.0004 * s.turn) : w.id === 'inde' ? Math.min(0.015, 0.0003 * s.turn) : 0);
+      { const A = s.wp && WPA.find(x => (x.pid && PW_ACT[x.pid] && PW_ACT[x.pid].wid === w.id) || x.id === w.id || (x.id === 'ru' && (w.id === 'royaumeuni' || w.id === 'albion'))); if (A) { const E = wpEffects(s, A.id), c = wpComp(s, A.id); g += clamp(E.them.market * 4 / Math.max(0.05, c.market), -0.03, 0.02); } }
+      s.world[w.id] *= 1 + (g + 0.02) / 4; (s.worldG = s.worldG || {})[w.id] = g + 0.02;
     });
     const me = worldRanking(s).find(r => r.me), club = me.rank <= (s.clubRank || 7);
     if (club !== s.inClub && !s.forecast) {
@@ -4986,6 +4996,14 @@
     const list = WORLD.map(w => ({ id: w.id, name: w.name, gdp: s.world ? s.world[w.id] : w.gdp, base: w.gdp }));
     list.push({ id: 'moi', name: countryName(), gdp: s.gdp, base: s.gdp0 || s.gdp, me: true });
     return list.sort((a, b) => b.gdp - a.gdp).map((x, i) => ({ ...x, rank: i + 1, growth: x.gdp / x.base - 1 }));
+  }
+  // rattraper le pays juste devant : l'écart, les rythmes, le temps qu'il faudrait
+  function worldCatch(s) {
+    const R = worldRanking(s), me = R.find(r => r.me), up = R[me.rank - 2]; if (!up) return null;
+    const h = s.history.filter(x => x.gdp), back = h.length >= 5 ? h[h.length - 5].gdp : h.length ? h[0].gdp : s.gdp, span = h.length >= 5 ? 1 : Math.max(0.25, h.length / 4);
+    const myG = Math.pow(s.gdp / back, 1 / span) - 1, theirG = (s.worldG || {})[up.id] ?? 0.04;
+    const years = myG > theirG ? Math.log(up.gdp / s.gdp) / Math.log((1 + myG) / (1 + theirG)) : null;
+    return { up, gap: up.gdp - s.gdp, myG, theirG, years };
   }
   function myRank(s) { return worldRanking(s).find(r => r.me).rank; }
 
@@ -7580,7 +7598,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    serialize, deserialize, CAP_MAX, flowSet, flowForecast, flowCalc, flowTotals, wpStats, wpSet, wpOffer, wpSetGoal, wpEffects, WPA, ESC, WP_VIA, duoStats, duoSet, DUO_KIND, partyStats, partySet, mffStats, mffSet, households, priceStats, housingDash, councilStats, councilSet, summitStats, summitSet, worldCalStats, SCENARIOS, applyScenario, gridSetRate, gridRateCost, gridRateMax, tradeByPartner, trendForecast, TREND_M, filGrowthParts, filLeverFx, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridForecast, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, filStats, filSet, FIL, aiTier, trendsStats, TREND, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    serialize, deserialize, CAP_MAX, worldCatch, flowAll, flowSet, flowForecast, flowCalc, flowTotals, wpStats, wpSet, wpOffer, wpSetGoal, wpEffects, WPA, ESC, WP_VIA, duoStats, duoSet, DUO_KIND, partyStats, partySet, mffStats, mffSet, households, priceStats, housingDash, councilStats, councilSet, summitStats, summitSet, worldCalStats, SCENARIOS, applyScenario, gridSetRate, gridRateCost, gridRateMax, tradeByPartner, trendForecast, TREND_M, filGrowthParts, filLeverFx, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridForecast, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, filStats, filSet, FIL, aiTier, trendsStats, TREND, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;
