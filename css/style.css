@@ -2754,3 +2754,13 @@ button.ek { cursor: pointer; } button.ek:hover { border-color: var(--accent); }
 .eu2-laws { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
 .el { display: grid; gap: 4px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); border-left: 4px solid #1c7ed6; } .el small { font-size: .7rem; color: var(--muted); } .el b { font-size: .92rem; } .el > span { font-size: .8rem; color: var(--muted); line-height: 1.4; }
 @media (max-width: 1000px) { .eu2-hero { grid-template-columns: 1fr; } .eu2-k { grid-template-columns: 1fr 1fr; } .eu2-steps { grid-template-columns: 1fr 1fr; row-gap: 14px; } .eu2-steps li::before { display: none; } }
+.fl2 { display: grid; margin: 4px 0 8px; }
+.fl2-r { display: grid; grid-template-columns: minmax(150px, 1.3fr) 120px minmax(120px, 1fr) 96px; gap: 12px; align-items: center; text-align: left; padding: 9px 8px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: inherit; }
+button.fl2-r { cursor: pointer; border-radius: 8px; } button.fl2-r:hover { background: var(--surface-2); }
+.fl2-r.ex { opacity: .9; } .fl2-r.ex .fl2-n small { color: var(--good); }
+.fl2-n { display: grid; } .fl2-n b { font-size: .88rem; } .fl2-n small { font-size: .72rem; color: var(--muted); } .fl2-n em { font-style: normal; font-weight: 700; }
+.fl2-v { display: grid; text-align: right; } .fl2-v b { font-size: .92rem; } .fl2-v small { font-size: .7rem; color: var(--muted); } .fl2-v small.good { color: var(--good); } .fl2-v small.bad { color: var(--bad); }
+.fl2-s { display: grid; gap: 3px; } .fl2-s small { font-size: .7rem; color: var(--muted); } .fl2-s small.good { color: var(--good); font-weight: 700; }
+.fl2-bar { height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; } .fl2-bar i { display: block; height: 100%; background: var(--good); }
+.fl2-t { font-size: .76rem; font-weight: 700; color: var(--accent); text-align: right; } .fl2-t.on { color: var(--bad); }
+@media (max-width: 700px) { .fl2-r { grid-template-columns: 1fr auto; } .fl2-s, .fl2-t { grid-column: 1 / -1; text-align: left; } }

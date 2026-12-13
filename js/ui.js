@@ -1432,7 +1432,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'flow' ? flowSheet(id, ui.sheet.i) : type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -3320,10 +3320,13 @@
       <div class="esc-l">${ladder}</div>
       ${a.offer ? `<div class="as-offer"><div><small>Leur offre · jusqu’en ${esc(M.quarterLabel(a.offer.until))}</small><b>${esc(a.offer.title)}</b><p class="small">${esc(a.offer.text)}</p></div><div class="actions"><button class="btn primary" data-action="wp-offer" data-id="${a.id}" data-v="1">Accepter</button><button class="btn" data-action="wp-offer" data-id="${a.id}" data-v="0">Décliner</button></div></div>` : ''}
       ${a.intent ? `<div class="nuance on">${I('alert')}<span><b>Leur intention</b> : ${esc(a.intent.text)}</span></div>` : ''}
-      <div class="label">Qui dépend de qui</div>
-      <div class="dep2"><div><small>Ce que vous perdriez en cas de rupture</small>${D.mine.map(x => `<div class="dp"><span>${esc(x.what)}${x.crit > 0.75 ? ' <em class="bad">critique</em>' : ''}</span><span class="dp-b"><i class="me" style="width:${(x.v / dmax * 100).toFixed(1)}%"></i></span><b class="num">${mdf(x.v)}</b></div>`).join('')}</div>
-        <div><small>Ce qu’ils perdraient</small>${D.theirs.map(x => `<div class="dp"><span>${esc(x.what)}</span><span class="dp-b"><i class="them" style="width:${(x.v / dmax * 100).toFixed(1)}%"></i></span><b class="num">${mdf(x.v)}</b></div>`).join('')}</div></div>
-      <p class="small ${fav[1]}">${fav[0]} Rapporté à la taille de chacun, leur douleur vaut <b>×${nf1.format(D.ratio)}</b> la vôtre.</p>
+      <div class="label">Vos échanges, produit par produit</div>
+      <div class="fl2">${D.mine.map(x => { const tone = x.sub > 0.15 ? 'good' : ''; return `<button class="fl2-r" data-action="open-flow" data-id="${a.id}" data-i="${x.i}"><span class="fl2-n"><b>${esc(x.what)}</b><small>vous leur achetez${x.crit > 0.75 ? ' · <em class="bad">dépendance critique</em>' : ''}</small></span>
+          <span class="fl2-v"><b class="num">${mdf(x.v)}</b><small class="${x.v < x.base * 0.97 ? 'good' : ''}">${x.v < x.base * 0.97 ? '▼ ' + mdf(x.base - x.v) + ' depuis le début' : 'par an'}</small></span>
+          <span class="fl2-s"><span class="fl2-bar"><i style="width:${(x.sub * 100).toFixed(0)}%"></i></span><small class="${tone}">${nf0.format(x.sub * 100)} % produit chez vous</small></span>
+          <span class="fl2-t ${x.t > 0 ? 'on' : ''}">${x.t > 0 ? 'droits ' + Math.round(x.t * 100) + ' %' : 'régler'} ›</span></button>`; }).join('')}
+        ${D.theirs.map(x => `<div class="fl2-r ex"><span class="fl2-n"><b>${esc(x.what)}</b><small>ils vous achètent</small></span><span class="fl2-v"><b class="num">${mdf(x.v)}</b><small class="${x.v > x.base * 1.03 ? 'good' : x.v < x.base * 0.97 ? 'bad' : ''}">${x.v > x.base * 1.03 ? '▲ vos filières gagnent' : x.v < x.base * 0.97 ? '▼ surtaxes ou recul' : 'par an'}</small></span><span></span><span></span></div>`).join('')}</div>
+      <p class="small ${fav[1]}">${fav[0]} Rapporté à la taille de chacun, leur douleur vaut <b>×${nf1.format(D.ratio)}</b> la vôtre. Ouvrez un produit pour le taxer précisément et voir la courbe des effets.</p>
       <div class="label">Vos mesures</div>
       <div class="seg-row sm wp-via">${Object.entries(M.WP_VIA).map(([v, V]) => `<button class="seg-b ${m.via === v ? 'on' : ''}" data-action="wp-via" data-id="${a.id}" data-v="${v}">${esc(V.name)}${v !== 'nation' ? ` · ${nf0.format(a.coalOdds[v] * 100)} %` : ''}</button>`).join('')}</div>
       <p class="small muted">${m.via === 'nation' ? 'Seul, vos mesures pèsent peu et vous encaissez seul les ripostes.' : `${m.via === 'ue' ? 'Avec l’Union' : 'Avec les alliés'}, l’effet est ×${M.WP_VIA[m.via].k} et la riposte se dilue, si la coalition se forme (chance indiquée).`}${a.coal ? ` Dernière tentative : ${a.coal.ok ? 'coalition formée' : 'refusée'}.` : ''}</p>
@@ -3348,6 +3351,24 @@
           ${sl('Ton', p.set.firm, { k: 'pw', pid: p.id, f: 'firm', fmt: 'firm', min: 0, max: 1, step: 0.1, ends: ['en partenaire', 'ferme'] })}${sl('Concessions offertes', p.set.conc, { k: 'pw', pid: p.id, f: 'conc', fmt: 'conc', min: 0, max: 1, step: 0.1, ends: ['aucune', 'importantes'], hint: 'Ils pourraient demander : ' + esc(p.ask.join(' ; ').toLowerCase()) + '.' })}
           <div class="pw-acc"><span><small>Ils acceptent en fin de trimestre</small><b class="${p.accept > 0.5 ? 'good' : p.accept > 0.25 ? 'warn' : 'bad'}">${nf0.format(p.accept * 100)} %</b></span><span><small>Ils se braquent</small><b class="${p.brk > 0.1 ? 'bad' : 'muted'}">${nf0.format(p.brk * 100)} %</b></span></div>`; })() : '<p class="small muted">Choisissez ce que vous voulez obtenir : la négociation se joue en fin de trimestre.</p>'}` : ''}
       ${a.mem.length ? `<div class="label">Ce qu’ils retiennent</div><ul class="clean as-mem">${a.mem.slice(0, 6).map(x => `<li class="${x.kind}"><small>${esc(M.quarterLabel(x.turn))}</small>${esc(x.text)}</li>`).join('')}</ul>` : ''}`;
+  }
+  // un produit : droit de douane ciblé, production nationale, courbe sur trois ans
+  function flowSheet(id, i) {
+    const W = M.wpStats(S), a = W.actors.find(x => x.id === id); if (!a) return '';
+    const x = a.D.mine.find(y => y.i === i); if (!x) return '';
+    const F = M.flowForecast(S, id, i), f = F.withT[0], L = F.last, L0 = F.last0, FL = M.FIL.find(y => y.id === x.fil);
+    const all = F.imp.concat(F.imp0, F.dom), sc = niceScale(all.concat([0])), mn = Math.max(0, sc.min), tk = sc.ticks.filter(v => v >= 0);
+    const chart = lineChart([{ values: F.imp0, color: 'var(--muted)', dash: 1, w: 1.8 }, { values: F.imp, color: 'var(--bad)', w: 2.6 }, { values: F.dom, color: 'var(--good)', w: 2.6 }], { min: mn, max: sc.max, ticks: tk, h: 170, fmt: v => nf0.format(v), xlabels: [0, 4, 8, 12].map(q => ({ i: q, label: M.quarterLabel(S.turn + q).replace(/^T\d /, '') })) });
+    return `<div class="sheet-head" style="--ac:${a.color}"><span class="sheet-icon">${I('exportations')}</span><div><div class="label">${esc(a.name)} · ce que vous leur achetez</div><h2>${esc(x.what)}</h2><p class="small muted">Plus votre filière ${FL ? `« ${esc(FL.name.toLowerCase())} »` : 'nationale'} est forte, moins vous importez. Un droit de douane ciblé accélère la bascule, mais renchérit ce que vous achetez encore et peut déclencher une riposte.</p></div></div>
+      <div class="facts"><div><span class="label">Achats aujourd’hui</span><b>${mdf(f.imp)}</b><small>par an · ${mdf(f.base)} au début</small></div>
+        <div><span class="label">Repris par votre filière</span><b class="${f.sub > 0.15 ? 'good' : ''}">${nf0.format(f.sub * 100)} %</b><small>de ce qu’on importait au début</small></div>
+        <div><span class="label">Dans 3 ans, avec ce réglage</span><b>${mdf(L.imp)}</b><small>sans droit : ${mdf(L0.imp)}</small></div></div>
+      ${sl('Droit de douane sur ce produit', x.t, { k: 'flow', pid: id, f: String(i), fmt: 'pct', min: 0, max: 0.5, step: 0.05, ends: ['aucun', '50 %'] })}
+      <div class="label">Les trois prochaines années (Md€ par an)</div>${chart}
+      <div class="legend"><span><i style="background:var(--bad)"></i>Achats avec votre réglage</span><span><i style="background:var(--muted)"></i>Achats sans droit</span><span><i style="background:var(--good)"></i>Production rapatriée chez vous</span></div>
+      <div class="wp-fx"><span><small>Recettes douanières</small><b class="good">${f.rev > 0.05 ? '+' + mdf(f.rev) : '—'}</b></span><span><small>Surcoût pour les acheteurs</small><b class="${f.extra > 0.05 ? 'bad' : ''}">${f.extra > 0.05 ? mdf(f.extra) + '/an' : 'aucun'}</b></span><span><small>Production rapatriée en 3 ans</small><b class="good">${mdf(L.dom)}/an</b></span><span><small>Acheté ailleurs, plus cher</small><b>${L.diverted > 0.05 ? mdf(L.diverted) : '—'}</b></span></div>
+      ${x.t > 0 ? `<div class="nuance on">${I('alert')}<span><b>Riposte</b> : ${esc(a.short)} vous a à l’œil. Relever ce droit en fin de trimestre fera monter la tension et peut provoquer une riposte sur vos exportations (${esc(a.D.theirs.map(t => t.what.toLowerCase()).slice(0, 2).join(', '))}).</span></div>` : ''}
+      ${FL ? `<p class="small">Pour produire davantage chez vous : <button class="link" data-action="open-fil" data-id="${FL.id}">ouvrir la filière ${esc(FL.name.toLowerCase())}</button>. Une filière soutenue et protégée grandit plus vite.</p>` : ''}`;
   }
   // votre puissance : ses moteurs et votre objectif
   function pwMeSheet() {
@@ -4506,6 +4527,7 @@
       case 'open-sector': ui.sheet = M.FIL.some(f => f.id === id) ? { type: 'fil', id } : { type: 'sector', id }; break;
       case 'open-fil': ui.sheet = { type: 'fil', id }; break;
       case 'tr-p': ui.trP = id; break;
+      case 'open-flow': ui.sheet = { type: 'flow', id, i: +el.dataset.i }; break;
       case 'open-epg': ui.sheet = { type: 'epg', id }; break;
       case 'go-eu-parl': ui.view = 'parlement'; ui.parlTab = 'europe'; ui.sheet = null; resetMainScroll(); break;
       case 'open-actor': ui.sheet = { type: 'actor', id }; break;
@@ -4629,6 +4651,7 @@
       if (k === 'euc') { if (f === 'stance') ui.euStance = v > 0 ? 'pour' : v < 0 ? 'contre' : 'abstention'; if (f === 'ver') ui.euVer = v; if (f === 'effort') ui.euEffort = v; r = { ok: true }; }
       if (k === 'mff') r = M.mffSet(S, f, v);
       if (k === 'wp') r = M.wpSet(S, el.dataset.pid, f, v);
+      if (k === 'flow') r = M.flowSet(S, el.dataset.pid, +f, v);
       if (k === 'wpg') { const g = S.wp.goal; r = f === 'rank' ? M.wpSetGoal(S, v, g.year) : M.wpSetGoal(S, g.rank || M.wpStats(S).me.rank, v); }
       if (k === 'pty') r = M.partySet(S, f, v);
       if (k === 'duo') r = M.duoSet(S, f, v);
