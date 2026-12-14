@@ -848,14 +848,14 @@
       ] },
     { id: 'rachat_numeris', forced: true, title: 'Numéris convoitée', text: 'Un géant du numérique des États-Unis propose de racheter Numéris, la pépite nationale de l’intelligence artificielle. Ses dirigeants sont tentés, les ingénieurs inquiets.',
       options: [
-        { label: 'Bloquer au nom de la souveraineté', hint: 'Relations atlantiques −', fx: { rel: { atlantique: -0.06 }, champ: { id: 'numeris', h: -0.05 }, grp: { conservateurs: 0.05, entrepreneurs: -0.04 } } },
+        { label: 'Bloquer au nom de la souveraineté', hint: 'Relations atlantiques −', fx: { rel: { atlantique: -0.06 }, champ: { id: 'numeris', fil: 'numerique', h: -0.05 }, grp: { conservateurs: 0.05, entrepreneurs: -0.04 } } },
         { label: 'Laisser faire', hint: 'Capitaux frais, savoir-faire qui part', fx: { champ: { id: 'numeris', h: 0.15, owner: 'atlantique' }, ind: { tech: -0.02, innovation: -0.01 }, grp: { entrepreneurs: 0.04, conservateurs: -0.05 } } },
         { label: 'Entrer au capital avec un fonds public', hint: '−3 Md€', fx: { money: -3, champ: { id: 'numeris', h: 0.15, owner: 'etat' }, grp: { entrepreneurs: -0.02, ouvriers: 0.02 } } }
       ] },
     { id: 'rachat_aerostral', forced: true, title: 'OPA sur Aérostral', text: 'Affaibli, Aérostral fait l’objet d’une offre d’un consortium de la Chine. Les syndicats redoutent des transferts de production.',
       options: [
         { label: 'Bloquer l’offre', hint: 'Relations avec l’Orient −', fx: { rel: { orient: -0.08 }, grp: { conservateurs: 0.05, ouvriers: 0.03 } } },
-        { label: 'Laisser faire', hint: 'L’entreprise est sauvée, sa technologie part', fx: { champ: { id: 'aerostral', h: 0.2, owner: 'orient' }, rel: { orient: 0.05, atlantique: -0.05 }, ind: { aeronautique: -0.02 }, grp: { conservateurs: -0.06, ouvriers: -0.03 } } },
+        { label: 'Laisser faire', hint: 'L’entreprise est sauvée, sa technologie part', fx: { champ: { id: 'aerostral', fil: 'aeronautique', h: 0.2, owner: 'orient' }, rel: { orient: 0.05, atlantique: -0.05 }, ind: { aeronautique: -0.02 }, grp: { conservateurs: -0.06, ouvriers: -0.03 } } },
         { label: 'Recapitaliser par l’État', hint: '−5 Md€', fx: { money: -5, champ: { id: 'aerostral', h: 0.2, owner: 'etat' }, grp: { ouvriers: 0.04, entrepreneurs: -0.03 } } }
       ] },
     { id: 'plan_urgence', forced: true, title: 'Les marchés ferment la porte', text: 'L’adjudication de dette d’hier a échoué : les investisseurs exigent des garanties immédiates. Sans plan d’urgence, l’État ne pourra plus payer ses fonctionnaires dans trois mois.',
@@ -1657,22 +1657,29 @@
   // Entreprises : le tissu de départ. stage : jeune pousse, croissance (ETI), champion national, multinationale, filiale étrangère
   // reg : poids de chaque région dans ses emplois ; policies / levers : mesures qui l'aident ; energy : sensibilité au prix de l'énergie
   const FIRMS = [
-    { id: 'voltia', name: 'Voltia', sector: 'energie', stage: 'champion', jobs: 160, state: 'etat_energie', desc: 'Électricien historique, parc nucléaire et barrages.', reg: { est: 0.25, vallee: 0.25, nord: 0.15, capitale: 0.15, montagnes: 0.2 }, policies: { nucleaire: 0.6, renouvelables: 0.2 } },
-    { id: 'mecanor', name: 'Mécanor', sector: 'automobile', stage: 'champion', jobs: 120, desc: 'Constructeur automobile, usines dans le Nord et l’Est.', reg: { nord: 0.45, est: 0.4, ouest: 0.15 }, policies: { automobile: 0.6 }, energy: 0.6, levers: { gigafactories: 0.03, bonus_ve: 0.0002 } },
+    { id: 'voltia', fil: 'nucleaire_ex', name: 'Voltia', sector: 'energie', stage: 'champion', jobs: 160, state: 'etat_energie', desc: 'Électricien historique, parc nucléaire et barrages.', reg: { est: 0.25, vallee: 0.25, nord: 0.15, capitale: 0.15, montagnes: 0.2 }, policies: { nucleaire: 0.6, renouvelables: 0.2 } },
+    { id: 'mecanor', fil: 'automobile', name: 'Mécanor', sector: 'automobile', stage: 'champion', jobs: 120, desc: 'Constructeur automobile, usines dans le Nord et l’Est.', reg: { nord: 0.45, est: 0.4, ouest: 0.15 }, policies: { automobile: 0.6 }, energy: 0.6, levers: { gigafactories: 0.03, bonus_ve: 0.0002 } },
     { id: 'aerostral', name: 'Aérostral', sector: 'aeronautique', stage: 'champion', jobs: 100, desc: 'Avionneur et motoriste, cœur de l’industrie aéronautique.', reg: { sud: 0.6, capitale: 0.2, ouest: 0.2 }, policies: { recherche: 0.4, defense: 0.3 }, rachat: 'rachat_aerostral' },
-    { id: 'hexabank', name: 'Banque Hexagone', sector: 'finance', stage: 'champion', jobs: 80, state: 'etat_banque', desc: 'Première banque du pays, très exposée à la dette publique.', reg: { capitale: 0.6, ouest: 0.2, sud: 0.2 }, debt: 1 },
-    { id: 'luxea', name: 'Luxéa', sector: 'industrie', stage: 'multi', jobs: 60, desc: 'Maison de luxe et de cosmétiques, présente dans le monde entier.', reg: { capitale: 0.5, ouest: 0.2, littoral: 0.3 }, world: 1 },
-    { id: 'agrimonde', name: 'Agrimonde', sector: 'agriculture', stage: 'multi', jobs: 70, desc: 'Géant de l’agroalimentaire : laiterie, céréales, vins.', reg: { vallee: 0.4, ouest: 0.35, nord: 0.25 }, policies: { agriculture: 0.4 }, world: 1 },
+    { id: 'hexabank', fil: 'place', name: 'Banque Hexagone', sector: 'finance', stage: 'champion', jobs: 80, state: 'etat_banque', desc: 'Première banque du pays, très exposée à la dette publique.', reg: { capitale: 0.6, ouest: 0.2, sud: 0.2 }, debt: 1 },
+    { id: 'luxea', fil: 'luxe', name: 'Luxéa', sector: 'industrie', stage: 'multi', jobs: 60, desc: 'Maison de luxe et de cosmétiques, présente dans le monde entier.', reg: { capitale: 0.5, ouest: 0.2, littoral: 0.3 }, world: 1 },
+    { id: 'agrimonde', fil: 'agrofood', name: 'Agrimonde', sector: 'agriculture', stage: 'multi', jobs: 70, desc: 'Géant de l’agroalimentaire : laiterie, céréales, vins.', reg: { vallee: 0.4, ouest: 0.35, nord: 0.25 }, policies: { agriculture: 0.4 }, world: 1 },
     { id: 'numeris', young: true, name: 'Numéris', sector: 'numerique', stage: 'eti', jobs: 30, desc: 'Pépite du logiciel et de l’intelligence artificielle, convoitée à l’étranger.', reg: { capitale: 0.7, sud: 0.3 }, policies: { tech: 0.6, startups: 0.4 }, rachat: 'rachat_numeris' },
-    { id: 'forges', name: 'Forges de l’Est', sector: 'industrie', stage: 'eti', jobs: 14, desc: 'Aciers spéciaux et pièces forgées, grosse consommatrice d’énergie.', reg: { est: 0.7, nord: 0.3 }, energy: 1 },
-    { id: 'pharmavie', name: 'Pharmavie', sector: 'pharma', stage: 'eti', jobs: 12, desc: 'Laboratoire de médicaments génériques et de vaccins.', reg: { capitale: 0.4, est: 0.3, sud: 0.3 }, policies: { pharma: 0.6 } },
+    { id: 'forges', fil: 'industrie', name: 'Forges de l’Est', sector: 'industrie', stage: 'eti', jobs: 14, desc: 'Aciers spéciaux et pièces forgées, grosse consommatrice d’énergie.', reg: { est: 0.7, nord: 0.3 }, energy: 1 },
+    { id: 'pharmavie', fil: 'pharma', name: 'Pharmavie', sector: 'pharma', stage: 'eti', jobs: 12, desc: 'Laboratoire de médicaments génériques et de vaccins.', reg: { capitale: 0.4, est: 0.3, sud: 0.3 }, policies: { pharma: 0.6 } },
     { id: 'batir', name: 'Bâtir Ensemble', sector: 'btp', stage: 'eti', jobs: 25, desc: 'Groupe de construction et de travaux publics.', reg: { capitale: 0.3, sud: 0.25, ouest: 0.25, littoral: 0.2 }, policies: { infrastructures: 0.5, logement_social: 0.4 } },
-    { id: 'helios', name: 'Hélios Batteries', sector: 'automobile', stage: 'startup', jobs: 1.2, desc: 'Jeune pousse des batteries pour voitures électriques.', reg: { nord: 0.7, est: 0.3 }, policies: { automobile: 0.4 }, levers: { gigafactories: 0.04 } },
-    { id: 'quantix', name: 'Quantix', sector: 'numerique', stage: 'startup', jobs: 0.4, desc: 'Calcul quantique et intelligence artificielle.', reg: { capitale: 0.8, sud: 0.2 }, policies: { recherche: 0.6, tech: 0.3 } },
-    { id: 'bionova', name: 'BioNova', sector: 'pharma', stage: 'startup', jobs: 0.3, desc: 'Biotechnologies contre les cancers.', reg: { capitale: 0.5, sud: 0.5 }, policies: { recherche: 0.5, pharma: 0.4 }, levers: { biotech: 0.08 } },
-    { id: 'atlcloud', name: 'Atlantica Cloud', sector: 'numerique', stage: 'foreign', origin: 'atlantique', jobs: 8, desc: 'Centres de données d’un géant américain du numérique.', reg: { capitale: 0.6, nord: 0.4 } },
-    { id: 'dragon', name: 'Dragon Motors', sector: 'automobile', stage: 'foreign', origin: 'orient', jobs: 6, desc: 'Usine de voitures électriques d’un constructeur chinois.', reg: { nord: 0.6, est: 0.4 } },
-    { id: 'rhein', name: 'Rheinchemie', sector: 'industrie', stage: 'foreign', origin: 'union', jobs: 10, desc: 'Sites chimiques d’un groupe de l’Union européenne.', reg: { est: 0.6, vallee: 0.4 }, energy: 0.8 }
+    { id: 'helios', fil: 'batteries', name: 'Hélios Batteries', sector: 'automobile', stage: 'startup', jobs: 1.2, desc: 'Jeune pousse des batteries pour voitures électriques.', reg: { nord: 0.7, est: 0.3 }, policies: { automobile: 0.4 }, levers: { gigafactories: 0.04 } },
+    { id: 'quantix', fil: 'numerique', name: 'Quantix', sector: 'numerique', stage: 'startup', jobs: 0.4, desc: 'Calcul quantique et intelligence artificielle.', reg: { capitale: 0.8, sud: 0.2 }, policies: { recherche: 0.6, tech: 0.3 } },
+    { id: 'bionova', fil: 'biotech', name: 'BioNova', sector: 'pharma', stage: 'startup', jobs: 0.3, desc: 'Biotechnologies contre les cancers.', reg: { capitale: 0.5, sud: 0.5 }, policies: { recherche: 0.5, pharma: 0.4 }, levers: { biotech: 0.08 } },
+    { id: 'railia', fil: 'ferro', name: 'Railia', sector: 'industrie', stage: 'champion', jobs: 35, desc: 'Trains à grande vitesse, métros et signalisation, vendus dans le monde entier.', reg: { est: 0.4, nord: 0.3, ouest: 0.3 }, policies: { infrastructures: 0.4, transports: 0.3 } },
+    { id: 'arsenal', fil: 'defense', name: 'Arsenal du Nord', sector: 'industrie', stage: 'champion', jobs: 40, desc: 'Blindés, artillerie, munitions et sous-marins.', reg: { nord: 0.3, est: 0.4, ouest: 0.3 }, policies: { defense: 0.6 } },
+    { id: 'orbis', fil: 'spatial', name: 'Orbis', sector: 'aeronautique', stage: 'eti', jobs: 9, desc: 'Lanceurs et satellites de télécommunications.', reg: { sud: 0.7, capitale: 0.3 }, policies: { recherche: 0.3 } },
+    { id: 'robotec', fil: 'robot', name: 'Robotec', sector: 'industrie', stage: 'eti', jobs: 4, desc: 'Robots industriels et machines-outils, convoité par les géants asiatiques.', reg: { est: 0.5, vallee: 0.5 } },
+    { id: 'medica', fil: 'medtech', name: 'Médica Systèmes', sector: 'pharma', stage: 'eti', jobs: 6, desc: 'Imagerie médicale et dispositifs connectés.', reg: { capitale: 0.4, sud: 0.3, ouest: 0.3 }, policies: { hopital: 0.3 } },
+    { id: 'cyberis', fil: 'cyber', young: true, name: 'Cyberis', sector: 'numerique', stage: 'startup', jobs: 0.8, desc: 'Cybersécurité et nuage souverain.', reg: { capitale: 0.6, ouest: 0.4 }, policies: { tech: 0.4 } },
+    { id: 'h2vallee', fil: 'hydrogene', name: 'H2 Vallée', sector: 'energie', stage: 'startup', jobs: 0.6, desc: 'Électrolyseurs et hydrogène vert.', reg: { vallee: 0.6, sud: 0.4 } },
+    { id: 'atlcloud', fil: 'numerique', name: 'Atlantica Cloud', sector: 'numerique', stage: 'foreign', origin: 'atlantique', jobs: 8, desc: 'Centres de données d’un géant américain du numérique.', reg: { capitale: 0.6, nord: 0.4 } },
+    { id: 'dragon', fil: 'automobile', name: 'Dragon Motors', sector: 'automobile', stage: 'foreign', origin: 'orient', jobs: 6, desc: 'Usine de voitures électriques d’un constructeur chinois.', reg: { nord: 0.6, est: 0.4 } },
+    { id: 'rhein', fil: 'industrie', name: 'Rheinchemie', sector: 'industrie', stage: 'foreign', origin: 'union', jobs: 10, desc: 'Sites chimiques d’un groupe de l’Union européenne.', reg: { est: 0.6, vallee: 0.4 }, energy: 0.8 }
   ];
   // pour baptiser les entreprises qui naissent en cours de partie
   const FIRM_NAMES = {
