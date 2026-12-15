@@ -906,7 +906,9 @@
     if (pick) { worst = pick.f; wv = pick.z; }
     if (!worst) return;
     const val = fmtFig(worst, worst.value);
-    const text = FIG_ATTACK[worst.id] ? FIG_ATTACK[worst.id](val) : `${worst.label} : ${val}. Voilà le bilan de ce gouvernement.`;
+    // rien ne s'est dégradé : pas d'attaque sur un chiffre qui s'améliore, l'opposition se rabat sur le procès en immobilisme
+    const GEN = ['Ce gouvernement gère, il ne change rien à la vie des gens.', 'Des chiffres qui flattent, mais personne ne voit la différence en fin de mois.', 'Où est le grand projet pour le pays ? Nous n’en voyons aucun.'];
+    const text = !(wv > 0) ? GEN[s.turn % GEN.length] : FIG_ATTACK[worst.id] ? FIG_ATTACK[worst.id](val) : `${worst.label} : ${val}. Voilà le bilan de ce gouvernement.`;
     const groups = worst.ind ? GROUPS.filter(g => g.w[worst.ind]).map(g => g.id) : (THEME_GROUPS[worst.theme] || ['classeMoyenne']);
     const strength = (s.riposte === s.turn ? 0.4 : 1) * (0.004 + 0.008 * o.credibility) * (wv > 1 ? 1.3 : wv > 0 ? 1 : 0.5);
     groups.forEach(g => { s.moodTemp[g] = (s.moodTemp[g] || 0) - strength; });
