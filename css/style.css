@@ -2888,3 +2888,15 @@ button.vc-n { cursor: pointer; } button.vc-n:hover { border-color: var(--accent)
 .mer-c small { color: var(--muted); }
 .mer-b { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; } .mer-b i { display: block; height: 100%; background: linear-gradient(90deg, #1c7ed6, #22b8cf); }
 @media (max-width: 720px) { .mer-top { grid-template-columns: 1fr; } .mer-c { grid-template-columns: 1fr 1fr; } .mer-c small { grid-column: 1 / -1; } }
+/* dossiers posés sur le plateau */
+.token.dos .rk-shape { border-radius: 50%; background: conic-gradient(var(--zc) calc(var(--e) * 360deg), color-mix(in srgb, var(--zc) 18%, var(--surface)) 0); }
+.token.dos .rk-in { border-radius: 50%; background: var(--surface); color: var(--zc); box-shadow: inset 0 0 0 2px var(--zc); }
+.token.dos .rk-tag { color: var(--zc); font-weight: 600; }
+.token.dos.alert .rk-shape { animation: dosPulse 2.2s ease-in-out infinite; }
+@keyframes dosPulse { 0%, 100% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--zc) 45%, transparent); } 50% { box-shadow: 0 0 0 3px var(--surface), 0 0 0 8px color-mix(in srgb, var(--bad) 45%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .token.dos.alert .rk-shape { animation: none; } }
+.dos-body { display: grid; gap: 12px; }
+.dos-body .panel { border: 0; box-shadow: none; background: none; padding: 0; margin: 0; }
+.dos-body > .panel:first-child > .panel-head h3 { display: none; }
+.dos-body .tal-grid, .dos-body .cols.even { grid-template-columns: 1fr; }
+.dos-body .tal-c, .dos-body .cols.even > .panel { border: 1px solid var(--line); border-radius: 10px; padding: 12px; }

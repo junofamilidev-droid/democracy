@@ -224,6 +224,33 @@
       <span class="tk-lvl num">${lvl === 0 && p.u[0] === 0 ? 'inactif' : esc(M.fmtPol(p.id, lvl))}</span>
     </button>`;
   }
+  // ------------------------------------------------------------------ les dossiers : des réglages à effet immédiat, posés sur le plateau dans leur domaine
+  const DOS = {
+    fi: { cat: 'fiscalite', name: 'Fiscalité internationale', icon: 'earth', title: 'Les bénéfices qui partent ailleurs', sub: 'Multinationales, paradis fiscaux, taxe sur le numérique, impôt minimum mondial.' },
+    pat: { cat: 'fiscalite', name: 'Patrimoine et héritage', icon: 'piggy', title: 'Ce qui se possède et se transmet', sub: 'Concentration du patrimoine, jeunes propriétaires, héritages.' },
+    eg: { cat: 'economie', name: 'Prix des courses', icon: 'pouvoir_achat' },
+    tal: { cat: 'economie', name: 'Talents', icon: 'recherche', title: 'Les talents qui partent ou arrivent', sub: 'Chercheurs, médecins, ingénieurs.' },
+    mer: { cat: 'securite', name: 'La mer', icon: 'exportations', title: 'La puissance maritime', sub: 'Pêche, marine, éolien en mer, grands fonds, routes maritimes.' }
+  };
+  function dosInfo(id) {
+    if (id === 'fi') { const F = M.fiStats(S); return { v: F.share, val: `${nf0.format(F.share * 100)} % déclarés ailleurs`, alert: F.irr > 0.25, tag: 'dossier' }; }
+    if (id === 'pat') { const P = M.patStats(S); return { v: P.top, val: `${nf0.format(P.top * 100)} % aux 10 % les plus riches`, tag: 'dossier' }; }
+    if (id === 'eg') { const E = M.egStats(S); return { v: E.R.sat.agri, val: E.open ? 'à négocier' : E.last ? `courses ${E.last.food >= 0 ? '+' : '−'}${nf1.format(Math.abs(E.last.food))} %` : 'chaque hiver', alert: !!E.open, tag: E.open ? 'à signer' : 'dossier' }; }
+    if (id === 'tal') { const T = M.talStats(S), c = T.list[0]; return { v: clamp(0.5 + c.net * 10, 0, 1), val: `chercheurs ${c.net >= 0 ? '+' : '−'}${nf1.format(Math.abs(c.net) * 100)} %/an`, alert: !!T.us, tag: T.us ? 'occasion' : 'dossier' }; }
+    if (id === 'mer') { const R = M.merStats(S); return { v: R.score, val: `puissance ${nf0.format(R.score * 100)}/100`, alert: !!(R.red && !R.escort), tag: R.red && !R.escort ? 'mer Rouge' : 'dossier' }; }
+  }
+  function dosTokens(cat) {
+    return Object.entries(DOS).filter(([, d]) => d.cat === cat).map(([id, d]) => { const x = dosInfo(id);
+      return `<button class="token host dos ${x.alert ? 'alert' : ''}" data-action="open-dos" data-id="${id}" style="--e:${clamp(x.v, 0, 1).toFixed(3)}" title="Effet immédiat, sans passer par le Parlement">
+        <span class="rk-shape"><span class="rk-in">${I(d.icon)}</span></span>${x.alert ? `<span class="tk-badge" title="À traiter">${I('alert')}</span>` : ''}
+        <span class="rk-tag">${esc(x.tag)}</span><span class="tk-name">${esc(d.name)}</span><span class="tk-lvl num">${esc(x.val)}</span></button>`; }).join('');
+  }
+  function dosSheet(id) {
+    const d = DOS[id]; if (!d) return '';
+    const body = id === 'fi' ? fiPanel() : id === 'pat' ? patPanel() : id === 'tal' ? entTalents() : id === 'mer' ? viewMer() : '';
+    return `<div class="sheet-head"><span class="sheet-icon">${I(d.icon)}</span><div><div class="label">Dossier · ${esc(D.CATEGORIES.find(c => c.id === d.cat).name)} · effet immédiat</div><h2>${esc(d.title)}</h2><p class="small muted">${esc(d.sub)} Ces réglages relèvent du gouvernement : ils s’appliquent dès la fin du trimestre, sans vote.</p></div></div>
+      <div class="dos-body">${body}</div>`;
+  }
   function guideDone() { try { return localStorage.getItem('mandat-guide') === '1'; } catch (e) { return !!ui.guideDone; } }
   function guideCard() {
     if (guideDone() || ui.guideDone) return '';
@@ -360,7 +387,7 @@
           <div class="figs">${figs.filter(f => f.theme === c.id && f.primary).sort((a, b) => a.primary - b.primary).map(figChip).join('')}</div>
           ${c.id === 'ecologie' && S.phys ? mixBar(true) : ''}
           <button class="zone-more" data-action="open-theme" data-id="${c.id}">${I('gauge')} Tous les chiffres du domaine (${figs.filter(f => f.theme === c.id).length})</button>
-          <div class="tokens">${D.POLICIES.filter(p => p.cat === c.id && !(S.grid && (p.id === 'nucleaire' || p.id === 'renouvelables'))).sort((a, b) => M.LEVERS_OF(b.id).length - M.LEVERS_OF(a.id).length).map(token).join('')}</div>
+          <div class="tokens">${dosTokens(c.id)}${D.POLICIES.filter(p => p.cat === c.id && !(S.grid && (p.id === 'nucleaire' || p.id === 'renouvelables'))).sort((a, b) => M.LEVERS_OF(b.id).length - M.LEVERS_OF(a.id).length).map(token).join('')}</div>
         </section>`;
       }).join('')}</div>
       <p class="hint">${I('info')} Survolez une mesure pour voir les chiffres qu’elle fait bouger (vert : dans le bon sens, rouge : dans le mauvais). Cliquez sur un chiffre pour comprendre ce qui le fait bouger.</p>
@@ -564,7 +591,7 @@
     const kpi = (lab, v, d, tip) => `<div class="kpi" title="${esc(tip || '')}"><div class="label">${lab}</div><div class="v">${v}</div>${d != null ? `<div class="small ${toneOf(d)}">${Math.abs(d) < 1e-9 ? 'comme au départ' : d} </div>` : ''}</div>`;
     const dd = (a, b, f) => Math.abs(a - b) < 1e-6 ? 0 : sign(a - b, f) + ' depuis le début';
     const bs = M.econStats(S).business;
-    const tabs = [['tissu', 'Entreprises'], ['filieres', 'Filières'], ['commerce', 'Commerce extérieur'], ['climat', 'Climat des affaires'], ['ia', 'Course à l’IA'], ['talents', 'Talents']];
+    const tabs = [['tissu', 'Entreprises'], ['filieres', 'Filières'], ['commerce', 'Commerce extérieur'], ['climat', 'Climat des affaires'], ['ia', 'Course à l’IA']];
     return `<div class="page">
       <div class="kpis kpis-8">
         ${kpi('Attractivité', nf0.format(E.attr * 100) + '<small>/100</small>', null, 'Au-dessus de 52, des groupes étrangers s’implantent ; sous 38, ceux qui sont là partent.')}
@@ -577,7 +604,7 @@
         ${kpi('Créations / faillites', nf0.format(bs.creations / 1000) + ' k / ' + nf0.format(bs.failures / 1000) + ' k', null, 'Entreprises créées et en faillite chaque année, dans tout le pays.')}
       </div>
       <div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="ent-tab" data-id="${k}">${l}</button>`).join('')}</div>
-      ${tab === 'tissu' ? entTissu(fs, E) : tab === 'filieres' ? entFilieres() : tab === 'commerce' ? entCommerce() : tab === 'ia' ? entIA() : tab === 'talents' ? entTalents() : entClimat(E, h)}
+      ${tab === 'tissu' ? entTissu(fs, E) : tab === 'filieres' ? entFilieres() : tab === 'commerce' ? entCommerce() : tab === 'ia' ? entIA() : entClimat(E, h)}
     </div>`;
   }
   function entIA() {
@@ -1494,7 +1521,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'eg' ? egSheet() : type === 'opa' ? opaSheet() : type === 'reloc' ? relocSheet() : type === 'flowx' ? flowXSheet(id, ui.sheet.i) : type === 'flow' ? flowSheet(id, ui.sheet.i) : type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'dos' ? dosSheet(id) : type === 'eg' ? egSheet() : type === 'opa' ? opaSheet() : type === 'reloc' ? relocSheet() : type === 'flowx' ? flowXSheet(id, ui.sheet.i) : type === 'flow' ? flowSheet(id, ui.sheet.i) : type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -2038,7 +2065,7 @@
   function viewMer() {
     const R = M.merStats(S), H = R.h, fondsW = ['interdite', 'exploration autorisée', 'exploitation autorisée'][R.fonds];
     const comp = [['Zone économique', Math.min(1, Math.log10(1 + R.zee * 10) / 2), `${nf1.format(R.zee)} million${R.zee >= 2 ? 's' : ''} de km²`], ['Marine nationale', Math.min(1, R.ships / 25), `${nf0.format(R.ships)} grands bâtiments`], ['Éolien en mer', Math.min(1, R.off / 20), `${nf1.format(R.off)} GW installés`], ['Santé des stocks de poissons', R.stock, `${nf0.format(R.stock * 100)} / 100`], ['Routes maritimes', R.red ? (R.escort ? 0.8 : 0.2) : 0.5, R.red ? (R.escort ? 'vous escortez en mer Rouge' : 'mer Rouge fermée') : 'routes ouvertes']];
-    return `<section class="panel mer-hero"><div class="panel-head"><h3>La mer</h3><p>Pêche, marine, éolien en mer, grands fonds et routes maritimes : un domaine de puissance à part entière. Ports principaux : ${esc(R.ports)}.</p></div>
+    return `<section class="panel mer-hero"><div class="panel-head"><h3>La mer</h3><p>Ports principaux : ${esc(R.ports)}.</p></div>
       <div class="mer-top"><div class="mer-score"><small>Puissance maritime</small><b>${nf0.format(R.score * 100)}</b><em>/100</em></div>
         <div class="mer-comp">${comp.map(([n, v, t]) => `<div class="mer-c"><span>${esc(n)}</span><span class="mer-b"><i style="width:${(v * 100).toFixed(0)}%"></i></span><small>${esc(t)}</small></div>`).join('')}</div></div>
       ${R.red ? `<div class="nuance on">${I('alert')}<span><b>Mer Rouge fermée</b> jusqu’à ${esc(M.quarterLabel(R.red.until))} environ : fret plus cher (+${nf2(R.infl * 100)} pt d’inflation), exportations ralenties. ${R.escort ? 'Vos frégates escortent les convois : la crise se résorbe plus vite, votre influence grandit.' : 'Rejoindre l’escorte européenne coûte 0,8 Md€ par an et écourte la crise.'} <button class="btn sm ${R.escort ? '' : 'primary'}" data-action="mer-escort" data-id="${R.escort ? 0 : 1}">${R.escort ? 'Rappeler les frégates' : 'Envoyer des frégates'}</button></span></div>` : ''}</section>
@@ -2091,8 +2118,6 @@
       <section class="panel"><div class="panel-head"><h3>Le budget ligne par ligne</h3><p>Montants annuels au rythme actuel, et ce qui a changé en un an. Ouvrez un domaine pour le détail.</p></div>
         <div class="cols2">${table(fin.lines.spending, -1, 'Dépenses')}${table(fin.lines.revenue, 1, 'Recettes')}</div>
       </section>
-      ${fiPanel()}
-      ${patPanel()}
       ${ssPanel()}
     </div>`;
   }
@@ -3727,11 +3752,11 @@
   }
   function viewMonde() {
     const tab = ui.mondeTab || 'europe';
-    const tabs = [['puissance', 'Rapports de force'], ['europe', 'Union européenne'], ['mer', 'La mer'], ['monde', 'Reste du monde']];
+    const tabs = [['puissance', 'Rapports de force'], ['europe', 'Union européenne'], ['monde', 'Reste du monde']];
     return `<div class="page">
       ${worldNow()}
       <div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="monde-tab" data-id="${k}">${l}</button>`).join('')}</div>
-      ${tab === 'europe' ? viewEurope() : tab === 'puissance' ? viewPower() : tab === 'mer' ? viewMer() : viewWorld()}
+      ${tab === 'europe' ? viewEurope() : tab === 'puissance' ? viewPower() : viewWorld()}
     </div>`;
   }
   function natoBar(g) {
@@ -4765,7 +4790,8 @@
       case 'open-mff': ui.sheet = { type: 'mff' }; break;
       case 'open-opa': ui.sheet = { type: 'opa' }; break;
       case 'open-eg': ui.sheet = { type: 'eg' }; break;
-      case 'go-mer': ui.view = 'monde'; ui.mondeTab = 'mer'; resetMainScroll(); break;
+      case 'go-mer': ui.sheet = { type: 'dos', id: 'mer' }; break;
+      case 'open-dos': ui.sheet = { type: id === 'eg' ? 'eg' : 'dos', id }; break;
       case 'mer-escort': { M.merSet(S, 'escort', +id); toast(+id ? 'Vos frégates rejoignent l’escorte en mer Rouge.' : 'Les frégates rentrent au port.'); save(); break; }
       case 'open-reloc': ui.sheet = { type: 'reloc' }; break;
       case 'opa-go': { const r = M.opaDecide(S, id); if (r.ok) { ui.sheet = null; toast(id === 'autoriser' ? 'Rachat autorisé.' : id === 'bloquer' ? 'Rachat bloqué.' : 'L’État entre au capital.'); save(); } break; }

@@ -3048,7 +3048,7 @@
         if (f.down >= 2) { f.dead = s.turn; news(f, 'bad', 'fait faillite : la jeune pousse n’a pas trouvé ses clients ni ses financements.'); return; }
         const flt = pid_ => (s.pw && s.pw.set && s.pw.set[pid_] ? s.pw.set[pid_].invest : 0);
         if (f.up >= 3 && fin < 0.42 && rand(s) < 0.3 * (1 - 0.8 * (0.6 * flt('atlantique') + 0.2 * flt('orient')) - 0.2 * 0)) { const o = pickWeighted(s, [['atlantique', 0.6 * (1 - 0.9 * flt('atlantique'))], ['orient', 0.2 * (1 - 0.9 * flt('orient'))], ['union', 0.2]]); f.stage = 'foreign'; f.origin = o; f.cd = s.turn; fx(`${f.name} rachetée`, { innovation: -0.006 }, 8);
-          news(f, 'bad', `prometteuse mais à court de financement, elle est rachetée par un géant de ${POW[o].name}.`, true); return; }
+          news(f, 'bad', `prometteuse mais à court de financement, elle est rachetée par ${({ atlantique: 'un géant américain', orient: 'un géant chinois', union: 'un groupe européen', sud: 'un fonds du Golfe' })[o] || 'un groupe étranger'}.`, true); return; }
         if (f.up >= 4 && fin >= 0.42 && f.jobs < 1.5) { f.jobs *= 1.6; f.cd = s.turn; f.up = 0; news(f, 'good', `lève des centaines de millions d’euros et accélère son développement.`); }
         if (f.jobs >= 1.5) { f.stage = 'eti'; f.cd = s.turn; news(f, 'good', 'n’est plus une jeune pousse : elle devient une entreprise en croissance.', true); }
         return;
