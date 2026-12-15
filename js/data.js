@@ -630,7 +630,7 @@
         { label: 'Ne rien faire', hint: 'Colère', fx: { grp: { ouvriers: -0.18, ruraux: -0.22, classeMoyenne: -0.10, precaires: -0.20 }, ind: { economie: -0.02 } } }
       ] },
     { id: 'rachat', title: 'Rachat d’un fleuron', text: 'Un fonds étranger veut racheter le leader national de l’intelligence artificielle.',
-      cond: s => s.ind.competitivite < 0.5 || s.ind.industrie < 0.45,
+      cond: () => false, // remplacé par les offres de rachat des filières (moteur : champTurn)
       options: [
         { label: 'Bloquer le rachat', hint: 'Souveraineté', fx: { grp: { conservateurs: 0.10, ouvriers: 0.05, entrepreneurs: -0.10 }, ind: { innovation: 0.01 } } },
         { label: 'Laisser faire', hint: 'Capitaux frais', fx: { ind: { economie: 0.01, innovation: -0.02 }, grp: { entrepreneurs: 0.08, conservateurs: -0.08 } } }
@@ -1659,11 +1659,11 @@
   const FIRMS = [
     { id: 'voltia', fil: 'nucleaire_ex', name: 'Voltia', sector: 'energie', stage: 'champion', jobs: 160, state: 'etat_energie', desc: 'Électricien historique, parc nucléaire et barrages.', reg: { est: 0.25, vallee: 0.25, nord: 0.15, capitale: 0.15, montagnes: 0.2 }, policies: { nucleaire: 0.6, renouvelables: 0.2 } },
     { id: 'mecanor', fil: 'automobile', name: 'Mécanor', sector: 'automobile', stage: 'champion', jobs: 120, desc: 'Constructeur automobile, usines dans le Nord et l’Est.', reg: { nord: 0.45, est: 0.4, ouest: 0.15 }, policies: { automobile: 0.6 }, energy: 0.6, levers: { gigafactories: 0.03, bonus_ve: 0.0002 } },
-    { id: 'aerostral', name: 'Aérostral', sector: 'aeronautique', stage: 'champion', jobs: 100, desc: 'Avionneur et motoriste, cœur de l’industrie aéronautique.', reg: { sud: 0.6, capitale: 0.2, ouest: 0.2 }, policies: { recherche: 0.4, defense: 0.3 }, rachat: 'rachat_aerostral' },
+    { id: 'aerostral', name: 'Aérostral', sector: 'aeronautique', stage: 'champion', jobs: 100, desc: 'Avionneur et motoriste, cœur de l’industrie aéronautique.', reg: { sud: 0.6, capitale: 0.2, ouest: 0.2 }, policies: { recherche: 0.4, defense: 0.3 }, bidder: 'chine' },
     { id: 'hexabank', fil: 'place', name: 'Banque Hexagone', sector: 'finance', stage: 'champion', jobs: 80, state: 'etat_banque', desc: 'Première banque du pays, très exposée à la dette publique.', reg: { capitale: 0.6, ouest: 0.2, sud: 0.2 }, debt: 1 },
     { id: 'luxea', fil: 'luxe', name: 'Luxéa', sector: 'industrie', stage: 'multi', jobs: 60, desc: 'Maison de luxe et de cosmétiques, présente dans le monde entier.', reg: { capitale: 0.5, ouest: 0.2, littoral: 0.3 }, world: 1 },
     { id: 'agrimonde', fil: 'agrofood', name: 'Agrimonde', sector: 'agriculture', stage: 'multi', jobs: 70, desc: 'Géant de l’agroalimentaire : laiterie, céréales, vins.', reg: { vallee: 0.4, ouest: 0.35, nord: 0.25 }, policies: { agriculture: 0.4 }, world: 1 },
-    { id: 'numeris', young: true, name: 'Numéris', sector: 'numerique', stage: 'eti', jobs: 30, desc: 'Pépite du logiciel et de l’intelligence artificielle, convoitée à l’étranger.', reg: { capitale: 0.7, sud: 0.3 }, policies: { tech: 0.6, startups: 0.4 }, rachat: 'rachat_numeris' },
+    { id: 'numeris', young: true, name: 'Numéris', sector: 'numerique', stage: 'eti', jobs: 30, desc: 'Pépite du logiciel et de l’intelligence artificielle, convoitée à l’étranger.', reg: { capitale: 0.7, sud: 0.3 }, policies: { tech: 0.6, startups: 0.4 }, bidder: 'usa' },
     { id: 'forges', fil: 'industrie', name: 'Forges de l’Est', sector: 'industrie', stage: 'eti', jobs: 14, desc: 'Aciers spéciaux et pièces forgées, grosse consommatrice d’énergie.', reg: { est: 0.7, nord: 0.3 }, energy: 1 },
     { id: 'pharmavie', fil: 'pharma', name: 'Pharmavie', sector: 'pharma', stage: 'eti', jobs: 12, desc: 'Laboratoire de médicaments génériques et de vaccins.', reg: { capitale: 0.4, est: 0.3, sud: 0.3 }, policies: { pharma: 0.6 } },
     { id: 'batir', name: 'Bâtir Ensemble', sector: 'btp', stage: 'eti', jobs: 25, desc: 'Groupe de construction et de travaux publics.', reg: { capitale: 0.3, sud: 0.25, ouest: 0.25, littoral: 0.2 }, policies: { infrastructures: 0.5, logement_social: 0.4 } },

@@ -3052,7 +3052,6 @@
         if (f.up >= 4 && rand(s) < 0.4) { f.jobs *= 1.3; f.cd = s.turn; f.up = 0; firmRegion(s, f, 0.015); news(f, 'good', `agrandit ses sites et embauche (${regs[0]}).`); }
         return;
       }
-      if (f.rachat && f.h < 0.45 && !f.owner && !s.dilemma && rand(s) < 0.2) { s.dilemma = f.rachat; report.dilemma = s.dilemma; f.cd = s.turn; return; }
       if (f.stage === 'eti') {
         if (f.down >= 4) { f.dead = s.turn; fx(`Faillite de ${f.name}`, { emploi: -0.003, [SEC_IND[f.sector] || 'economie']: -0.01 }, 8); firmRegion(s, f, -0.02); news(f, 'bad', `fait faillite : ${nfmt(f.jobs)} emplois disparaissent.`, true); return; }
         if (f.jobs >= 20 && f.up >= 4) { f.stage = 'champion'; f.cd = s.turn; f.up = 0; news(f, 'good', 'devient un champion national : un leader dans sa filière, qui exporte et entraîne ses sous-traitants.', true); return; }
@@ -3060,13 +3059,13 @@
       if (f.stage === 'champion' && f.up >= 6 && f.h > 0.7 && rand(s) < 0.4) { f.stage = 'multi'; f.cd = s.turn; f.up = 0; fx(`${f.name} à la conquête du monde`, { exportations: 0.01 }, 12);
         news(f, 'good', 'part à la conquête du monde : implantations à l’étranger, exportations en hausse, mais une partie des futurs emplois sera créée hors du pays.', true); return; }
       if ((big || f.stage === 'eti') && f.h < 0.33 && !stateOwned) { f.ev = { kind: 'plan_social', since: s.turn, until: s.turn + 4 }; firmRegion(s, f, -0.015);
-        news(f, 'bad', `annonce un plan social dans ${regs.slice(0, 2).join(' et ')}. Il reste un an pour redresser sa situation.`, true); return; }
+        news(f, 'bad', `annonce un plan social (${regs.slice(0, 2).join(', ')}). Il reste un an pour redresser sa situation.`, true); return; }
       if (big && f.h < 0.48 && !stateOwned && pe(s, 'impot_societes') + (f.energy ? 4 * (s.macro.energy || 0) : 0) + (f.stage === 'multi' ? 0.05 : 0) > 0.08 && rand(s) < 0.25) { f.ev = { kind: 'delocalisation', since: s.turn, until: s.turn + 4 };
         news(f, 'bad', 'menace de délocaliser une partie de sa production, en dénonçant la fiscalité et le coût de l’énergie. Décision dans un an.', true); return; }
       if (f.stage === 'multi' && f.h > 0.62 && attr > 0.58 && (pe(s, 'protectionnisme') > 0.05 || (s.levEff.made_in || 0) > 0.3) && rand(s) < 0.15) { f.cd = s.turn; f.jobs *= 1.1; firmRegion(s, f, 0.025); fx(`${f.name} relocalise`, { industrie: 0.01, emploi: 0.002 }, 8);
         news(f, 'good', `rapatrie une partie de sa production dans le pays (${regs[0]}) : le pays est redevenu attractif et ses marchés sont mieux protégés.`, true); return; }
       if (big && f.h > 0.72 && rand(s) < 0.3) { f.cd = s.turn; fx(`${f.name} : contrats géants`, { [SEC_IND[f.sector] || 'economie']: 0.02, exportations: 0.01 }, 6); firmRegion(s, f, 0.03);
-        news(f, 'good', `décroche des contrats géants et embauche en ${regs.slice(0, 2).join(' et ')}.`, true); }
+        news(f, 'good', `décroche des contrats géants et embauche (${regs.slice(0, 2).join(', ')}).`, true); }
     });
     // naissances : jeunes pousses selon le financement et le dynamisme des entreprises
     const alive = s.firms.filter(f => !f.dead);
@@ -3260,7 +3259,7 @@
     const C = pickWeighted(s, BIG_CRISES.map(c => [c, c.w(s)]));
     C.apply(s, k);
     s.bigNext = s.turn + 12 + Math.floor(rand(s) * 7); s.bigWarn = false; s.bigLast = { id: C.id, turn: s.turn };
-    log(s, 'crise', `${C.title} : ${C.text}`);
+    log(s, 'crise', `${C.title} : ${lcw(C.text)}`);
     memo(s, report, { from: 'economie', office: 'Cellule interministérielle de crise', level: 'urgent', subject: C.title, lines: [C.text, k > 1.2 ? 'Le monde est plus instable qu’au début de votre mandat : le choc est plus violent.' : 'Le choc touchera l’activité, l’emploi et les comptes publics dans les trimestres qui viennent.', 'Le pays attend de l’exécutif qu’il protège les plus exposés sans perdre le contrôle des finances.'], figs: [['Intensité du choc', k > 1.4 ? 'très forte' : k > 1.15 ? 'forte' : 'sérieuse', 'bad']], recs: [{ label: 'Mesures de crise', action: 'view', id: 'plateau', why: 'Plan d’urgence, union nationale, mesures exceptionnelles.' }] });
     (report.events = report.events || []).push({ kind: 'big_' + C.id, title: C.title, text: C.text + (k > 1.2 ? ' Le monde est plus instable qu’au début de votre mandat : le choc est plus violent.' : ''), cost: 0 });
   }
@@ -4390,7 +4389,7 @@
     const done = [];
     C.items.forEach(id => {
       const A = ARBM[id], v = C.set[id] || 0; s.arbUsed[id] = s.turn;
-      if (v <= 0) { done.push({ id, title: A.title, v: 0, text: A.none }); if (!s.forecast) log(s, 'info', `Conseil des ministres · ${A.title} : ${A.none}`); return; }
+      if (v <= 0) { done.push({ id, title: A.title, v: 0, text: A.none }); if (!s.forecast) log(s, 'info', `Conseil des ministres · ${A.title} : ${lcw(A.none)}`); return; }
       const o = A.fx(s, v);
       tfxAdd(s, A.title, o, o.dur);
       Object.entries(o.rel || {}).forEach(([p, w]) => { if (s.rel && s.rel[p] != null) s.rel[p] = clamp(s.rel[p] + w, 0, 1); });
@@ -4820,15 +4819,18 @@
       f.ctr = s.turn; f.h = clamp(f.h + 0.06, 0, 0.98); f.jobs *= 1.03; if (a) a.trust = clamp(a.trust + 0.02, 0, 1);
       tfxAdd(s, `${f.name} : ${what}`, { fx: { exportations: 0.0025 * v, emploi: 0.0004 * v, [SEC_IND[f.sector] || 'economie']: 0.002 * v } }, 8);
       if (FILM[f.fil] && FILM[f.fil].fresh) s.fil.size[f.fil] = clamp(s.fil.size[f.fil] * (1 + 0.006 * v), 0.4, 12);
-      const t = `remporte ${what} : ${nfd(v)} Md€ de commandes, des emplois dans ${regNames(f)[0]}.`;
+      const t = `remporte ${what} : ${nfd(v)} Md€ de commandes et des emplois à la clé (${regNames(f)[0]}).`;
       s.firmNews.unshift({ turn: s.turn, id: f.id, name: f.name, tone: 'good', text: t }); s.firmNews = s.firmNews.slice(0, 16); log(s, 'bonus', `${f.name} ${t}`); ev('firm_good', f.name, t);
     });
     // une offre de rachat : à vous de l'autoriser ou de la bloquer
     if (s.opa && s.turn >= s.opa.until) opaDecide(s, 'autoriser', true);
     if (s.opa || s.turn < 2) return;
     const cand = s.firms.filter(f => !f.dead && f.fil && ['startup', 'eti', 'champion'].includes(f.stage) && !f.owner && !(f.state && s.levEff[f.state] >= 50) && s.turn - (f.opaT || -99) > 12);
-    if (!cand.length || sideRand(s, 970) > 0.06) return;
-    const f = cand[Math.floor(sideRand(s, 971) * cand.length)], by = Object.keys(BIDDERS).filter(b => BIDDERS[b].includes(f.fil));
+    // plus d'offres quand vos entreprises perdent en compétitivité : elles deviennent des proies
+    if (!cand.length || sideRand(s, 970) > 0.06 * (1 + 4 * Math.max(0, 0.5 - (s.ind.competitivite ?? 0.5)))) return;
+    const wts = cand.map(f => Math.max(0.05, 1.3 - f.h) * (f.stage === 'champion' ? 1.5 : 1) * (f.bidder ? 1.5 : 1)), tw = wts.reduce((a, v) => a + v, 0);
+    let rr = sideRand(s, 971) * tw; const f = cand[Math.max(0, wts.findIndex(w => (rr -= w) <= 0))];
+    const by = f.bidder ? [f.bidder] : Object.keys(BIDDERS).filter(b => BIDDERS[b].includes(f.fil));
     if (!by.length) return;
     const b = by[Math.floor(sideRand(s, 972) * by.length)], filt = s.pw && s.pw.set && s.pw.set[BID_PID[b]] ? s.pw.set[BID_PID[b]].invest : 0;
     if (sideRand(s, 973) < 0.7 * filt) return;
@@ -5240,7 +5242,7 @@
       if (s.strikeCd[m.id] !== undefined && s.turn - s.strikeCd[m.id] < 6) return;
       if (t > 0.5 && rand(s) < (t - 0.5) * 0.7) {
         s.strikes[m.id] = { q: 0, int: clamp(t, 0.5, 1.2), hold: false };
-        log(s, 'crise', `${m.title} : ${m.text}`);
+        log(s, 'crise', `${m.title} : ${lcw(m.text)}`);
         (report.events = report.events || []).push({ kind: 'mvt_' + m.id, title: m.title, text: m.text, cost: 0 }); markFamily(s, 'mvt_' + m.id);
         if (!s.dilemma) { s.dilemma = 'mvt_' + m.id; report.dilemma = s.dilemma; }
         else (s.strikeQueue = s.strikeQueue || []).push(m.id);
@@ -6954,7 +6956,7 @@
     if (mode === 'optout') s.rel.union = clamp(s.rel.union - 0.04, 0, 1);
     if (mode === 'amend') s.rel.union = clamp(s.rel.union + 0.01, 0, 1);
     const why = (adopted ? 'adoptée' : !council ? 'rejetée par le Conseil' : 'rejetée par le Parlement européen') + (mode === 'amend' ? ' (version allégée que vous avez proposée)' : mode === 'optout' ? ' (avec une dérogation pour votre pays)' : '');
-    log(s, adopted ? 'vote-ok' : 'vote-ko', `Conseil de l’Union : « ${P.name} » ${why} (${Math.round(pop / tot * 100)} % de la population, ${st} États sur 27). Votes : ${votes.join(', ')}.`);
+    log(s, adopted ? 'vote-ok' : 'vote-ko', `Conseil de l’Union : la proposition « ${P.name} » est ${why} (${Math.round(pop / tot * 100)} % de la population, ${st} États sur 27). Votes : ${votes.join(', ')}.`);
     s.euCouncil = null;
     s.mood = moods(s).m; s.poll = poll(s).value;
     return { ok: true, adopted, council, parl, share: pop / tot, states: st, name: P.name, prob: f.total, stance, mode, epShare: parl ? Math.max(0.505, epShare) : council ? Math.min(0.495, epShare) : epShare, rows: f.rows.map(r => ({ id: r.id, name: r.name, pop: r.pop / tot, states: r.states, v: r.v, me: !!r.me, pact: !!r.pactNow })) };
@@ -7504,7 +7506,7 @@
     { id: 'ventes_elec', theme: 'ecologie', label: 'Électricité vendue aux voisins', unit: ' Md€/an', dec: 1, good: 1, value: s => elecFlows(s).revenue, base: 0, parts: s => [], levers: ['nucleaire', 'renouvelables'] },
     // État et institutions
     { id: 'confiance', theme: 'institutions', primary: 1, ind: 'confiance', a: 40, b: 100, label: 'Confiance dans les institutions', unit: ' %', dec: 0, good: 1, levers: ['anticorruption', 'participation'] },
-    { id: 'libertes', theme: 'institutions', primary: 2, ind: 'libertes', a: 60, b: 100, label: 'Indice des libertés', unit: ' /100', dec: 0, good: 1, levers: ['surveillance'] },
+    { id: 'libertes', theme: 'institutions', primary: 2, ind: 'libertes', a: 60, b: 100, label: 'Indice des libertés', unit: '/100', dec: 0, good: 1, levers: ['surveillance'] },
     { id: 'cohesion', theme: 'institutions', primary: 3, ind: 'cohesion', a: 50, b: 100, label: 'Sentiment d’appartenance', unit: ' %', dec: 0, good: 1, levers: ['integration'] },
     { ks: 'services.fonction_publique', theme: 'institutions', primary: 4, label: 'État de l’administration' },
     { ks: 'secteurs.absorption', theme: 'institutions' }
@@ -7516,6 +7518,10 @@
     if (def && def.ind && def.b) return Math.max(Math.abs(def.b) * 0.015, Math.pow(10, -(f.dec || 0)));
     return Math.max(Math.abs(f.value) * 0.03, Math.pow(10, -(f.dec || 0)));
   }
+  // deux chiffres qui s'affichent pareil : une décimale de plus pour voir l'écart
+  // après deux-points, en français, pas de majuscule, sauf pour un nom propre
+  const lcw = t => /^(Le|La|Les|L’|Un|Une|Des|Du|Rien|Pas|Aucun|Aucune|Écoles|Ce|Cette|Ces|Vos|Votre|Nos|Notre|Plus|Moins|Tout|Toutes|Tous)\b/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t;
+  function fmtGap(g, a, b) { let G = g; for (let k = 0; k < 2 && fmtFig(G, a) === fmtFig(G, b); k++) G = { ...G, dec: (G.dec || 0) + 1 }; return `${fmtFig(G, a)} au lieu de ${fmtFig(G, b)}`; }
   const NO_GOAL = ['inflation', 'balance', 'taux', 'prelevements'];
   // feuille de route : chaque ministre reçoit deux objectifs chiffrés pour l'année
   function assignGoals(s, cat, m) {
@@ -7535,7 +7541,7 @@
       m.loyalty = clamp(m.loyalty + 0.05 * met - 0.03 * (n - met), 0, 1);
       const mi = MINISTRIES.find(x => x.id === cat).name;
       if (met === n) { s.capital = clamp(s.capital + 2, 0, CAP_MAX); m.comp = clamp(m.comp + 0.02, 0, 1); log(s, 'bonus', `${m.name} (${mi}) tient sa feuille de route : ${m.goals.map(g => `${g.label.toLowerCase()} ${fmtFig(g, g.final)}`).join(', ')}.`); }
-      else if (met === 0) { s.ind.confiance = clamp(s.ind.confiance - 0.005, 0, 1); log(s, 'crise', `${m.name} (${mi}) manque ses objectifs : ${m.goals.map(g => `${g.label.toLowerCase()} ${fmtFig(g, g.final)} au lieu de ${fmtFig(g, g.target)}`).join(', ')}.`); }
+      else if (met === 0) { s.ind.confiance = clamp(s.ind.confiance - 0.005, 0, 1); log(s, 'crise', `${m.name} (${mi}) manque ses objectifs : ${m.goals.map(g => `${g.label.toLowerCase()} ${fmtGap(g, g.final, g.target)}`).join(', ')}.`); }
       (report.ministers = report.ministers || []).push({ cat, name: m.name, met, of: n });
       assignGoals(s, cat, m);
     });
