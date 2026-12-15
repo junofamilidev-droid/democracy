@@ -305,6 +305,8 @@
     const dec = [];
     { const C = M.councilStats(S); if (C) { const n = C.items.filter(x => x.v > 0).length; dec.push({ action: 'open-council', id: '', icon: 'cabinet', tone: S.council && !S.council.seen ? 'new' : '', title: `Conseil des ministres : ${C.items.length} arbitrage${C.items.length > 1 ? 's' : ''}`, sub: n ? `${n} réglé${n > 1 ? 's' : ''} · ${C.items.map(x => x.title.toLowerCase()).join(', ')}` : C.items.map(x => x.title).join(' · ') }); } }
     { const F = M.mffStats(S); if (F && F.state === 'open') dec.push({ action: 'open-mff', id: '', icon: 'budget', tone: 'warn', title: 'Budget européen 2028-2034', sub: `Conseil européen ${M.quarterLabel(F.next)} · votre solde ${mdS(F.P.dealM.net)} par an · accord ${Math.round(F.P.p * 100)} %` }); }
+    { const E = M.egStats(S); if (E.open) dec.push({ action: 'open-eg', id: '', icon: 'agriculture', tone: 'warn', title: 'Négociations commerciales : le prix des courses', sub: `revenu agricole ${E.R.farm >= 0 ? '+' : '−'}${nf1.format(Math.abs(E.R.farm))} % · courses ${E.R.food >= 0 ? '+' : '−'}${nf1.format(Math.abs(E.R.food))} % · signature en fin de trimestre` }); }
+    { const R = M.merStats(S); if (R.red && !R.escort) dec.push({ action: 'go-mer', id: '', icon: 'globe', tone: 'warn', title: 'Mer Rouge fermée : envoyer des frégates ?', sub: 'fret plus cher, exportations ralenties' }); }
     { const O = M.opaStats(S); if (O) dec.push({ action: 'open-opa', id: '', icon: 'entreprises', tone: 'warn', title: `Offre de rachat sur ${O.firm.name}`, sub: `${O.who[0]} · ${nf1.format(O.price)} Md€ · ${O.left > 1 ? 'réponse avant ' + M.quarterLabel(O.until) : 'réponse ce trimestre'}` }); }
     { const P = M.pairStats(S); if (P.reloc) dec.push({ action: 'open-reloc', id: '', icon: 'industrie', tone: 'new', title: `Une usine quitte la Chine`, sub: `${P.reloc.what} · ${nf1.format(P.reloc.jobs)} 000 emplois · ${P.reloc.rival} sur les rangs` }); }
     { const U = M.summitStats(S); if (U) dec.push({ action: 'open-summit', id: '', icon: 'globe', title: `${U.S.name} à ${U.place}`, sub: `fin du trimestre · chances d’un communiqué favorable ${Math.round(U.P.p * 100)} %` }); }
@@ -562,7 +564,7 @@
     const kpi = (lab, v, d, tip) => `<div class="kpi" title="${esc(tip || '')}"><div class="label">${lab}</div><div class="v">${v}</div>${d != null ? `<div class="small ${toneOf(d)}">${Math.abs(d) < 1e-9 ? 'comme au départ' : d} </div>` : ''}</div>`;
     const dd = (a, b, f) => Math.abs(a - b) < 1e-6 ? 0 : sign(a - b, f) + ' depuis le début';
     const bs = M.econStats(S).business;
-    const tabs = [['tissu', 'Entreprises'], ['filieres', 'Filières'], ['commerce', 'Commerce extérieur'], ['climat', 'Climat des affaires'], ['ia', 'Course à l’IA']];
+    const tabs = [['tissu', 'Entreprises'], ['filieres', 'Filières'], ['commerce', 'Commerce extérieur'], ['climat', 'Climat des affaires'], ['ia', 'Course à l’IA'], ['talents', 'Talents']];
     return `<div class="page">
       <div class="kpis kpis-8">
         ${kpi('Attractivité', nf0.format(E.attr * 100) + '<small>/100</small>', null, 'Au-dessus de 52, des groupes étrangers s’implantent ; sous 38, ceux qui sont là partent.')}
@@ -575,7 +577,7 @@
         ${kpi('Créations / faillites', nf0.format(bs.creations / 1000) + ' k / ' + nf0.format(bs.failures / 1000) + ' k', null, 'Entreprises créées et en faillite chaque année, dans tout le pays.')}
       </div>
       <div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="ent-tab" data-id="${k}">${l}</button>`).join('')}</div>
-      ${tab === 'tissu' ? entTissu(fs, E) : tab === 'filieres' ? entFilieres() : tab === 'commerce' ? entCommerce() : tab === 'ia' ? entIA() : entClimat(E, h)}
+      ${tab === 'tissu' ? entTissu(fs, E) : tab === 'filieres' ? entFilieres() : tab === 'commerce' ? entCommerce() : tab === 'ia' ? entIA() : tab === 'talents' ? entTalents() : entClimat(E, h)}
     </div>`;
   }
   function entIA() {
@@ -1492,7 +1494,7 @@
   function sheet() {
     if (!ui.sheet) return '';
     const { type, id } = ui.sheet;
-    const body = type === 'opa' ? opaSheet() : type === 'reloc' ? relocSheet() : type === 'flowx' ? flowXSheet(id, ui.sheet.i) : type === 'flow' ? flowSheet(id, ui.sheet.i) : type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
+    const body = type === 'eg' ? egSheet() : type === 'opa' ? opaSheet() : type === 'reloc' ? relocSheet() : type === 'flowx' ? flowXSheet(id, ui.sheet.i) : type === 'flow' ? flowSheet(id, ui.sheet.i) : type === 'epg' ? epgSheet(id) : type === 'actor' ? actorSheet(id) : type === 'pwme' ? pwMeSheet() : type === 'mff' ? mffSheet() : type === 'hh' ? hhSheet(id) : type === 'council' ? councilSheet() : type === 'summit' ? summitSheet() : type === 'cal' ? calSheet() : type === 'fil' ? filSheet(id) : type === 'trend' ? trendSheet(id) : type === 'eutext' ? euTextSheet(id) : type === 'theme' ? themeSheet(id) : type === 'fig' ? figSheet(id) : (type === 'ind' && FIG_BY_IND[id]) ? figSheet(FIG_BY_IND[id]) : type === 'stat' ? statSheet(id) : type === 'eco' ? ecoSheet(id) : type === 'crisis' ? crisisSheet() : type === 'future' ? futureSheet(id) : type === 'congress' ? congressSheet() : type === 'reg' ? regionSheet(id) : type === 'concerns' ? concernsSheet() : type === 'firm' ? firmSheet(id) : type === 'actor' ? actorSheet(id) : type === 'dessein' ? desseinSheet() : type === 'sector' ? sectorSheet(id) : type === 'policy' ? policySheet(id) : type === 'ind' ? indSheet(id) : type === 'grp' ? grpSheet(id) : type === 'sit' ? sitSheet(id) : reshuffleSheet(id);
     return `<div class="sheet-bg" data-action="close-sheet"></div>
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Fiche"><button class="sheet-close" data-action="close-sheet" aria-label="Fermer">${I('close')}</button>${body}</div>`;
   }
@@ -1968,6 +1970,90 @@
       </div>
       <p class="small muted">La croissance et l’inflation gonflent à la fois les recettes et les dépenses ; leur effet net est isolé sur la première ligne. Le détail de vos mesures est juste en dessous.</p></section>`;
   }
+  // ------------------------------------------------------------------ H4 · fiscalité internationale
+  function fiPanel() {
+    const F = M.fiStats(S), mx = Math.max(F.rate, ...F.nbs.map(n => n.r), 0.3);
+    const bar = (name, r, cls) => `<div class="fi-r ${cls || ''}"><span>${esc(name)}</span><span class="fi-t"><i style="width:${(r / mx * 100).toFixed(1)}%"></i></span><b class="num">${nf1.format(r * 100)} %</b></div>`;
+    const usW = F.irr > 0.6 ? 'furieux' : F.irr > 0.25 ? 'mécontent' : F.irr > 0.02 ? 'agacé' : 'indifférent';
+    return `<section class="panel fi"><div class="panel-head"><h3>Fiscalité internationale</h3><p>Les multinationales déclarent leurs bénéfices là où l’impôt est bas. Plus votre taux s’écarte de celui des voisins et des paradis fiscaux, plus la base fond. L’impôt minimum mondial de 15 % limite la fuite, mais Washington en a exempté ses groupes.</p></div>
+      <div class="fi-grid">
+        <div><div class="label">Impôt sur les sociétés : vous, vos voisins, les paradis</div>
+          ${bar('Vous', F.rate, 'me')}${F.nbs.map(n => bar(n.name, n.r)).join('')}<div class="fi-sep"></div>${F.havens.map(h => bar(h.name, h.r, 'hav')).join('')}
+          <p class="small muted">Taux effectif payé par les grands groupes. Avec l’impôt minimum appliqué à tous, aucun ne descend sous 15 %.</p></div>
+        <div class="fi-side">
+          <div class="facts"><div><span class="label">Bénéfices déclarés ailleurs</span><b class="${F.share > F.share0 + 0.005 ? 'bad' : F.share < F.share0 - 0.005 ? 'good' : ''}">${nf0.format(F.share * 100)} %</b><small>${nf0.format(F.share0 * 100)} % au début du mandat</small></div>
+            <div><span class="label">Impôt perdu</span><b class="bad">${mdf(F.lost)}</b><small>par an · l’impôt encaissé : ${mdf(F.is)}</small></div></div>
+          ${sl('Taxe sur les géants du numérique', F.dst, { k: 'fi', f: 'dst', fmt: 'dst', min: 0, max: 8, step: 0.5, ends: ['aucune', '8 % du chiffre d’affaires'], hint: `Rapporte ${mdf(F.money.dst)} par an. Washington y voit une attaque contre ses entreprises.` })}
+          ${sl('Lutte contre l’optimisation fiscale', F.anti, { k: 'fi', f: 'anti', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['moyens actuels', 'contrôles massifs'], hint: `Divise jusqu’à par deux la fuite des bénéfices · coût ${F.money.anti > 0.05 ? mdf(F.money.anti) + '/an' : 'nul'}` })}
+          <label class="fi-tg"><input type="checkbox" data-action="fi-us" ${F.us ? 'checked' : ''}><span><b>Appliquer l’impôt minimum aux groupes américains</b><small>Malgré l’exemption négociée par Washington : ${mdf(1.6 * S.gdp / 2600)} de plus par an, mais une vraie irritation américaine.</small></span></label>
+          <div class="fi-us ${F.irr > 0.25 ? 'bad' : F.irr > 0.02 ? 'warn' : ''}">${I('globe')}<span>Washington est <b>${usW}</b>${F.usEsc != null ? ` · escalade au cran ${F.usEsc}` : ''}. Au-delà, il prépare des surtaxes sur votre luxe, vos vins et vos avions. <button class="link" data-action="open-actor" data-id="usa">Voir la relation</button></span></div>
+        </div></div></section>`;
+  }
+  // ------------------------------------------------------------------ H5 · patrimoine et héritage
+  function patPanel() {
+    const P = M.patStats(S), H = P.h, k = v => v >= 1000 ? nf1.format(v / 1000) + ' M€' : nf0.format(v) + ' 000 €';
+    const ch = H.length > 1 ? lineChart([{ values: H.map(x => x.top * 100), color: 'var(--bad)', w: 2.4 }, { values: H.map(x => x.y * 100), color: 'var(--good)', w: 2.4 }], { min: 0, max: 80, ticks: [0, 20, 40, 60, 80], h: 120, fmt: v => v + ' %' }) : '<p class="small muted">Les courbes apparaîtront au prochain trimestre.</p>';
+    return `<section class="panel pat"><div class="panel-head"><h3>Patrimoine et héritage</h3><p>Le patrimoine est bien plus inégal que les revenus, et il se transmet. Les prix de l’immobilier enrichissent ceux qui possèdent déjà et ferment la porte aux jeunes. Les héritages pèsent de plus en plus avec le vieillissement.</p></div>
+      <div class="facts"><div><span class="label">Détenu par les 10 % les plus riches</span><b class="${P.top > P.top0 + 0.005 ? 'bad' : P.top < P.top0 - 0.005 ? 'good' : ''}">${nf0.format(P.top * 100)} %</b><small>${nf0.format(P.top0 * 100)} % au début · vers ${nf0.format(P.tTop * 100)} %</small></div>
+        <div><span class="label">Propriétaires chez les moins de 35 ans</span><b class="${P.ownY < P.ownY0 - 0.005 ? 'bad' : P.ownY > P.ownY0 + 0.005 ? 'good' : ''}">${nf0.format(P.ownY * 100)} %</b><small>${nf0.format(P.ownY0 * 100)} % au début · vers ${nf0.format(P.tY * 100)} %</small></div>
+        <div><span class="label">Écart entre générations</span><b>× ${nf1.format(P.gap)}</b><small>patrimoine des plus de 60 ans / moins de 35 ans</small></div>
+        <div><span class="label">Héritages et donations</span><b>${mdf(P.flow)}</b><small>par an · ${nf1.format(P.eff * 100)} % prélevés (${mdf(P.taxed)})</small></div></div>
+      <div class="cols even"><div>${ch}<div class="legend"><span><i style="background:var(--bad)"></i>Part des 10 % les plus riches</span><span><i style="background:var(--good)"></i>Jeunes propriétaires</span></div>
+        <div class="label">Ce qui fait bouger les choses</div><div class="why">${P.parts.length ? P.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><span class="num small ${toneOf(-p.top)}">${Math.abs(p.top) > 1e-4 ? (p.top > 0 ? '+' : '−') + nf1.format(Math.abs(p.top) * 100) + ' pt de concentration' : ''}</span><span class="num small ${toneOf(p.y)}">${Math.abs(p.y) > 1e-4 ? (p.y > 0 ? '+' : '−') + nf1.format(Math.abs(p.y) * 100) + ' pt de jeunes propriétaires' : ''}</span></div>`).join('') : '<p class="small muted">Rien n’a encore bougé.</p>'}</div></div>
+        <div>${sl('Abattement par enfant sur les héritages', P.abat, { k: 'pat', f: 'abat', fmt: 'kEur', min: 0, max: 1500, step: 25, ends: ['aucun', '1,5 M€'], hint: 'Plus haut, il soulage les familles aisées (retraités, conservateurs contents) mais concentre le patrimoine.' })}
+          ${sl('Donations exonérées pour un premier achat', P.don, { k: 'pat', f: 'don', fmt: 'kEur', min: 0, max: 300, step: 25, ends: ['aucune', '300 000 €'], hint: 'Les parents et grands-parents aident les jeunes à acheter plus tôt. Coûte un peu de recettes.' })}
+          <p class="small">${P.money > 0.05 ? `Manque à gagner : <b class="bad">${mdf(P.money)}/an</b> par rapport au début. ` : P.money < -0.05 ? `Recettes en plus : <b class="good">${mdf(-P.money)}/an</b>. ` : ''}Taux maximal sur les successions : <b>${nf0.format(P.succ)} %</b>, <button class="link" data-action="open-policy" data-id="impot_fortune">à changer par la loi</button> avec l’impôt sur la fortune. Revenus du capital : <button class="link" data-action="open-policy" data-id="impot_revenu">impôt sur le revenu</button>.</p></div></div></section>`;
+  }
+  // ------------------------------------------------------------------ H6 · négociations commerciales
+  function egSheet() {
+    const E = M.egStats(S), R = E.R, sg = (v, d = 1) => (v >= 0 ? '+' : '−') + nf1.format(Math.abs(v)) + ' %';
+    const who = [['agri', 'Agriculteurs', 'agriculture'], ['indus', 'Industriels de l’agroalimentaire', 'industrie'], ['dist', 'Grande distribution', 'entreprises'], ['conso', 'Consommateurs', 'pouvoir_achat']];
+    return `<div class="sheet-head"><span class="sheet-icon">${I('agriculture')}</span><div><div class="label">${E.open ? 'À signer avant le 1er mars' : 'Négociations commerciales annuelles'}</div><h2>Le prix des courses</h2><p class="small muted">Chaque hiver, les distributeurs, les industriels et les agriculteurs négocient les prix de l’année. Vous fixez les règles : un prix plancher qui protège le revenu paysan, un encadrement des marges des distributeurs, une limite aux promotions. Chaque curseur fait un gagnant et un perdant.</p></div></div>
+      ${E.open ? '' : `<div class="nuance">${I('info')}<span>${E.last ? `Dernier accord ${esc(M.quarterLabel(E.last.turn - 1))} : revenu agricole ${sg(E.last.farm)}, prix des courses ${sg(E.last.food)} sur l’année.` : 'Pas encore de négociation.'} La prochaine s’ouvre au premier trimestre. Vos réglages s’appliqueront alors.</span></div>`}
+      ${sl('Prix plancher garanti aux agriculteurs', E.set.plancher, { k: 'eg', f: 'plancher', fmt: 'eg', min: 0, max: 1, step: 0.1, ends: ['marché libre', 'coût de production couvert'] })}
+      ${sl('Encadrement des marges de la distribution', E.set.marges, { k: 'eg', f: 'marges', fmt: 'eg', min: 0, max: 1, step: 0.1, ends: ['libres', 'strict'] })}
+      ${sl('Limite aux promotions', E.set.promo, { k: 'eg', f: 'promo', fmt: 'eg', min: 0, max: 1, step: 0.1, ends: ['promos à volonté', 'très encadrées'] })}
+      <div class="facts"><div><span class="label">Revenu des agriculteurs</span><b class="${toneOf(R.farm)}">${sg(R.farm)}</b><small>sur l’année</small></div><div><span class="label">Prix des courses</span><b class="${R.food > 1.5 ? 'bad' : R.food < 0.5 ? 'good' : ''}">${sg(R.food)}</b><small>sur l’année · ${R.food > 0.4 ? '+' : ''}${nf2(0.15 * (R.food - 0.4))} pt d’inflation</small></div><div><span class="label">Marges des industriels</span><b class="${toneOf(R.pme)}">${sg(R.pme)}</b><small>petites et moyennes entreprises</small></div></div>
+      <div class="eg-who">${who.map(([id, n]) => { const v = R.sat[id]; return `<div class="eg-w"><span>${esc(n)}</span><span class="eg-b"><i class="${v > 0.6 ? 'good' : v < 0.4 ? 'bad' : 'mid'}" style="width:${(v * 100).toFixed(0)}%"></i></span><b class="num">${v > 0.6 ? 'satisfaits' : v < 0.4 ? 'furieux' : 'mitigés'}</b></div>`; }).join('')}</div>
+      ${R.risk.agri > 0.3 ? `<div class="nuance on">${I('alert')}<span><b>Colère agricole</b> : les agriculteurs s’estiment floués. Risque de blocages des routes et des centrales d’achat.</span></div>` : ''}
+      ${R.risk.dist > 0.5 ? `<div class="nuance on">${I('alert')}<span><b>Les distributeurs ripostent</b> : ils répercuteront sur les étiquettes (+1 % sur les courses) et déréférenceront des produits.</span></div>` : ''}
+      ${E.h.length ? `<div class="label">Les années précédentes</div><div class="eg-h">${E.h.map(h => `<span><small>${esc(M.quarterLabel(h.t - 1).replace(/^T\d /, ''))}</small><b class="${toneOf(h.farm)}">agri ${sg(h.farm)}</b><b>courses ${sg(h.food)}</b></span>`).join('')}</div>` : ''}`;
+  }
+  // ------------------------------------------------------------------ H8 · talents
+  function entTalents() {
+    const T = M.talStats(S);
+    const card = t => { const r = t.st / t.st0 - 1, h = t.hist;
+      return `<section class="panel tal-c"><div class="panel-head"><h3>${esc(t.name)}</h3><span class="pill ${t.net > 0.002 ? 'good' : t.net < -0.002 ? 'bad' : ''}">${t.net > 0.002 ? 'le pays attire' : t.net < -0.002 ? 'le pays fait fuir' : 'autant d’arrivées que de départs'}</span></div>
+        <div class="facts"><div><span class="label">Dans le pays</span><b>${nf0.format(Math.round(t.st) * 1000)}</b><small class="${toneOf(r)}">${Math.abs(r) < 0.001 ? 'comme au début' : (r > 0 ? '+' : '−') + nf1.format(Math.abs(r) * 100) + ' % depuis le début'}</small></div><div><span class="label">Solde par an</span><b class="${toneOf(t.flow)}">${t.flow >= 0 ? '+' : '−'}${nf0.format(Math.round(Math.abs(t.flow) * 1000))}</b><small>${t.net >= 0 ? '+' : '−'}${nf1.format(Math.abs(t.net) * 100)} % par an</small></div></div>
+        ${h.length > 1 ? (() => { const sc = niceScale(h.map(v => v * 100).concat([100])); return lineChart([{ values: h.map(v => v * 100), color: 'var(--accent)', area: true }], { min: sc.min, max: sc.max, ticks: sc.ticks, ref: 100, h: 90, fmt: v => nf0.format(v) }); })() : ''}
+        <div class="label">Ce qui les attire ou les fait partir</div><div class="why">${t.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><b class="num ${toneOf(p.value)}">${p.value >= 0 ? '+' : '−'}${nf1.format(Math.abs(p.value) * 100)} %/an</b></div>`).join('') || '<p class="small muted">Rien ne bouge.</p>'}</div>
+        <p class="small muted">Ils nourrissent ${t.id === 'chercheurs' ? 'l’innovation, les biotechnologies et le spatial' : t.id === 'medecins' ? 'la santé et l’accès aux soins' : 'le numérique, la cybersécurité, la robotique et la compétitivité'}.</p></section>`; };
+    return `${T.us ? `<div class="nuance on">${I('globe')}<span><b>Des chercheurs américains cherchent un pays</b> jusqu’à ${esc(M.quarterLabel(T.us.until))} : Washington a sabré ses budgets scientifiques. Un programme d’accueil rapporte deux fois et demie plus pendant cette fenêtre.</span></div>` : ''}
+      <section class="panel"><div class="panel-head"><h3>Les talents qui partent ou arrivent</h3><p>Chercheurs, médecins et ingénieurs comparent les pays : salaires et moyens, impôts, universités, accueil des étrangers. Un départ ne se voit pas tout de suite, mais il manque pendant des années.</p></div>
+        <div class="cols even">${sl('Programme d’accueil de chercheurs', T.prog, { k: 'tal', f: 'prog', fmt: 'mdl', min: 0, max: 3, step: 0.25, ends: ['aucun', '3 Md€/an'], hint: 'Chaires, laboratoires, salaires alignés sur l’étranger pour les meilleurs.' })}${sl('Formation et installation des médecins', T.med, { k: 'tal', f: 'med', fmt: 'mdl', min: 0, max: 2, step: 0.25, ends: ['aucun', '2 Md€/an'], hint: 'Plus de places en faculté, bourses contre installation dans les déserts médicaux.' })}</div>
+        <p class="small">Autres leviers : <button class="link" data-action="open-policy" data-id="recherche">recherche publique</button>, <button class="link" data-action="open-policy" data-id="universites">universités</button>, <button class="link" data-action="open-policy" data-id="hopital">hôpital</button>, <button class="link" data-action="open-policy" data-id="immig_selection">immigration choisie</button>, <button class="link" data-action="open-policy" data-id="impot_revenu">impôt sur le revenu</button>.</p></section>
+      <div class="tal-grid">${T.list.map(card).join('')}</div>`;
+  }
+  // ------------------------------------------------------------------ H12 · la mer
+  function viewMer() {
+    const R = M.merStats(S), H = R.h, fondsW = ['interdite', 'exploration autorisée', 'exploitation autorisée'][R.fonds];
+    const comp = [['Zone économique', Math.min(1, Math.log10(1 + R.zee * 10) / 2), `${nf1.format(R.zee)} million${R.zee >= 2 ? 's' : ''} de km²`], ['Marine nationale', Math.min(1, R.ships / 25), `${nf0.format(R.ships)} grands bâtiments`], ['Éolien en mer', Math.min(1, R.off / 20), `${nf1.format(R.off)} GW installés`], ['Santé des stocks de poissons', R.stock, `${nf0.format(R.stock * 100)} / 100`], ['Routes maritimes', R.red ? (R.escort ? 0.8 : 0.2) : 0.5, R.red ? (R.escort ? 'vous escortez en mer Rouge' : 'mer Rouge fermée') : 'routes ouvertes']];
+    return `<section class="panel mer-hero"><div class="panel-head"><h3>La mer</h3><p>Pêche, marine, éolien en mer, grands fonds et routes maritimes : un domaine de puissance à part entière. Ports principaux : ${esc(R.ports)}.</p></div>
+      <div class="mer-top"><div class="mer-score"><small>Puissance maritime</small><b>${nf0.format(R.score * 100)}</b><em>/100</em></div>
+        <div class="mer-comp">${comp.map(([n, v, t]) => `<div class="mer-c"><span>${esc(n)}</span><span class="mer-b"><i style="width:${(v * 100).toFixed(0)}%"></i></span><small>${esc(t)}</small></div>`).join('')}</div></div>
+      ${R.red ? `<div class="nuance on">${I('alert')}<span><b>Mer Rouge fermée</b> jusqu’à ${esc(M.quarterLabel(R.red.until))} environ : fret plus cher (+${nf2(R.infl * 100)} pt d’inflation), exportations ralenties. ${R.escort ? 'Vos frégates escortent les convois : la crise se résorbe plus vite, votre influence grandit.' : 'Rejoindre l’escorte européenne coûte 0,8 Md€ par an et écourte la crise.'} <button class="btn sm ${R.escort ? '' : 'primary'}" data-action="mer-escort" data-id="${R.escort ? 0 : 1}">${R.escort ? 'Rappeler les frégates' : 'Envoyer des frégates'}</button></span></div>` : ''}</section>
+      <div class="cols even">
+        <section class="panel"><div class="panel-head"><h3>Pêche</h3><p>Les quotas se fixent chaque décembre à Bruxelles, selon l’état des stocks. Protéger des zones fait souffrir les pêcheurs à court terme, puis remplit les filets.</p></div>
+          <div class="facts"><div><span class="label">Quotas de vos pêcheurs</span><b class="${toneOf(R.quota - 1)}">${nf0.format(R.quota * 100)} %</b><small>de la référence</small></div><div><span class="label">Pêcheurs</span><b>${nf0.format(R.fish * 1000)}</b><small>${nf0.format(R.fleet)} navires</small></div><div><span class="label">Stocks</span><b class="${R.stock < 0.6 ? 'bad' : R.stock > 0.75 ? 'good' : ''}">${nf0.format(R.stock * 100)}/100</b><small>${R.stock < 0.6 ? 'surexploités' : 'tiennent'}</small></div></div>
+          ${H.length > 1 ? lineChart([{ values: H.map(h => h.q * 100), color: 'var(--accent)', w: 2.2 }, { values: H.map(h => h.st * 100), color: 'var(--good)', w: 2.2 }], { min: 30, max: 140, ticks: [50, 75, 100, 125], h: 100, fmt: v => v }) + '<div class="legend"><span><i style="background:var(--accent)"></i>Quotas</span><span><i style="background:var(--good)"></i>Stocks</span></div>' : ''}
+          ${sl('Modernisation de la flotte', R.peche, { k: 'mer', f: 'peche', fmt: 'mdl', min: 0, max: 1.5, step: 0.25, ends: ['aucune', '1,5 Md€/an'], hint: 'Revenus des pêcheurs en hausse, mais pêcher plus vide les stocks.' })}
+          ${sl('Aires marines protégées', R.ampS, { k: 'mer', f: 'ampS', fmt: 'pct', min: 0, max: 0.6, step: 0.05, ends: ['aucune', '60 % des eaux'], hint: `${nf0.format(R.amp * 100)} % aujourd’hui. Les écologistes applaudissent, les pêcheurs grincent.` })}</section>
+        <section class="panel"><div class="panel-head"><h3>Marine et grands fonds</h3><p>Une marine forte protège vos routes et votre zone économique, et pèse dans le classement des puissances. Les grands fonds recèlent nickel, cobalt et terres rares, au prix d’écosystèmes inconnus.</p></div>
+          ${sl('Renforcer la marine', R.navyX, { k: 'mer', f: 'navyX', fmt: 'mdl', min: 0, max: 4, step: 0.5, ends: ['budget actuel', '4 Md€/an'], hint: `${nf0.format(R.ships)} grands bâtiments. Un navire se construit en plusieurs années : l’effet est lent.` })}
+          ${sl('Exploitation des grands fonds marins', R.fonds, { k: 'mer', f: 'fonds', fmt: 'fonds', min: 0, max: 2, step: 1, ends: ['interdite', 'exploitation'], hint: R.zee < 0.5 ? 'Votre zone économique est petite : peu à gagner.' : 'Métaux critiques et redevances, mais l’environnement et les écologistes en paient le prix.' })}
+          <p class="small">Effet sur votre puissance : armée ${R.power.military >= 0 ? '+' : '−'}${nf1.format(Math.abs(R.power.military) * 100)} pt, influence +${nf1.format(R.power.influence * 100)} pt, matières critiques +${nf1.format(R.power.critical * 100)} pt. Éolien en mer : <button class="link" data-action="en-open">électricité et centrales</button>.</p>
+          ${R.money > 0.05 ? `<p class="small muted">Coût total : ${mdf(R.money)} par an.</p>` : R.money < -0.05 ? `<p class="small muted">Redevances nettes : ${mdf(-R.money)} par an.</p>` : ''}</section></div>`;
+  }
   function viewBudget() {
     const fin = M.finances(S);
     const dx = M.deficitExplain(S, 4), dl = Object.fromEntries(dx.lines.map(l => [l.id, l]));
@@ -2005,6 +2091,8 @@
       <section class="panel"><div class="panel-head"><h3>Le budget ligne par ligne</h3><p>Montants annuels au rythme actuel, et ce qui a changé en un an. Ouvrez un domaine pour le détail.</p></div>
         <div class="cols2">${table(fin.lines.spending, -1, 'Dépenses')}${table(fin.lines.revenue, 1, 'Recettes')}</div>
       </section>
+      ${fiPanel()}
+      ${patPanel()}
       ${ssPanel()}
     </div>`;
   }
@@ -2061,6 +2149,10 @@
   // formats des curseurs du Conseil des ministres et des sommets
   function fmtSL(fmt, v) {
     if (fmt === 'gwy2') return Math.abs(v) < 0.05 ? 'rien' : (v > 0 ? '+' : '−') + nf1.format(Math.abs(v)) + ' GW/an';
+    if (fmt === 'dst') return v < 0.25 ? 'aucune' : nf1.format(v) + ' %';
+    if (fmt === 'kEur') return v <= 0 ? 'aucun' : v >= 1000 ? nf1.format(v / 1000) + ' M€' : nf0.format(v) + ' 000 €';
+    if (fmt === 'eg') return ['aucun', 'léger', 'modéré', 'fort', 'très fort'][Math.min(4, Math.round(v * 4))];
+    if (fmt === 'fonds') return ['interdite', 'exploration', 'exploitation'][Math.round(v)] || '';
     if (fmt === 'norm') return v < 0.05 ? 'aucune' : v < 0.35 ? 'normes légères' : v < 0.65 ? 'normes strictes' : v < 0.9 ? 'quota' : 'quota strict';
     if (fmt === 'rank') return Math.round(v) + (Math.round(v) === 1 ? 'er' : 'e');
     if (fmt === 'duo_c') return ['aucune', 'un peu', 'réelle', 'grande', 'large'][Math.round(v * 4)] || '';
@@ -3635,11 +3727,11 @@
   }
   function viewMonde() {
     const tab = ui.mondeTab || 'europe';
-    const tabs = [['puissance', 'Rapports de force'], ['europe', 'Union européenne'], ['monde', 'Reste du monde']];
+    const tabs = [['puissance', 'Rapports de force'], ['europe', 'Union européenne'], ['mer', 'La mer'], ['monde', 'Reste du monde']];
     return `<div class="page">
       ${worldNow()}
       <div class="seg-row ent-tabs">${tabs.map(([k, l]) => `<button class="seg-b ${k === tab ? 'on' : ''}" data-action="monde-tab" data-id="${k}">${l}</button>`).join('')}</div>
-      ${tab === 'europe' ? viewEurope() : tab === 'puissance' ? viewPower() : viewWorld()}
+      ${tab === 'europe' ? viewEurope() : tab === 'puissance' ? viewPower() : tab === 'mer' ? viewMer() : viewWorld()}
     </div>`;
   }
   function natoBar(g) {
@@ -4672,6 +4764,9 @@
       case 'wp-offer': { const r = M.wpOffer(S, id, el.dataset.v === '1'); if (r.ok) toast(el.dataset.v === '1' ? 'Offre acceptée.' : 'Offre déclinée.'); save(); break; }
       case 'open-mff': ui.sheet = { type: 'mff' }; break;
       case 'open-opa': ui.sheet = { type: 'opa' }; break;
+      case 'open-eg': ui.sheet = { type: 'eg' }; break;
+      case 'go-mer': ui.view = 'monde'; ui.mondeTab = 'mer'; resetMainScroll(); break;
+      case 'mer-escort': { M.merSet(S, 'escort', +id); toast(+id ? 'Vos frégates rejoignent l’escorte en mer Rouge.' : 'Les frégates rentrent au port.'); save(); break; }
       case 'open-reloc': ui.sheet = { type: 'reloc' }; break;
       case 'opa-go': { const r = M.opaDecide(S, id); if (r.ok) { ui.sheet = null; toast(id === 'autoriser' ? 'Rachat autorisé.' : id === 'bloquer' ? 'Rachat bloqué.' : 'L’État entre au capital.'); save(); } break; }
       case 'reloc-go': { const r = M.relocDecide(S, id === 'oui'); if (r.ok) { ui.sheet = null; toast(id === 'oui' ? (r.win ? 'L’usine choisit votre pays.' : 'Malgré vos aides, l’usine part ailleurs.') : 'Vous déclinez.'); save(); } break; }
@@ -4782,6 +4877,7 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.id === 'node-select') { ui.node = el.value; render(); return; }
+    if (el.dataset.action === 'fi-us') { M.fiSet(S, 'us', el.checked ? 1 : 0); save(); render(); return; }
     if (el.dataset.action === 'sl') {
       const k = el.dataset.k, f = el.dataset.f, v = +el.value; let r;
       if (k === 'leg') r = M.legSet(S, +el.dataset.n, f, v);
@@ -4793,6 +4889,11 @@
       if (k === 'wp') r = M.wpSet(S, el.dataset.pid, f, v);
       if (k === 'flow') r = M.flowSet(S, el.dataset.pid, +f, v);
       if (k === 'flown') r = M.flowNSet(S, el.dataset.pid, +f, v);
+      if (k === 'fi') r = M.fiSet(S, f, v);
+      if (k === 'pat') r = M.patSet(S, f, v);
+      if (k === 'eg') r = M.egSet(S, f, v);
+      if (k === 'tal') r = M.talSet(S, f, v);
+      if (k === 'mer') r = M.merSet(S, f, v);
       if (k === 'flowx') r = M.flowXSet(S, el.dataset.pid, +f, v);
       if (k === 'wpg') { const g = S.wp.goal; r = f === 'rank' ? M.wpSetGoal(S, v, g.year) : M.wpSetGoal(S, g.rank || M.wpStats(S).me.rank, v); }
       if (k === 'pty') r = M.partySet(S, f, v);

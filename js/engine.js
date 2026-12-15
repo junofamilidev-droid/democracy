@@ -196,7 +196,7 @@
     let revenue = 0, spending = 0;
     POLICIES.forEach(p => {
       const lvl = s.pol[p.id];
-      if (p.revenue) { const v = p.revenue * lvl * revScale * evasion(p.id, lvl) * (p.id === 'impot_societes' ? profitFactor(s) : 1); revenue += v; lines.revenue.push({ id: p.id, name: p.name, value: v }); }
+      if (p.revenue) { const v = p.revenue * lvl * revScale * evasion(p.id, lvl) * (p.id === 'impot_societes' ? profitFactor(s) * fiFactor(s) : 1); revenue += v; lines.revenue.push({ id: p.id, name: p.name, value: v }); }
       if (p.cost) {
         let v = p.cost * lvl * scale * polF(s, p.id);
         if (p.id === 'chomage') v *= clamp(1.5 - s.ind.emploi, 0.6, 1.4);
@@ -216,6 +216,11 @@
     { const v = Object.entries((s.pw && s.pw.app) || {}).reduce((a, [pid, x]) => a + (PW_ACT[pid] ? 0.6 * x.tariff * 0.6 * (((CUR && CUR.imp) || 0.33) * GDP0 * scale) * PW_ACT[pid].imp : 0), 0); if (v > 0.05) { revenue += v; lines.revenue.push({ id: '_tarifs', name: 'Droits de douane ciblés', value: v }); } }
     { const v = s.pw ? pwMoney(s) : 0; if (v > 0.05) { spending += v; lines.spending.push({ id: '_pw', name: 'Diplomatie : aide, défense, stocks', value: v }); } }
     { const v = filCost(s); if (v > 0.05) { spending += v; lines.spending.push({ id: '_fil', name: 'Soutien aux filières', value: v }); } }
+    { const add = (id, name, v) => { if (v > 0.05) { revenue += v; lines.revenue.push({ id, name, value: v }); } else if (v < -0.05) { spending -= v; lines.spending.push({ id, name, value: -v }); } };
+      if (s.fi) { const m = fiMoney(s), sc = s.gdp / GDP0, d0 = 0.25 * s.fi.dst0 * sc * (1 - 0.15 * Math.max(0, s.fi.dst0 - 3) / 3); add('_dst', 'Taxe sur les géants du numérique (écart au niveau de départ)', m.dst - d0); add('_pilier2', 'Impôt minimum appliqué aux groupes américains', m.us); add('_antiabus', 'Lutte contre l’optimisation fiscale (contrôleurs, échanges d’informations)', -m.anti); }
+      if (s.pat) add('_succ_abat', 'Abattements et donations exonérées (successions)', -patMoney(s));
+      if (s.tal) add('_talents', 'Accueil de chercheurs et formation des médecins', -talMoney(s));
+      if (s.mer) add('_mer', 'La mer : marine, pêche, aires protégées, grands fonds', -merMoney(s)); }
     { const v = trendCost(s); if (v > 0.05) { spending += v; lines.spending.push({ id: '_crises_monde', name: 'Catastrophes et épidémie : reconstruction, soins', value: v }); } }
     { const v = s.wp ? flowXTotals(s).cost : 0; if (v > 0.05) { spending += v; lines.spending.push({ id: '_export_aid', name: 'Soutien à l’export par produit (assurance-crédit, missions)', value: v }); } }
     { const v = s.wp ? flowTotals(s).rev : 0; if (v > 0.05) { revenue += v; lines.revenue.push({ id: '_tarifs_cibles', name: 'Droits de douane ciblés par produit', value: v }); } }
@@ -408,7 +413,7 @@
       const el = elecFlows(s); if (el.vol > 0.005) parts.energie.push({ kind: 'macro', label: 'Ventes d’électricité aux voisins', value: 0.05 * el.vol });
     }
     euLawsActive(s).forEach(P => Object.entries(P.fx || {}).forEach(([k, w]) => parts[k].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w * euK(s, P.id) })));
-    filIndParts(s, parts); trendIndParts(s, parts); aiIndParts(s, parts); tfxParts(s, parts); mffParts(s, parts);
+    filIndParts(s, parts); trendIndParts(s, parts); patIndParts(s, parts); talIndParts(s, parts); merIndParts(s, parts); aiIndParts(s, parts); tfxParts(s, parts); mffParts(s, parts);
     if (s.wp) { const FT = flowTotals(s); if (FT.ncost > 0.05) { parts.competitivite.push({ kind: 'macro', label: 'Normes et quotas : mise aux normes coûteuse', value: -0.004 * FT.ncost }); parts.entreprises.push({ kind: 'macro', label: 'Normes et quotas : mise aux normes coûteuse', value: -0.002 * FT.ncost }); } if (FT.dom > 0.3) { parts.industrie.push({ kind: 'macro', label: 'Production rapatriée (moins d’importations)', value: 0.0012 * FT.dom }); parts.emploi.push({ kind: 'macro', label: 'Production rapatriée (moins d’importations)', value: 0.0003 * FT.dom }); } }
     if (s.wp) { const lx = WPA.reduce((a, A) => a + wpEffects(s, A.id).lostX, 0); if (lx > 0.3) parts.exportations.push({ kind: 'macro', label: 'Ventes perdues : vos sanctions et contrôles', value: -lx / (((CUR && CUR.exp) || 0.3) * GDP0 * s.gdp / GDP0) * 1.6 }); }
     natLawsActive(s).forEach(P => Object.entries(P.fx || {}).forEach(([k, w]) => parts[k] && parts[k].push({ kind: 'law', id: P.id, label: P.name, value: w * ((s.natLawK || {})[P.id] ?? 1) })));
@@ -510,7 +515,7 @@
     if (s.crisis && s.crisis.rally > 0.02) GROUPS.forEach(g => parts[g.id].push({ kind: 'crisis', label: 'Union nationale face à la crise', value: 0.03 * s.crisis.rally }));
     if (s.svc) Object.entries(SVC).forEach(([id, sv]) => { const st = s.svc[id]; const v = st < 1 ? -0.3 * (1 - st) : 0.1 * (st - 1); if (Math.abs(v) > 0.002) sv.grp.forEach(g => parts[g].push({ kind: 'service', id, label: `${st < 1 ? 'Dégradation' : 'Amélioration'} du service : ${sv.name}`, value: v })); });
     euLawsActive(s).forEach(P => Object.entries(P.grp || {}).forEach(([g, w]) => parts[g].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w * euK(s, P.id) })));
-    filMoodParts(s, parts); tfxMood(s, parts); mffMood(s, parts);
+    filMoodParts(s, parts); tfxMood(s, parts); patMood(s, parts); merMood(s, parts); mffMood(s, parts);
     natLawsActive(s).forEach(P => Object.entries(P.grp || {}).forEach(([g, w]) => parts[g] && parts[g].push({ kind: 'law', id: P.id, label: P.name, value: w * Math.max(0.4, 1 - 0.04 * (s.turn - s.natLaws[P.id])) })));
     Object.entries(s.strikes || {}).forEach(([id, st]) => { const m = MOV[id]; parts[m.group].push({ kind: 'strike', id, label: m.title, value: -0.05 * st.int }); Object.entries(m.annoy).forEach(([g, w]) => parts[g].push({ kind: 'strike', id, label: m.title + ' (usagers excédés)', value: w * st.int })); });
     (s.accomp || []).forEach(a => parts[a.grp].push({ kind: 'accomp', id: a.host, label: 'Accompagnement : ' + POL[a.host].name, value: a.relief }));
@@ -1950,7 +1955,7 @@
     if (s.loc && !s.forecast && !s.gameOver) locTurn(s, report);
     if (!s.forecast && !s.gameOver) legTurn(s, report);
     if (!s.forecast && !s.gameOver) pwTurn(s, report);
-    if (!s.gameOver) { filTurn(s, report); trendsTurn(s, report); oilTurn(s); worldCalTurn(s, report); councilGen(s); summitGen(s); mffTurn(s, report); wpTurn(s, report); mkTurn(s, report); pairTurn(s, report); }
+    if (!s.gameOver) { filTurn(s, report); trendsTurn(s, report); oilTurn(s); worldCalTurn(s, report); councilGen(s); summitGen(s); mffTurn(s, report); wpTurn(s, report); mkTurn(s, report); pairTurn(s, report); patTurn(s); egTurn(s, report); talTurn(s, report); merTurn(s, report); }
     if (!s.forecast && !s.gameOver) crisesTurn(s, report);
     if (s.ai && !s.gameOver) aiTurn(s, report);
     { // les entreprises s'adaptent aux pénuries : salaires, formation interne, automatisation
@@ -2938,7 +2943,7 @@
     const sj = sitesJobsByRegion(s), jr = REGIONS.map((r0, k) => ss.rows.reduce((a, r) => a + r.jobs * r.reg[k], 0) + (sj[r0.id] || 0));
     const jr0 = REGIONS.map((_, k) => SECTORS.reduce((a, x) => a + x.jobs * x.reg[k], 0));
     const lf0 = REGIONS.map((r, k) => jr0[k] / (1 - REGION_ECO[r.id].u0 / 100)), L0 = lf0.reduce((a, b) => a + b, 0);
-    const pn = s.macro && s.macro.hp ? housingReal(s) : 100;
+    const pn = s.macro && s.macro.hp ? housingReal(s) / 100 : 100;
     const svIds = ['hopital', 'ecoles', 'transports', 'fonction_publique'];
     const svAvg = s.svc ? svIds.reduce((a, id) => a + (s.svc[id] ?? 1), 0) / svIds.length : 1;
     return REGIONS.map((r, k) => {
@@ -3576,6 +3581,7 @@
       influence: softCap(0.15 + 0.6 * (s.pw ? s.pw.cred : 0.5) + 0.15 * ((s.rel ? Object.values(s.rel).reduce((a, b, _, arr) => a + b / arr.length, 0) : 0.5) - 0.5) + 0.4 * aidE + 0.3 * dI('tourisme')) };
     const fp = filPower(s), acc = id => (s.pw && s.pw.accords || []).some(a => a.goal === id && a.until > s.turn);
     if (s.wp && s.wp.meD) Object.entries(s.wp.meD).forEach(([k, v]) => { me[k] = clamp((me[k] || 0) + v, 0, 1.2); });
+    { const mp = merPower(s); fp.critical += mp.critical; fp.military += mp.military; fp.influence += mp.influence; }
     me.critical = softCap(me.critical + fp.critical); me.tech = softCap(me.tech + fp.tech); me.military = softCap(me.military + fp.military + (acc('defense') ? 0.08 : 0)); me.influence = softCap(me.influence + fp.influence); me.money = softCap(me.money + (fp.money || 0));
     if (!withEU) return me;
     // l'Union : vous plus les vingt-six autres ; sa voix porte d'autant plus qu'elle est unie
@@ -3768,7 +3774,9 @@
       { id: 'salaires', label: 'Salaires au-delà de la productivité', value: 0.3 * ((M_.wageG ?? 0.025) - 0.028) },
       { id: 'chantiers', label: 'Chantiers saturés', value: 0.02 * Math.tanh(overheat(s) / 1.5) },
       { id: 'douane', label: 'Droits de douane', value: 0.03 * (s.pol.protectionnisme - POL.protectionnisme.start) + (s.wp ? flowTotals(s).extra / (0.55 * s.gdp) : 0) },
-      { id: 'smic', label: 'Salaire minimum', value: 0.015 * (s.pol.salaire_minimum - POL.salaire_minimum.start) }
+      { id: 'smic', label: 'Salaire minimum', value: 0.015 * (s.pol.salaire_minimum - POL.salaire_minimum.start) },
+      { id: 'rayon', label: 'Négociations commerciales (prix en rayon)', value: egInfl(s) },
+      { id: 'fret', label: 'Fret maritime détourné (mer Rouge)', value: merInfl(s) }
     ].filter(p => Math.abs(p.value) > 2e-4);
   }
   function wagesTurn(s, report) {
@@ -4137,7 +4145,7 @@
     return { ok: true };
   }
   // hostilité et coopération : l'échelle d'escalade
-  function wpH(m) { return m.tariff / 0.4 + (m.stw || 0) / 0.3 + m.export + 1.5 * m.sanc + 0.5 * m.invest; }
+  function wpH(m) { return m.tariff / 0.4 + (m.stw || 0) / 0.3 + m.export + 1.5 * m.sanc + 0.5 * m.invest + 0.8 * (m.dst || 0); }
   function wpC(m) { return m.aid + m.tech + m.arms; }
   function wpEsc(m) { const H = wpH(m), C = wpC(m); return m.sanc > 0.4 || H >= 2 ? 4 : H >= 1 ? 3 : H >= 0.35 ? 2 : C > 0.3 && H < 0.15 ? 0 : 1; }
   // les composantes de puissance d'un acteur : sa base, sa croissance, et ce que vos mesures lui font
@@ -4686,6 +4694,7 @@
     const r = filRisk(s, id); if (r > 0.005) out.push({ label: 'Approvisionnement fragile', value: -r * 0.08, kind: 'chain' });
     { const pr = flowProtect(s, id); if (pr > 0.004) out.push({ label: 'Protection douanière ciblée', value: 0.25 * pr, kind: 'protect' }); }
     { const xs = flowXSupport(s, id); if (xs > 0.004) out.push({ label: 'Soutien à l’export', value: 0.08 * xs, kind: 'xsup' }); }
+    { const tl = talFil(s, id); if (Math.abs(tl) > 0.001) out.push({ label: 'Talents arrivés ou partis', value: tl, kind: 'tal' }); }
     const tr = filTrend(s, id); if (Math.abs(tr) > 0.001) out.push({ label: 'Actualité mondiale', value: tr * 2, kind: 'trend' });
     { const wk = mkWarK(s, id); if (wk > 0) out.push({ label: 'Guerre des prix chinoise', value: -0.05 * wk, kind: 'war' }); }
     const pe_ = k => POL[k] ? s.eff[k] - POL[k].start : 0, dI = k => (s.ind[k] ?? 0.5) - ((s.indStart || {})[k] ?? s.ind[k] ?? 0.5);
@@ -4932,6 +4941,198 @@
     return { pairs: PAIRS.map(p => ({ ...p, v: P[p.id], h: s.wp.ph[p.id] || [], A: WPAM[p.a], B: WPAM[p.b], word: P[p.id] > 0.55 ? 'Alliés' : P[p.id] > 0.2 ? 'Partenaires' : P[p.id] > -0.2 ? 'Méfiance' : P[p.id] > -0.6 ? 'Rivaux' : 'Hostiles' })),
       reloc: s.wp.reloc ? { ...s.wp.reloc, p: clamp(0.55 + 0.6 * (s.wp.reloc.att - 0.5) + (FILM[s.wp.reloc.fil] && FILM[s.wp.reloc.fil].fresh ? 0.1 * (filSize(s, s.wp.reloc.fil) - 1) : 0), 0.25, 0.95) } : null,
       flood: !!s.wp.pairFx.flood, ev: s.wp.pev };
+  }
+
+  // =========================================================================== H4 · fiscalité internationale
+  // taux réellement payés par les grands groupes dans les juridictions accommodantes
+  const HAVENS = [{ name: 'Irlande', r: 0.15 }, { name: 'Suisse (canton de Zoug)', r: 0.118 }, { name: 'Luxembourg', r: 0.17 }, { name: 'Bermudes', r: 0 }];
+  const FI0 = { france: { dst: 3 }, allemagne: { dst: 0 }, italie: { dst: 3 }, espagne: { dst: 3 } };
+  function fiInit(s) {
+    if (s.fi) return; const c = (CUR || COUNTRY.france).id, d = (FI0[c] || FI0.france).dst;
+    s.fi = { dst: d, dst0: d, anti: 0, us: 0 }; s.fi.sh0 = fiShare(s);
+  }
+  function fiRate(s) { return polVal('impot_societes', s.pol.impot_societes) / 100; }
+  // part des bénéfices déclarés ailleurs : l'écart avec les paradis (que l'impôt minimum de 15 % réduit) et avec les voisins
+  function fiShare(s) {
+    const F = s.fi, hav = F.us ? 0.15 : 0.12, gap = Math.max(0, fiRate(s) - hav), nb = Math.max(0, taxGap(s));
+    return clamp((0.55 * gap + 0.6 * nb) * (1 - 0.5 * F.anti), 0, 0.4);
+  }
+  // facteur appliqué à la recette de l'impôt sur les sociétés, 1 au début de la partie
+  function fiFactor(s) { if (!s.fi) return 1; return (1 - fiShare(s)) / (1 - s.fi.sh0); }
+  function fiMoney(s) {
+    if (!s.fi) return { dst: 0, us: 0, anti: 0 }; const sc = s.gdp / GDP0;
+    return { dst: 0.25 * s.fi.dst * sc * (1 - 0.15 * Math.max(0, s.fi.dst - 3) / 3), us: s.fi.us ? 1.6 * sc : 0, anti: 0.5 * s.fi.anti * sc };
+  }
+  // Washington juge vos taxes sur ses géants du numérique : leur hausse compte dans l'escalade
+  function fiIrritation(s) { if (!s.fi) return 0; return Math.max(0, s.fi.dst - s.fi.dst0) / 6 + 0.45 * s.fi.us; }
+  function fiSet(s, f, v) {
+    fiInit(s); if (f === 'dst') s.fi.dst = clamp(Math.round(+v * 2) / 2, 0, 8); else if (f === 'anti') s.fi.anti = clamp(+v, 0, 1); else if (f === 'us') s.fi.us = +v ? 1 : 0; else return { ok: false };
+    if (s.wp && s.wp.a && s.wp.a.usa) s.wp.a.usa.m.dst = fiIrritation(s);
+    return { ok: true };
+  }
+  function fiStats(s) {
+    fiInit(s); const sh = fiShare(s), fin = finances(s), isL = fin.lines.revenue.find(x => x.id === 'impot_societes'), is = isL ? isL.value : 0;
+    const nbs = NEIGHBORS.map(n => ({ name: (s.nb && s.nb[n.id] && s.nb[n.id].name) || n.name, r: s.nb ? s.nb[n.id].tax : n.tax }));
+    const usa = s.wp && s.wp.a && s.wp.a.usa ? s.wp.a.usa : null;
+    return { rate: fiRate(s), share: sh, share0: s.fi.sh0, is, lost: is * sh / (1 - sh), nbs, havens: HAVENS.map(h => ({ ...h, r: s.fi.us && h.r < 0.15 ? 0.15 : h.r })), dst: s.fi.dst, dst0: s.fi.dst0, anti: s.fi.anti, us: s.fi.us, money: fiMoney(s), irr: fiIrritation(s), usTrust: usa ? usa.trust : null, usEsc: usa ? usa.esc : null };
+  }
+
+  // =========================================================================== H5 · patrimoine et héritage
+  const PAT0 = { france: { abat: 100, top: 0.47, own: 0.58, ownY: 0.34, gap: 5.5 }, allemagne: { abat: 400, top: 0.56, own: 0.47, ownY: 0.18, gap: 6 }, italie: { abat: 1000, top: 0.48, own: 0.72, ownY: 0.42, gap: 4.5 }, espagne: { abat: 400, top: 0.5, own: 0.75, ownY: 0.36, gap: 4 } };
+  function patInit(s) {
+    if (s.pat) return; const P = PAT0[(CUR || COUNTRY.france).id] || PAT0.france;
+    s.pat = { abat: P.abat, abat0: P.abat, don: 0, top: P.top, top0: P.top, own: P.own, ownY: P.ownY, ownY0: P.ownY, gap0: P.gap, eff0: 0, h: [] }; s.pat.eff0 = patEff(s);
+  }
+  const patExempt = a => a / (a + 300); // part des héritages sous l'abattement
+  function patEff(s) { const mx = (s.levEff && s.levEff.successions != null ? s.levEff.successions : 45) / 100; return mx * 0.14 * (1 - patExempt(s.pat.abat)); }
+  function patFlow(s) { return 0.12 * s.gdp * (1 + 0.004 * s.turn); } // héritages et donations par an : ils montent avec le vieillissement
+  function patTargets(s) {
+    const P = s.pat, hp = s.macro && s.macro.hp ? housingReal(s) / 100 : 1, lv = id => s.levEff && s.levEff[id] != null ? s.levEff[id] - LEV[id].start : 0;
+    const parts = [
+      { label: 'Prix de l’immobilier', top: 0.06 * (hp - 1), y: -0.3 * (hp - 1) },
+      { label: 'Impôt sur les successions', top: -0.9 * (patEff(s) - P.eff0), y: 0 },
+      { label: 'Abattement sur les héritages', top: 0.03 * (patExempt(P.abat) - patExempt(P.abat0)), y: 0.02 * (patExempt(P.abat) - patExempt(P.abat0)) },
+      { label: 'Donations exonérées pour un premier achat', top: 0.004 * P.don / 100, y: 0.06 * P.don / 200 },
+      { label: 'Impôt sur la fortune', top: -0.05 * pe(s, 'impot_fortune'), y: 0 },
+      { label: 'Taxation des revenus du capital', top: -0.0015 * lv('capital'), y: 0 },
+      { label: 'Logement social', top: 0, y: 0.06 * pe(s, 'logement_social') },
+      { label: 'Croissance des salaires', top: 0, y: 0.6 * (((s.macro && s.macro.wIdx) || 1) / ((s.macro && s.macro.cpi) || 1) - 1) }
+    ].filter(p => Math.abs(p.top) > 1e-4 || Math.abs(p.y) > 1e-4);
+    return { parts, top: clamp(P.top0 + parts.reduce((a, p) => a + p.top, 0), 0.3, 0.75), ownY: clamp(P.ownY0 + parts.reduce((a, p) => a + p.y, 0), 0.08, 0.7) };
+  }
+  function patTurn(s) {
+    patInit(s); const P = s.pat, T = patTargets(s);
+    P.top += (T.top - P.top) * 0.08; P.ownY += (T.ownY - P.ownY) * 0.12;
+    P.h.push({ t: s.turn, top: Math.round(P.top * 1000) / 1000, y: Math.round(P.ownY * 1000) / 1000 }); if (P.h.length > 40) P.h.shift();
+  }
+  function patGap(s) { const P = s.pat, hp = s.macro && s.macro.hp ? housingReal(s) / 100 : 1; return P.gap0 * (1 + 0.8 * (hp - 1)) * (P.ownY0 / P.ownY) * (1 + 1.5 * (P.top - P.top0)); }
+  // abattement plus élevé, donations exonérées : la recette des successions baisse
+  function patMoney(s) { if (!s.pat) return 0; const P = s.pat, fl = patFlow(s), mx = (s.levEff && s.levEff.successions != null ? s.levEff.successions : 45) / 100; return fl * mx * 0.14 * ((patExempt(P.abat) - patExempt(P.abat0)) + 0.25 * P.don / 200); }
+  function patSet(s, f, v) { patInit(s); if (f === 'abat') s.pat.abat = clamp(Math.round(+v / 25) * 25, 0, 1500); else if (f === 'don') s.pat.don = clamp(Math.round(+v / 25) * 25, 0, 300); else return { ok: false }; return { ok: true }; }
+  function patIndParts(s, parts) { if (!s.pat) return; const P = s.pat, d = P.top - P.top0, y = P.ownY - P.ownY0; if (Math.abs(d) > 0.002) { parts.egalite.push({ kind: 'macro', label: 'Concentration du patrimoine', value: -0.6 * d }); if (parts.mobilite) parts.mobilite.push({ kind: 'macro', label: 'Concentration du patrimoine', value: -0.4 * d }); } if (Math.abs(y) > 0.005 && parts.logement) parts.logement.push({ kind: 'macro', label: 'Jeunes propriétaires', value: 0.2 * y }); }
+  function patMood(s, parts) {
+    if (!s.pat) return; const P = s.pat, y = P.ownY - P.ownY0, ab = patExempt(P.abat) - patExempt(P.abat0);
+    if (Math.abs(y) > 0.005 && parts.jeunes) parts.jeunes.push({ kind: 'pat', label: 'Accès à la propriété', value: 0.5 * y });
+    if (Math.abs(ab) > 0.01) { if (parts.retraites) parts.retraites.push({ kind: 'pat', label: 'Abattement sur les héritages', value: 0.08 * ab }); if (parts.conservateurs) parts.conservateurs.push({ kind: 'pat', label: 'Abattement sur les héritages', value: 0.06 * ab }); if (parts.progressistes) parts.progressistes.push({ kind: 'pat', label: 'Abattement sur les héritages', value: -0.06 * ab }); }
+    if (P.don > 0 && parts.familles) parts.familles.push({ kind: 'pat', label: 'Donations pour un premier achat', value: 0.012 * P.don / 100 });
+  }
+  function patStats(s) {
+    patInit(s); const P = s.pat, T = patTargets(s), fl = patFlow(s);
+    return { ...P, flow: fl, taxed: fl * patEff(s), eff: patEff(s), money: patMoney(s), gap: patGap(s), parts: T.parts, tTop: T.top, tY: T.ownY, succ: s.levEff && s.levEff.successions != null ? s.levEff.successions : 45, wealth: 5.5 * s.gdp * (s.macro && s.macro.hp ? housingReal(s) / 100 : 1) };
+  }
+
+  // =========================================================================== H6 · négociations commerciales annuelles (distributeurs, industriels, agriculteurs)
+  function egInit(s) { if (!s.eg) s.eg = { open: false, set: { plancher: 0.3, marges: 0.2, promo: 0.3 }, last: null, h: [] }; }
+  function egCalc(s, set) {
+    const X = set || s.eg.set, oil = ((s.oil ?? 75) / 75 - 1);
+    const farm = 5 * X.plancher + 1.5 * X.marges + 1 * X.promo - 2.2 - 1.5 * oil;            // revenu agricole, % sur un an
+    const food = 2.2 * X.plancher - 2 * X.marges + 0.8 * X.promo + 0.4 + 2 * oil;             // prix en rayon, % sur un an
+    const pme = 2 * X.marges + 1.2 * X.promo - 1.8 * X.plancher + 0.3;                        // marges des industriels de l'agroalimentaire
+    const dist = -3 * X.marges - 1.8 * X.promo - 0.6 * X.plancher + 1.5;                      // marges de la grande distribution
+    const sat = { agri: clamp(0.5 + farm / 6, 0, 1), indus: clamp(0.5 + pme / 4, 0, 1), dist: clamp(0.5 + dist / 4, 0, 1), conso: clamp(0.5 - (food - 1.5) / 5, 0, 1) };
+    const risk = { agri: clamp((0.42 - sat.agri) * 2.5, 0, 1), dist: clamp((0.35 - sat.dist) * 3, 0, 1) };
+    return { farm, food: food + (risk.dist > 0.5 ? 1 : 0), pme, dist, sat, risk };
+  }
+  function egSet(s, f, v) { egInit(s); if (!(f in s.eg.set)) return { ok: false }; s.eg.set[f] = clamp(+v, 0, 1); return { ok: true }; }
+  function egTurn(s, report) {
+    egInit(s); const E = s.eg;
+    if (E.open && E.open < s.turn) {
+      const R = egCalc(s); E.open = false; E.last = { ...R, set: { ...E.set }, turn: s.turn, until: s.turn + 4 }; E.h.push({ t: s.turn, farm: Math.round(R.farm * 10) / 10, food: Math.round(R.food * 10) / 10 });
+      tfxAdd(s, 'Négociations commerciales de l’année', { fx: { agriculture: 0.004 * R.farm, pouvoir_achat: -0.0025 * R.food, entreprises: 0.0015 * R.pme }, grp: { ruraux: 0.008 * R.farm, precaires: -0.006 * R.food, familles: -0.004 * R.food, retraites: -0.002 * R.food } }, 4);
+      if (FILM.agrofood && s.fil) s.fil.size.agrofood = clamp(s.fil.size.agrofood * (1 + 0.003 * R.pme), 0.4, 12);
+      if (!s.forecast) { const t = `Revenu agricole ${R.farm >= 0 ? '+' : '−'}${Math.abs(R.farm).toFixed(1).replace('.', ',')} %, prix des courses ${R.food >= 0 ? '+' : '−'}${Math.abs(R.food).toFixed(1).replace('.', ',')} % sur l’année.${R.risk.agri > 0.4 ? ' Les agriculteurs s’estiment floués : la colère gronde.' : ''}${R.risk.dist > 0.5 ? ' Les distributeurs répercutent sur les étiquettes.' : ''}`; log(s, R.risk.agri > 0.4 ? 'crise' : 'info', 'Négociations commerciales closes. ' + t); (report.events = report.events || []).push({ kind: 'world', title: 'Négociations commerciales closes', text: t, cost: 0 }); }
+    }
+    // chaque année, au premier trimestre : industriels et distributeurs doivent signer avant le 1er mars
+    if (s.turn % 4 === 0 && s.turn > 0 && !E.open && (!E.last || E.last.turn < s.turn)) E.open = s.turn;
+  }
+  function egInfl(s) { const L = s.eg && s.eg.last; return L && L.until > s.turn ? 0.15 * (L.food - 0.4) / 100 : 0; }
+  function egAngry(s) { const L = s.eg && s.eg.last; return L && L.until > s.turn ? L.risk.agri : 0; }
+  function egStats(s) { egInit(s); return { open: s.eg.open, set: s.eg.set, R: egCalc(s), last: s.eg.last, h: s.eg.h, due: s.eg.open ? s.eg.open : null }; }
+
+  // =========================================================================== H8 · talents : chercheurs, médecins, ingénieurs
+  const TAL = [
+    { id: 'chercheurs', name: 'Chercheurs', stock: 310, base: 0.012, ind: 'innovation', w: 0.15, word: 'labos' },
+    { id: 'medecins', name: 'Médecins', stock: 230, base: 0.006, ind: 'sante', w: 0.18, word: 'hôpitaux' },
+    { id: 'ingenieurs', name: 'Ingénieurs et informaticiens', stock: 1100, base: 0.01, ind: 'tech', w: 0.12, word: 'entreprises' }
+  ];
+  const TALM = Object.fromEntries(TAL.map(t => [t.id, t]));
+  function talInit(s) {
+    if (s.tal) return; const k = clamp((s.gdp0 || GDP0) / GDP0, 0.4, 2.5);
+    s.tal = { st: Object.fromEntries(TAL.map(t => [t.id, t.stock * k])), st0: Object.fromEntries(TAL.map(t => [t.id, t.stock * k])), prog: 0, med: 0, us: null, h: [] };
+    s.tal.attr0 = attractiveness(s);
+    s.tal.p0 = Object.fromEntries(TAL.map(t => [t.id, talParts(s, t.id).reduce((a, p) => a + p.value, 0)]));
+  }
+  // ce qui les fait partir ou venir : salaires et moyens, impôts, qualité des universités, accueil des étrangers
+  function talParts(s, id) {
+    const lvf = lid => { const L = FIL.flatMap(f => f.levers).find(l => l.id === lid); return L ? filLv(s, lid) / L.max : 0; }, T = s.tal, us = T.us && T.us.until > s.turn;
+    const P = [{ label: 'Impôt sur le revenu', value: -0.03 * pe(s, 'impot_revenu') }, { label: 'Immigration choisie', value: 0.02 * pe(s, 'immig_selection') }];
+    if (id === 'chercheurs') P.push({ label: 'Moyens de la recherche publique', value: 0.06 * pe(s, 'recherche') }, { label: 'Universités', value: 0.04 * pe(s, 'universites') }, { label: 'Programme d’accueil de chercheurs', value: 0.025 * Math.sqrt(T.prog) * (us ? 2.5 : 1) }, { label: 'Régime fiscal des impatriés', value: 0.01 * lvf('pl_impat') });
+    if (id === 'medecins') P.push({ label: 'Hôpital public', value: 0.05 * pe(s, 'hopital') }, { label: 'Formation et installation des médecins', value: 0.02 * Math.sqrt(T.med) });
+    if (id === 'ingenieurs') P.push({ label: 'Numérique et IA', value: 0.04 * pe(s, 'tech') }, { label: 'Attractivité des entreprises', value: 0.04 * (attractiveness(s) - (T.attr0 ?? attractiveness(s))) }, { label: 'Startups', value: 0.02 * pe(s, 'startups') }, { label: 'Régime fiscal des impatriés', value: 0.01 * lvf('pl_impat') });
+    if (us && id === 'chercheurs') P.push({ label: 'Coupes dans la recherche américaine', value: 0.006 });
+    return P.filter(p => Math.abs(p.value) > 1e-4);
+  }
+  // solde annuel en fraction du stock (au départ : léger exode, surtout des chercheurs)
+  function talNet(s, id) { return talParts(s, id).reduce((a, p) => a + p.value, 0) - ((s.tal.p0 || {})[id] || 0); }
+  function talTurn(s, report) {
+    talInit(s); const T = s.tal;
+    TAL.forEach(t => { const g = talNet(s, t.id) / 4 + (t.id === 'medecins' ? 0.004 * Math.sqrt(T.med) / 4 : 0); T.st[t.id] = Math.max(t.stock * 0.3, T.st[t.id] * (1 + g)); });
+    T.h.push({ t: s.turn, v: Object.fromEntries(TAL.map(t => [t.id, Math.round(T.st[t.id] / T.st0[t.id] * 1000) / 1000])) }); if (T.h.length > 40) T.h.shift();
+    // une fenêtre : Washington sabre ses budgets de recherche, des milliers de chercheurs cherchent un pays
+    if (!T.usDone && s.turn >= 3 && sideRand(s, 860) < 0.08) { T.usDone = s.turn; T.us = { at: s.turn, until: s.turn + 6 }; if (!s.forecast) { const t = 'Washington taille dans les budgets des universités et des agences scientifiques : des milliers de chercheurs américains cherchent un pays d’accueil pendant un an et demi. Un programme d’accueil rapporte deux fois et demie plus.'; log(s, 'event', 'Fuite des chercheurs américains. ' + t); (report.events = report.events || []).push({ kind: 'world', title: 'Des chercheurs américains cherchent un pays', text: t, cost: 0, good: true }); } }
+  }
+  function talSet(s, f, v) { talInit(s); if (f === 'prog') s.tal.prog = clamp(+v, 0, 3); else if (f === 'med') s.tal.med = clamp(+v, 0, 2); else return { ok: false }; return { ok: true }; }
+  function talMoney(s) { if (!s.tal) return 0; return (s.tal.prog + s.tal.med) * (s.gdp / (s.gdp0 || s.gdp)); }
+  function talIndParts(s, parts) {
+    if (!s.tal) return; TAL.forEach(t => { const r = s.tal.st[t.id] / s.tal.st0[t.id] - 1; if (Math.abs(r) > 0.002 && parts[t.ind]) parts[t.ind].push({ kind: 'macro', label: `${t.name} : arrivées et départs`, value: t.w * r }); });
+    const ri = s.tal.st.ingenieurs / s.tal.st0.ingenieurs - 1; if (Math.abs(ri) > 0.002) parts.competitivite.push({ kind: 'macro', label: 'Ingénieurs : arrivées et départs', value: 0.05 * ri });
+  }
+  function talFil(s, id) { if (!s.tal) return 0; const rc = s.tal.st.chercheurs / s.tal.st0.chercheurs - 1, ri = s.tal.st.ingenieurs / s.tal.st0.ingenieurs - 1; return ({ biotech: 0.08 * rc, medtech: 0.05 * rc, puces: 0.05 * ri, cyber: 0.06 * ri, robot: 0.04 * ri, spatial: 0.04 * rc })[id] || 0; }
+  function talStats(s) {
+    talInit(s); const T = s.tal;
+    return { prog: T.prog, med: T.med, us: T.us && T.us.until > s.turn ? T.us : null, money: talMoney(s),
+      list: TAL.map(t => ({ ...t, st: T.st[t.id], st0: T.st0[t.id], net: talNet(s, t.id), flow: talNet(s, t.id) * T.st[t.id], parts: talParts(s, t.id), hist: T.h.map(h => h.v[t.id]) })) };
+  }
+
+  // =========================================================================== H12 · la mer : pêche, marine, éolien en mer, grands fonds, routes maritimes
+  const MER0 = { france: { zee: 10.2, fleet: 6000, fish: 13, navy: 19, amp: 0.33, ports: 'Le Havre, Marseille' }, allemagne: { zee: 0.057, fleet: 1300, fish: 1.5, navy: 11, amp: 0.45, ports: 'Hambourg, Bremerhaven' }, italie: { zee: 0.54, fleet: 11900, fish: 25, navy: 18, amp: 0.1, ports: 'Gênes, Trieste' }, espagne: { zee: 1.04, fleet: 8800, fish: 30, navy: 13, amp: 0.12, ports: 'Algésiras, Valence' } };
+  function merInit(s) { if (s.mer) return; const m = MER0[(CUR || COUNTRY.france).id] || MER0.france; s.mer = { ...m, quota: 1, stock: 0.7, navyX: 0, peche: 0, ampS: m.amp, fonds: 0, red: null, escort: 0, h: [] }; }
+  function merSet(s, f, v) { merInit(s); const M_ = s.mer; if (f === 'navyX') M_.navyX = clamp(+v, 0, 4); else if (f === 'peche') M_.peche = clamp(+v, 0, 1.5); else if (f === 'ampS') M_.ampS = clamp(+v, 0, 0.6); else if (f === 'fonds') M_.fonds = clamp(Math.round(+v), 0, 2); else if (f === 'escort') M_.escort = clamp(Math.round(+v), 0, 1); else return { ok: false }; return { ok: true }; }
+  function merShips(s) { const M_ = s.mer; return M_.navy * (1 + 0.04 * (s.turn / 4) * M_.navyX / 4) * (0.75 + 0.25 * clamp(defensePct(s) / 0.02, 0.5, 1.6)); }
+  function merPower(s) {
+    if (!s.mer) return { military: 0, influence: 0, critical: 0 }; const M_ = s.mer;
+    return { military: 0.03 * (merShips(s) / M_.navy - 1) + (M_.escort && M_.red ? 0.02 : 0), influence: 0.01 * Math.log10(1 + M_.zee * 10) * (M_.escort && M_.red ? 2 : 1) - 0.004 * Math.log10(1 + M_.zee * 10), critical: M_.fonds * 0.025 * Math.min(1, M_.zee / 2) };
+  }
+  function merTurn(s, report) {
+    merInit(s); const M_ = s.mer, ev = (title, text, good) => { if (s.forecast) return; log(s, good ? 'bonus' : 'event', title + '. ' + text); (report.events = report.events || []).push({ kind: 'world', title, text, cost: 0, good }); };
+    // les stocks de poissons se reconstituent dans les aires protégées et s'épuisent quand on pêche trop
+    M_.stock = clamp(M_.stock + 0.01 * (M_.ampS - 0.2) - 0.006 * (M_.peche) + 0.003 * (0.7 - M_.stock), 0.3, 1);
+    // décembre : le Conseil des ministres de la pêche fixe les quotas de l'année suivante
+    if (s.turn % 4 === 3) { const old = M_.quota; M_.quota = clamp(M_.quota * (1 + 0.25 * (M_.stock - 0.68)) + 0.03 * ((s.rel ? s.rel.union : 0.6) - 0.6), 0.6, 1.4); ev('Quotas de pêche fixés à Bruxelles', `Vos pêcheurs pourront prélever ${M_.quota >= old ? 'davantage' : 'moins'} l’an prochain (${Math.round(M_.quota * 100)} % de la référence). ${M_.stock < 0.6 ? 'Les stocks sont en mauvais état : les scientifiques réclament des baisses.' : 'Les stocks tiennent.'}`, M_.quota >= old); }
+    // la mer Rouge : des attaques détournent le fret par le cap de Bonne-Espérance
+    if (!M_.red && s.turn >= 2 && sideRand(s, 880) < 0.05) { M_.red = { at: s.turn, until: s.turn + 8 }; ev('Attaques en mer Rouge', 'Des navires marchands sont visés au large du Yémen : les armateurs contournent l’Afrique. Fret plus cher, délais plus longs, inflation en hausse. Une escorte navale européenne se monte : y participer coûte, mais écourte la crise et grandit votre influence.'); }
+    if (M_.red) { if (M_.escort) M_.red.until -= sideRand(s, 881) < 0.35 * Math.min(1.5, merShips(s) / 15) ? 1 : 0; if (s.turn >= M_.red.until) { M_.red = null; M_.escort = 0; ev('La mer Rouge rouvre', 'Les armateurs reprennent la route de Suez : le fret redevient bon marché.', true); } }
+    M_.h.push({ t: s.turn, q: Math.round(M_.quota * 100) / 100, st: Math.round(M_.stock * 100) / 100, sh: Math.round(merShips(s) * 10) / 10 }); if (M_.h.length > 40) M_.h.shift();
+  }
+  function merInfl(s) { return s.mer && s.mer.red ? 0.0025 : 0; }
+  function merMoney(s) { if (!s.mer) return 0; const sc = s.gdp / (s.gdp0 || s.gdp), M_ = s.mer; return (M_.navyX + M_.peche + (M_.escort && M_.red ? 0.8 : 0) + 0.3 * Math.max(0, M_.ampS - M_.amp)) * sc - (M_.fonds === 2 ? 0.6 * Math.min(1, M_.zee / 2) * sc : 0); }
+  function merIndParts(s, parts) {
+    if (!s.mer) return; const M_ = s.mer;
+    if (M_.red) { parts.exportations.push({ kind: 'macro', label: 'Mer Rouge : fret détourné', value: -0.01 }); if (parts.industrie) parts.industrie.push({ kind: 'macro', label: 'Mer Rouge : délais d’approvisionnement', value: -0.006 }); }
+    const da = M_.ampS - M_.amp; if (Math.abs(da) > 0.01) parts.environnement.push({ kind: 'macro', label: 'Aires marines protégées', value: 0.05 * da });
+    if (M_.fonds) parts.environnement.push({ kind: 'macro', label: 'Exploitation des grands fonds marins', value: -0.012 * M_.fonds * Math.min(1, M_.zee / 2) });
+    const fishInc = (M_.quota - 1) + 0.25 * M_.peche; if (Math.abs(fishInc) > 0.01 && parts.agriculture) parts.agriculture.push({ kind: 'macro', label: 'Pêche : quotas et modernisation', value: 0.01 * fishInc * Math.min(1, M_.fish / 15) });
+  }
+  function merMood(s, parts) {
+    if (!s.mer) return; const M_ = s.mer, w = Math.min(1, M_.fish / 15), fi = (M_.quota - 1) + 0.25 * M_.peche - 0.4 * Math.max(0, M_.ampS - M_.amp);
+    if (Math.abs(fi) > 0.01 && parts.ruraux) parts.ruraux.push({ kind: 'mer', label: 'Pêcheurs', value: 0.02 * fi * w });
+    if (M_.fonds && parts.ecologistes) parts.ecologistes.push({ kind: 'mer', label: 'Grands fonds marins', value: -0.03 * M_.fonds * Math.min(1, M_.zee / 2) });
+    if (M_.ampS - M_.amp > 0.02 && parts.ecologistes) parts.ecologistes.push({ kind: 'mer', label: 'Aires marines protégées', value: 0.05 * (M_.ampS - M_.amp) });
+  }
+  function merStats(s) {
+    merInit(s); const M_ = s.mer, off = s.grid ? gridCap(s, 'off') : 0, P = merPower(s);
+    const score = clamp(0.25 * Math.min(1, Math.log10(1 + M_.zee * 10) / 2) + 0.3 * Math.min(1, merShips(s) / 25) + 0.15 * Math.min(1, off / 20) + 0.15 * M_.stock + 0.15 * (M_.red && M_.escort ? 1 : 0.5), 0, 1);
+    return { ...M_, ships: merShips(s), off, power: P, score, money: merMoney(s), infl: merInfl(s), fishInc: (M_.quota - 1) + 0.25 * M_.peche - 0.4 * Math.max(0, M_.ampS - M_.amp) };
   }
 
   // --------------------------------------------------------------------------- l'actualité du monde : des tendances qui durent, et la question qu'elles posent
@@ -7996,7 +8197,7 @@
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
     createGame, endTurn, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
-    oppAttacks, mkStats, filValueChain, opaStats, opaDecide, pairStats, relocDecide, MS_RIV, flowNSet, tradeByActor, serialize, deserialize, CAP_MAX, flowXSet, flowXForecast, flowXAll, growthEngine, worldCatch, flowAll, flowSet, flowForecast, flowCalc, flowTotals, wpStats, wpSet, wpOffer, wpSetGoal, wpEffects, WPA, ESC, WP_VIA, duoStats, duoSet, DUO_KIND, partyStats, partySet, mffStats, mffSet, households, priceStats, housingDash, councilStats, councilSet, summitStats, summitSet, worldCalStats, SCENARIOS, applyScenario, gridSetRate, gridRateCost, gridRateMax, tradeByPartner, trendForecast, TREND_M, filGrowthParts, filLeverFx, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridForecast, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, filStats, filSet, FIL, aiTier, trendsStats, TREND, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
+    fiStats, fiSet, patStats, patSet, egStats, egSet, egCalc, talStats, talSet, merStats, merSet, TAL, oppAttacks, mkStats, filValueChain, opaStats, opaDecide, pairStats, relocDecide, MS_RIV, flowNSet, tradeByActor, serialize, deserialize, CAP_MAX, flowXSet, flowXForecast, flowXAll, growthEngine, worldCatch, flowAll, flowSet, flowForecast, flowCalc, flowTotals, wpStats, wpSet, wpOffer, wpSetGoal, wpEffects, WPA, ESC, WP_VIA, duoStats, duoSet, DUO_KIND, partyStats, partySet, mffStats, mffSet, households, priceStats, housingDash, councilStats, councilSet, summitStats, summitSet, worldCalStats, SCENARIOS, applyScenario, gridSetRate, gridRateCost, gridRateMax, tradeByPartner, trendForecast, TREND_M, filGrowthParts, filLeverFx, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridForecast, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, filStats, filSet, FIL, aiTier, trendsStats, TREND, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.MANDAT = API;

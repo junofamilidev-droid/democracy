@@ -1833,7 +1833,7 @@
       damage: { confiance: -0.02, economie: -0.01 }, annoy: { ruraux: -0.02, retraites: -0.02 }, concede: { money: -3, pol: { fonction_publique: 0.1 } } },
     { id: 'agriculteurs', name: 'Agriculteurs', group: 'ruraux', icon: 'agriculture', title: 'Colère agricole',
       text: 'Tracteurs sur les autoroutes, préfectures couvertes de fumier : les agriculteurs dénoncent normes, revenus et concurrence étrangère.',
-      tension: s => 4 * pos0((s.indStart ? s.indStart.agriculture : 0.48) - s.ind.agriculture) + 0.005 * pos0(lv0(s, 'pesticides')) + (s.lev && s.lev.accords === 1 ? 0.35 : 0) + 1.5 * pos0(s.pol.normes_env - P0('normes_env')) + 1.2 * moodDrop(s, 'ruraux'),
+      tension: s => 4 * pos0((s.indStart ? s.indStart.agriculture : 0.48) - s.ind.agriculture) + 0.005 * pos0(lv0(s, 'pesticides')) + (s.lev && s.lev.accords === 1 ? 0.35 : 0) + 1.5 * pos0(s.pol.normes_env - P0('normes_env')) + 1.2 * moodDrop(s, 'ruraux') + 0.8 * ((s.eg && s.eg.last && s.eg.last.until > s.turn) ? s.eg.last.risk.agri : 0),
       damage: { economie: -0.01, securite: -0.015, confiance: -0.01 }, annoy: { entrepreneurs: -0.02 }, concede: { money: -3, pol: { agriculture: 0.1 } } },
     { id: 'carburant', name: 'Automobilistes', group: 'ruraux', icon: 'taxe_carbone', title: 'Révolte contre le prix du carburant',
       text: 'Ronds-points occupés chaque samedi, manifestations qui dégénèrent : la France des voitures se soulève contre la vie chère.',
