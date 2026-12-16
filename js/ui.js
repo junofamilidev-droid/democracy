@@ -122,6 +122,7 @@
     // onglet Pays mis de côté pour l'instant (PAYS_ON)
     { id: 'parlement', name: 'Parlement', icon: 'parliament' },
     { id: 'ligne', name: 'Ligne politique', icon: 'compass' },
+    { id: 'toile', name: 'Toile des causes', icon: 'network' },
     { id: 'stats', name: 'Statistiques', icon: 'stats' },
     { id: 'opinion', name: 'Opinion', icon: 'opinion' },
     { id: 'budget', name: 'Budget', icon: 'budget' },
@@ -167,7 +168,8 @@
     const shown = S.pollShown ?? S.poll;
     const prev = h.length > 1 ? (h[h.length - 2].pollShown ?? h[h.length - 2].poll) : shown;
     const dp = shown - prev;
-    const rows = D.GROUPS.map(g => ({ g, a: pl.byGroup[g.id] })).sort((a, b) => b.a - a.a);
+    const gs = ui.gSort || 'pop', elect = ((S.demo && S.demo.pop) || 68) * 0.72;
+    const rows = D.GROUPS.map(g => ({ g, a: pl.byGroup[g.id], n: (pl.size ? pl.size[g.id] : 0) * elect })).sort((a, b) => gs === 'size' ? b.n - a.n : gs === 'name' ? a.g.name.localeCompare(b.g.name, 'fr') : b.a - a.a);
     const prom = M.promiseStatus(S);
     return `<aside class="sidebar ${ui.sideOpen ? 'open' : ''}" aria-label="Opinion publique">
       <div class="pop">
@@ -181,10 +183,10 @@
       </div>
       <button class="side-toggle" data-action="toggle-side">${ui.sideOpen ? 'Masquer les groupes' : 'Voir les groupes d’électeurs'}</button>
       <div class="side-body">
-        <div class="label side-h">Groupes d’électeurs</div>
+        <div class="side-gh"><span class="label">Électeurs</span><span class="gsort">${[['pop', 'Vote'], ['size', 'Taille'], ['name', 'A→Z']].map(([k, l]) => `<button class="${gs === k ? 'on' : ''}" data-action="g-sort" data-id="${k}" title="${k === 'pop' ? 'Trier par vote pour vous' : k === 'size' ? 'Trier par nombre d’électeurs' : 'Trier par nom'}">${l}</button>`).join('')}</span></div>
         <div class="glist">${rows.map(r => `<button class="gitem" data-action="explain-grp" data-id="${r.g.id}" data-key="grp:${r.g.id}">
           <span class="gicon">${I(r.g.id)}</span>
-          <span class="gname">${esc(r.g.name)}</span><span class="num gval ${r.a >= 0.5 ? 'good' : 'bad'}">${Math.round(r.a * 100)}</span>
+          <span class="gname">${esc(r.g.name)}<small class="gn">${nf1.format(r.n)} M d’électeurs</small></span><span class="num gval ${r.a >= 0.5 ? 'good' : 'bad'}">${Math.round(r.a * 100)}</span>
           <span class="gbar"><i style="width:${r.a * 100}%" class="${r.a >= 0.5 ? 'ok' : 'ko'}"></i></span>
         </button>`).join('')}</div>
         ${prom.length ? `<div class="label side-h">Promesses</div><div class="plist">${prom.map(p => `<div class="pitem"><span class="${p.kept ? 'good' : 'warn'}">${I(p.kept ? 'check' : 'star')}</span><span><b>${esc(p.name)}</b><small>${esc(p.goal)}</small><span class="gbar"><i style="width:${p.progress * 100}%" class="${p.kept ? 'ok' : 'mid'}"></i></span></span></div>`).join('')}</div>` : ''}
@@ -241,14 +243,29 @@
   }
   function dosTokens(cat) {
     return Object.entries(DOS).filter(([, d]) => d.cat === cat).map(([id, d]) => { const x = dosInfo(id);
-      return `<button class="token host dos ${x.alert ? 'alert' : ''}" data-action="open-dos" data-id="${id}" style="--e:${clamp(x.v, 0, 1).toFixed(3)}" title="Effet immédiat, sans passer par le Parlement">
+      return `<button class="token host dos ${x.alert ? 'alert' : ''}" data-action="open-dos" data-id="${id}" data-key="dos:${id}" style="--e:${clamp(x.v, 0, 1).toFixed(3)}" title="Effet immédiat, sans passer par le Parlement">
         <span class="rk-shape"><span class="rk-in">${I(d.icon)}</span></span>${x.alert ? `<span class="tk-badge" title="À traiter">${I('alert')}</span>` : ''}
         <span class="rk-tag">${esc(x.tag)}</span><span class="tk-name">${esc(d.name)}</span><span class="tk-lvl num">${esc(x.val)}</span></button>`; }).join('');
+  }
+  // ce que le dossier touche : les mêmes chiffres et les mêmes groupes que ceux qui s'allument au survol sur le plateau
+  function dosTouch(id) {
+    const g = M.graph(S, 'dos:' + id), live = g.effects.filter(e => e.key && Math.abs(e.value) > 0.0004), idle = g.effects.filter(e => e.key && Math.abs(e.value) <= 0.0004), money = g.effects.find(e => e.money != null);
+    const nm = e => e.key.startsWith('ind:') ? nodeName(e.key) : e.name, ic = e => e.key.startsWith('grp:') ? I(e.key.slice(4)) : I(e.key.slice(4));
+    return `<div class="dos-touch"><div class="label">Ce que ce dossier touche en ce moment</div>
+      ${live.length ? `<div class="fx-list">${live.slice(0, 8).map(e => `<button class="dt-r" data-action="${e.key.startsWith('ind:') ? 'explain-ind' : 'explain-grp'}" data-id="${e.key.slice(4)}" data-key="${e.key}">${fxRow(nm(e), e.value, 0.03)}</button>`).join('')}</div>` : '<p class="small muted">Rien pour l’instant : vos réglages sont ceux du début du mandat.</p>'}
+      ${money ? `<p class="small">Budget : <b class="${toneOf(money.money)}">${money.money >= 0 ? '+' : '−'}${mdf(Math.abs(money.money))} par an</b> par rapport au début.</p>` : ''}
+      ${idle.length ? `<div class="dt-idle"><small class="muted">Peut aussi toucher :</small>${idle.map(e => `<span class="dt-chip ${e.weight > 0 ? 'pos' : 'neg'}" data-key="${e.key}">${esc(nm(e))}</span>`).join('')}</div>` : ''}</div>`;
+  }
+  // un réglage qui relève de la loi : sa valeur, et le chemin vers le Parlement
+  function lawLever(lid, note) {
+    const l = M.LEV[lid]; if (!l) return ''; const v = S.lev[lid], pend = S.bills.find(b => b.id === l.host);
+    return `<div class="dos-law"><span class="dl-ic">${I('parliament')}</span><span class="dl-t"><b>${esc(l.name)} : ${esc(M.fmtLev(lid, v))}</b><small>${esc(note || l.desc)}${Math.abs(S.levEff[lid] - v) > l.step * 0.5 ? ` · effet en cours : ${esc(M.fmtLev(lid, S.levEff[lid]))}` : ''}</small></span><button class="btn sm" data-action="open-policy" data-id="${l.host}">${pend ? 'Loi en cours' : 'Changer par la loi'} ›</button></div>`;
   }
   function dosSheet(id) {
     const d = DOS[id]; if (!d) return '';
     const body = id === 'fi' ? fiPanel() : id === 'pat' ? patPanel() : id === 'tal' ? entTalents() : id === 'mer' ? viewMer() : '';
-    return `<div class="sheet-head"><span class="sheet-icon">${I(d.icon)}</span><div><div class="label">Dossier · ${esc(D.CATEGORIES.find(c => c.id === d.cat).name)} · effet immédiat</div><h2>${esc(d.title)}</h2><p class="small muted">${esc(d.sub)} Ces réglages relèvent du gouvernement : ils s’appliquent dès la fin du trimestre, sans vote.</p></div></div>
+    return `<div class="sheet-head"><span class="sheet-icon">${I(d.icon)}</span><div><div class="label">Dossier · ${esc(D.CATEGORIES.find(c => c.id === d.cat).name)}</div><h2>${esc(d.title || d.name)}</h2><p class="small muted">${esc(d.sub || '')} Les réglages du gouvernement s’appliquent dès la fin du trimestre ; ceux qui relèvent de la loi passent par le Parlement.</p></div></div>
+      ${dosTouch(id)}
       <div class="dos-body">${body}</div>`;
   }
   function guideDone() { try { return localStorage.getItem('mandat-guide') === '1'; } catch (e) { return !!ui.guideDone; } }
@@ -987,7 +1004,7 @@
     const parts = (f.parts || []).filter(p => Math.abs(p.value) >= eps).sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
     const sign1 = v => figDeltaFmt(f, v);
     const row = p => { const tone = f.good ? (p.value * f.good > 0 ? 'good' : 'bad') : '';
-      const target = p.link && FIG_BY_IND[p.link] ? `data-action="open-fig" data-id="${FIG_BY_IND[p.link]}"` : p.pid && M.POL[p.pid] ? `data-action="open-policy" data-id="${p.pid}"` : '';
+      const target = p.link && FIG_BY_IND[p.link] ? `data-action="open-fig" data-id="${FIG_BY_IND[p.link]}"` : p.pid && M.POL[p.pid] ? `data-action="open-policy" data-id="${p.pid}"` : p.dos ? `data-action="open-dos" data-id="${p.dos}"` : '';
       const lbl = p.link && FIG_BY_IND[p.link] ? (M.FIGS.find(x => x.id === FIG_BY_IND[p.link]) || {}).label || p.label : p.label;
       return `<div class="why-row">${target ? `<button class="why-l" ${target}>${esc(lbl)} ${I('arrowUp', 'rot')}</button>` : `<span class="why-l">${esc(p.label)}</span>`}<b class="num ${tone}">${sign1(p.value)}</b>
         ${p.detail ? `<div class="why-sub">${p.detail.filter(x => Math.abs(x.value) >= eps / 2).map(x => `<span>${esc(x.label)} <b class="${f.good ? (x.value * f.good > 0 ? 'good' : 'bad') : ''}">${sign1(x.value)}</b></span>`).join('')}</div>` : ''}</div>`; };
@@ -2010,7 +2027,7 @@
         <div class="fi-side">
           <div class="facts"><div><span class="label">Bénéfices déclarés ailleurs</span><b class="${F.share > F.share0 + 0.005 ? 'bad' : F.share < F.share0 - 0.005 ? 'good' : ''}">${nf0.format(F.share * 100)} %</b><small>${nf0.format(F.share0 * 100)} % au début du mandat</small></div>
             <div><span class="label">Impôt perdu</span><b class="bad">${mdf(F.lost)}</b><small>par an · l’impôt encaissé : ${mdf(F.is)}</small></div></div>
-          ${sl('Taxe sur les géants du numérique', F.dst, { k: 'fi', f: 'dst', fmt: 'dst', min: 0, max: 8, step: 0.5, ends: ['aucune', '8 % du chiffre d’affaires'], hint: `Rapporte ${mdf(F.money.dst)} par an. Washington y voit une attaque contre ses entreprises.` })}
+          ${lawLever('taxe_numerique', `Rapporte ${mdf(F.money.dst)} par an. Washington y voit une attaque contre ses entreprises.`)}
           ${sl('Lutte contre l’optimisation fiscale', F.anti, { k: 'fi', f: 'anti', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['moyens actuels', 'contrôles massifs'], hint: `Divise jusqu’à par deux la fuite des bénéfices · coût ${F.money.anti > 0.05 ? mdf(F.money.anti) + '/an' : 'nul'}` })}
           <label class="fi-tg"><input type="checkbox" data-action="fi-us" ${F.us ? 'checked' : ''}><span><b>Appliquer l’impôt minimum aux groupes américains</b><small>Malgré l’exemption négociée par Washington : ${mdf(1.6 * S.gdp / 2600)} de plus par an, mais une vraie irritation américaine.</small></span></label>
           <div class="fi-us ${F.irr > 0.25 ? 'bad' : F.irr > 0.02 ? 'warn' : ''}">${I('globe')}<span>Washington est <b>${usW}</b>${F.usEsc != null ? ` · escalade au cran ${F.usEsc}` : ''}. Au-delà, il prépare des surtaxes sur votre luxe, vos vins et vos avions. <button class="link" data-action="open-actor" data-id="usa">Voir la relation</button></span></div>
@@ -2027,8 +2044,7 @@
         <div><span class="label">Héritages et donations</span><b>${mdf(P.flow)}</b><small>par an · ${nf1.format(P.eff * 100)} % prélevés (${mdf(P.taxed)})</small></div></div>
       <div class="cols even"><div>${ch}<div class="legend"><span><i style="background:var(--bad)"></i>Part des 10 % les plus riches</span><span><i style="background:var(--good)"></i>Jeunes propriétaires</span></div>
         <div class="label">Ce qui fait bouger les choses</div><div class="why">${P.parts.length ? P.parts.map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><span class="num small ${toneOf(-p.top)}">${Math.abs(p.top) > 1e-4 ? (p.top > 0 ? '+' : '−') + nf1.format(Math.abs(p.top) * 100) + ' pt de concentration' : ''}</span><span class="num small ${toneOf(p.y)}">${Math.abs(p.y) > 1e-4 ? (p.y > 0 ? '+' : '−') + nf1.format(Math.abs(p.y) * 100) + ' pt de jeunes propriétaires' : ''}</span></div>`).join('') : '<p class="small muted">Rien n’a encore bougé.</p>'}</div></div>
-        <div>${sl('Abattement par enfant sur les héritages', P.abat, { k: 'pat', f: 'abat', fmt: 'kEur', min: 0, max: 1500, step: 25, ends: ['aucun', '1,5 M€'], hint: 'Plus haut, il soulage les familles aisées (retraités, conservateurs contents) mais concentre le patrimoine.' })}
-          ${sl('Donations exonérées pour un premier achat', P.don, { k: 'pat', f: 'don', fmt: 'kEur', min: 0, max: 300, step: 25, ends: ['aucune', '300 000 €'], hint: 'Les parents et grands-parents aident les jeunes à acheter plus tôt. Coûte un peu de recettes.' })}
+        <div>${lawLever('abattement')}${lawLever('donation_jeunes')}
           <p class="small">${P.money > 0.05 ? `Manque à gagner : <b class="bad">${mdf(P.money)}/an</b> par rapport au début. ` : P.money < -0.05 ? `Recettes en plus : <b class="good">${mdf(-P.money)}/an</b>. ` : ''}Taux maximal sur les successions : <b>${nf0.format(P.succ)} %</b>, <button class="link" data-action="open-policy" data-id="impot_fortune">à changer par la loi</button> avec l’impôt sur la fortune. Revenus du capital : <button class="link" data-action="open-policy" data-id="impot_revenu">impôt sur le revenu</button>.</p></div></div></section>`;
   }
   // ------------------------------------------------------------------ H6 · négociations commerciales
@@ -2080,6 +2096,77 @@
           ${sl('Exploitation des grands fonds marins', R.fonds, { k: 'mer', f: 'fonds', fmt: 'fonds', min: 0, max: 2, step: 1, ends: ['interdite', 'exploitation'], hint: R.zee < 0.5 ? 'Votre zone économique est petite : peu à gagner.' : 'Métaux critiques et redevances, mais l’environnement et les écologistes en paient le prix.' })}
           <p class="small">Effet sur votre puissance : armée ${R.power.military >= 0 ? '+' : '−'}${nf1.format(Math.abs(R.power.military) * 100)} pt, influence +${nf1.format(R.power.influence * 100)} pt, matières critiques +${nf1.format(R.power.critical * 100)} pt. Éolien en mer : <button class="link" data-action="en-open">électricité et centrales</button>.</p>
           ${R.money > 0.05 ? `<p class="small muted">Coût total : ${mdf(R.money)} par an.</p>` : R.money < -0.05 ? `<p class="small muted">Redevances nettes : ${mdf(-R.money)} par an.</p>` : ''}</section></div>`;
+  }
+  // ------------------------------------------------------------------ la toile des causes : mesures → chiffres → électeurs
+  let webAdj = {};
+  function viewToile() {
+    const W = M.web(S), N = Object.fromEntries(W.nodes.map(n => [n.key, n])), cats = D.CATEGORIES;
+    const live = ui.webLive, sel = ui.webSel && N[ui.webSel] ? ui.webSel : null;
+    const X = { pol: 300, ind: 760, sit: 960, grp: 1200 }, ROW = 15.5, TOP = 36;
+    // colonne des mesures, rangées par domaine, les dossiers en tête de leur domaine
+    let y = TOP; const heads = [];
+    cats.forEach(c => { heads.push({ c, y: y + 4 }); y += ROW * 1.4;
+      W.nodes.filter(n => n.type === 'dos' && n.cat === c.id).concat(W.nodes.filter(n => n.type === 'pol' && n.cat === c.id)).forEach(n => { n.x = X.pol; n.y = y; y += ROW; }); y += ROW * 0.5; });
+    const H = Math.max(y + 20, 900);
+    // les chiffres : taille selon l'importance, les plus reliés au centre
+    const inds = W.nodes.filter(n => n.type === 'ind'), mx = Math.max(...inds.map(n => n.imp || 0));
+    inds.forEach(n => { n.r = 6 + 17 * Math.sqrt((n.imp || 0) / mx); });
+    const ord = inds.slice().sort((a, b) => (b.imp || 0) - (a.imp || 0)), seq = []; ord.forEach((n, i) => { if (i % 2) seq.push(n); else seq.unshift(n); });
+    const tot = seq.reduce((a, n) => a + 2 * n.r, 0), gap = Math.max(6, (H - TOP - 20 - tot) / (seq.length - 1)); let yy = TOP;
+    seq.forEach(n => { n.x = X.ind; n.y = yy + n.r; yy += 2 * n.r + gap; });
+    // les situations, à hauteur du chiffre qui les déclenche
+    const used = {}; W.nodes.filter(n => n.type === 'sit').forEach(n => { const w = N['ind:' + n.watch]; const k = n.watch || '_'; used[k] = (used[k] || 0) + 1; n.x = X.sit + (used[k] - 1) * 14; n.y = (w ? w.y : H - 30) + (used[k] - 1) * 13 - 6; });
+    // les groupes, taille selon leur poids dans l'électorat
+    const grps = W.nodes.filter(n => n.type === 'grp'), gy = (H - TOP) / grps.length;
+    grps.slice().sort((a, b) => b.vote - a.vote).forEach((n, i) => { n.x = X.grp; n.y = TOP + gy * (i + 0.5); n.r = 7 + 22 * Math.sqrt(n.size || 0.1); });
+    // les liens
+    const rOf = n => n.type === 'ind' ? n.r : n.type === 'grp' ? n.r : n.type === 'sit' ? 6 : 4;
+    const path = e => { const a = N[e.a], b = N[e.b];
+      if (a.type === 'ind' && b.type === 'ind') { const x0 = a.x + a.r, x1 = b.x + b.r, k = 30 + 0.22 * Math.abs(b.y - a.y); return `M${x0},${a.y} C${x0 + k},${a.y} ${x1 + k},${b.y} ${x1},${b.y}`; }
+      const x0 = a.x + rOf(a), x1 = b.x - rOf(b), back = x1 < x0; if (back) { const k = 40 + 0.15 * Math.abs(b.y - a.y); return `M${a.x - rOf(a)},${a.y} C${a.x - rOf(a) - k},${a.y} ${b.x + rOf(b) + k},${b.y} ${b.x + rOf(b)},${b.y}`; }
+      const mxp = (x0 + x1) / 2; return `M${x0},${a.y} C${mxp},${a.y} ${mxp},${b.y} ${x1},${b.y}`; };
+    webAdj = {}; W.edges.forEach(e => { (webAdj[e.a] = webAdj[e.a] || new Set()).add(e.b); (webAdj[e.b] = webAdj[e.b] || new Set()).add(e.a); });
+    const isLive = e => Math.abs(e.v) > 0.004;
+    const edges = W.edges.filter(e => !live || isLive(e)).map((e, i) => `<path class="we ${e.w > 0 ? 'p' : 'n'} ${isLive(e) ? 'lv' : ''} ${e.ramp != null && e.ramp < 0.97 && isLive(e) ? 'rp' : ''}" data-a="${e.a}" data-b="${e.b}" d="${path(e)}" style="stroke-width:${(0.7 + 9 * Math.min(0.35, Math.abs(e.w))).toFixed(2)}"/>`).join('');
+    const lbl = (x, y, t, anchor, cls) => `<text x="${x}" y="${y}" text-anchor="${anchor}" class="wl ${cls || ''}">${esc(t)}</text>`;
+    const nodes = W.nodes.map(n => {
+      const k = `data-key="${n.key}" data-action="web-sel" data-id="${n.key}"`;
+      if (n.type === 'pol' || n.type === 'dos') { const ramp = n.moving ? `<circle cx="${n.x}" cy="${n.y}" r="7.5" class="wramp" style="stroke-dasharray:${(n.ramp * 47.1).toFixed(1)} 47.1"/>` : '';
+        return `<g class="wn ${n.type} c-${n.cat} ${n.queued ? 'queued' : ''} ${sel === n.key ? 'sel' : ''}" ${k}>${ramp}${n.type === 'dos' ? `<circle cx="${n.x}" cy="${n.y}" r="5.5" class="wd"/>` : `<rect x="${n.x - 4}" y="${n.y - 4}" width="8" height="8" rx="2" class="wp" style="opacity:${(0.35 + 0.65 * Math.min(1, n.lvl / 0.8)).toFixed(2)}"/>`}${lbl(n.x - 12, n.y + 3.5, n.name + (n.moving ? ` · ${Math.round(n.ramp * 100)} %` : ''), 'end', n.type === 'dos' ? 'b' : '')}</g>`; }
+      if (n.type === 'ind') { const d = n.value - n.start, tone = Math.abs(d) < 0.01 ? '' : d > 0 ? 'up' : 'dn';
+        return `<g class="wn ind ${tone} ${sel === n.key ? 'sel' : ''}" ${k}><circle cx="${n.x}" cy="${n.y}" r="${n.r.toFixed(1)}" class="wi" style="--f:${n.value.toFixed(3)}"/><circle cx="${n.x}" cy="${n.y}" r="${(n.r * Math.sqrt(Math.max(0.04, n.value))).toFixed(1)}" class="wif"/>${lbl(n.x - n.r - 6, n.y + 3.5, nodeName(n.key), 'end', n.r > 14 ? 'b' : '')}${n.r > 13 ? `<text x="${n.x}" y="${n.y + 4}" text-anchor="middle" class="wv">${Math.round(n.value * 100)}</text>` : ''}</g>`; }
+      if (n.type === 'sit') return `<g class="wn sit ${n.active ? (n.bad ? 'on bad' : 'on good') : 'off'} ${sel === n.key ? 'sel' : ''}" ${k}><path d="M${n.x},${n.y - 6} L${n.x + 6},${n.y} L${n.x},${n.y + 6} L${n.x - 6},${n.y} Z" class="ws"/>${n.active ? lbl(n.x + 10, n.y + 3.5, n.name, 'start', 'sitl') : ''}</g>`;
+      return `<g class="wn grp ${sel === n.key ? 'sel' : ''}" ${k}><circle cx="${n.x}" cy="${n.y}" r="${n.r.toFixed(1)}" class="wg" style="--v:${n.vote.toFixed(3)}"/><text x="${n.x}" y="${n.y + 4}" text-anchor="middle" class="wv">${Math.round(n.vote * 100)}</text>${lbl(n.x + n.r + 8, n.y + 4, n.name, 'start', 'b')}</g>`;
+    }).join('');
+    const hd = heads.map(h => `<text x="20" y="${h.y}" class="wh c-${h.c.id}">${esc(h.c.name.toUpperCase())}</text>`).join('') + `<text x="${X.ind}" y="16" text-anchor="middle" class="wcol">LES CHIFFRES DU PAYS</text><text x="${X.sit}" y="16" text-anchor="middle" class="wcol">SITUATIONS</text><text x="${X.grp}" y="16" text-anchor="middle" class="wcol">LES ÉLECTEURS</text>`;
+    const card = sel ? webCard(sel, N) : `<div class="wcard"><b>Survolez un élément</b><p class="small muted">Seuls ses liens restent visibles : en vert ce qu’il fait monter, en rouge ce qu’il fait baisser, plus épais quand l’effet est fort. Les lignes s’animent dans le sens de l’effet. Cliquez pour épingler et ouvrir sa fiche.</p></div>`;
+    return `<div class="page toile"><section class="panel web-panel"><div class="panel-head"><h3>La toile des causes</h3><p>Tout le pays en un seul réseau : vos mesures et vos dossiers à gauche, les chiffres au centre (plus gros quand ils pèsent plus), les situations en cours, et les électeurs à droite.</p></div>
+      <div class="web-bar"><div class="seg"><button class="seg-b" aria-pressed="${!live}" data-action="web-live" data-id="0">Tous les liens</button><button class="seg-b" aria-pressed="${!!live}" data-action="web-live" data-id="1">Effets en cours</button></div>
+        <div class="legend"><span><i style="background:var(--good)"></i>fait monter</span><span><i style="background:var(--bad)"></i>fait baisser</span><span><i class="lg-ramp"></i>loi qui monte en charge</span><span><i class="lg-dos"></i>dossier</span><span><i class="lg-sit"></i>situation en cours</span></div></div>
+      <div class="web-wrap"><svg class="web ${sel ? 'pinned' : ''}" viewBox="0 0 1420 ${Math.ceil(H)}" role="img" aria-label="Réseau des causes et des effets"><g class="wes">${edges}</g>${hd}<g class="wns">${nodes}</g></svg>${card}</div></section></div>`;
+  }
+  function webCard(key, N) {
+    const n = N[key], g = M.graph(S, key), [t, id] = key.split(':');
+    const open = t === 'pol' ? `data-action="open-policy" data-id="${id}"` : t === 'dos' ? `data-action="open-dos" data-id="${id}"` : t === 'ind' ? `data-action="explain-ind" data-id="${id}"` : t === 'grp' ? `data-action="explain-grp" data-id="${id}"` : `data-action="explain-sit" data-id="${id}" data-key="sit:${id}"`;
+    const row = c => `<li><span>${esc(c.key && c.key.startsWith('ind:') ? nodeName(c.key) : c.name)}</span><b class="${toneOf(c.value)}">${Math.abs(c.value) > 0.0005 ? pts(c.value) : (c.weight > 0 ? '↗' : '↘')}</b></li>`;
+    const eff = g.effects.filter(c => c.key).slice(0, 6), cau = g.causes.filter(c => Math.abs(c.value) > 0.001).slice(0, 6);
+    const sub = t === 'pol' ? `${esc(M.fmtPol(id, S.pol[id]))}${n.moving ? ` · effet atteint ${Math.round(n.ramp * 100)} %` : ''}` : t === 'ind' ? `${Math.round(n.value * 100)} / 100 · ${n.value >= n.start ? '+' : '−'}${Math.round(Math.abs(n.value - n.start) * 100)} depuis le début` : t === 'grp' ? `${Math.round(n.vote * 100)} % votent pour vous · ${nf0.format((n.size || 0) * 100)} % de l’électorat` : t === 'sit' ? (n.active ? 'en cours' : 'pas en cours') : 'dossier du gouvernement';
+    return `<div class="wcard on"><div class="wc-h"><b>${esc(t === 'ind' ? nodeName(key) : n.name)}</b><button class="btn sm" data-action="web-sel" data-id="">✕</button></div><small class="muted">${sub}</small>
+      ${cau.length && t !== 'pol' && t !== 'dos' ? `<div class="label">Ce qui le fait bouger</div><ul class="clean wc-l">${cau.map(row).join('')}</ul>` : ''}
+      ${eff.length ? `<div class="label">Ce qu’il touche</div><ul class="clean wc-l">${eff.map(row).join('')}</ul>` : ''}
+      <button class="btn sm primary" ${open}>Ouvrir la fiche ›</button></div>`;
+  }
+  // survol : seuls les liens du nœud restent, animés dans le sens de l'effet
+  function webFocus(key) {
+    const svg = app.querySelector('svg.web'); if (!svg) return;
+    svg.querySelectorAll('.we.on').forEach(x => x.classList.remove('on', 'in'));
+    svg.querySelectorAll('.wn.nb').forEach(x => x.classList.remove('nb'));
+    if (!key) { svg.classList.remove('focus'); return; }
+    svg.classList.add('focus');
+    svg.querySelectorAll(`.we[data-a="${key}"]`).forEach(x => x.classList.add('on'));
+    svg.querySelectorAll(`.we[data-b="${key}"]`).forEach(x => x.classList.add('on', 'in'));
+    (webAdj[key] || new Set()).forEach(k => { const el = svg.querySelector(`.wn[data-key="${k}"]`); if (el) el.classList.add('nb'); });
+    const me = svg.querySelector(`.wn[data-key="${key}"]`); if (me) me.classList.add('nb');
   }
   function viewBudget() {
     const fin = M.finances(S);
@@ -4491,7 +4578,7 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, entreprises: viewEntreprises, famille: viewFamille };
+  const VIEWS = { toile: viewToile, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, entreprises: viewEntreprises, famille: viewFamille };
   function render() {
     if (ui.view === 'pays') ui.view = 'plateau';
     hideTip();
@@ -4509,6 +4596,7 @@
     { const ov = app.querySelector('.ov-b'); if (ov) ov.scrollTop = ovKeep; }
     if (imm) bindAtlas(); else if (atlasTip) atlasTip.hidden = true;
     bindTilt();
+    if (ui.view === 'toile' && ui.webSel) webFocus(ui.webSel);
     const m2 = app.querySelector('.main'); if (m2) m2.scrollTop = keep.main;
     const s2 = app.querySelector('.sidebar'); if (s2) s2.scrollTop = keep.side;
     const sh = app.querySelector('.sheet'); if (sh) sh.scrollTop = keep.sheet;
@@ -4594,7 +4682,7 @@
   function hideTip() { if (tipEl) tipEl.hidden = true; clearHighlight(); hoverKey = null; }
   function nodeName(key) {
     const [t, id] = key.split(':');
-    return t === 'ind' ? ((FIG_BY_IND[id] && (M.FIGS.find(f => f.id === FIG_BY_IND[id]) || {}).label) || M.IND[id].name) : t === 'pol' ? M.POL[id].name : t === 'grp' ? M.GRP[id].name : M.SIT[id].name;
+    return t === 'dos' ? M.DOSSIERS[id].name : t === 'ind' ? ((FIG_BY_IND[id] && (M.FIGS.find(f => f.id === FIG_BY_IND[id]) || {}).label) || M.IND[id].name) : t === 'pol' ? M.POL[id].name : t === 'grp' ? M.GRP[id].name : M.SIT[id].name;
   }
   function showHover(el) {
     const key = el.dataset.key;
@@ -4614,11 +4702,11 @@
     const [t, id] = key.split(':');
     const val = t === 'pol' ? M.fmtPol(id, S.pol[id])
       : t === 'ind' ? (() => { const f = FIG_BY_IND[id] && M.figures(S).find(x => x.id === FIG_BY_IND[id]); return f ? figFmt(f, f.value) : Math.round(S.ind[id] * 100) + ' / 100'; })()
-      : t === 'grp' ? pct(M.poll(S).byGroup[id]) + ' votent pour vous' : 'Situation en cours';
+      : t === 'grp' ? pct(M.poll(S).byGroup[id]) + ' votent pour vous' : t === 'dos' ? 'Dossier du gouvernement · effet immédiat' : 'Situation en cours';
     const top = arr => arr.filter(c => Math.abs(c.value) > 0.002).slice(0, 4).map(c => `<li><span>${esc(c.key && c.key.startsWith('ind:') ? nodeName(c.key) : c.name)}</span><b class="${toneOf(c.value)}">${pts(c.value)}</b></li>`).join('');
     const eff = top(g.effects), cau = top(g.causes);
-    const list = (t === 'pol' || t === 'sit') ? (eff ? `<div class="label">Influence</div><ul>${eff}</ul>` : '') : (cau ? `<div class="label">Principales causes</div><ul>${cau}</ul>` : '');
-    tipEl.innerHTML = `<div class="tip-h">${I(t === 'sit' ? 'alert' : id)}<b>${esc(nodeName(key))}</b></div><div class="tip-v">${esc(val)}</div>${list}
+    const list = (t === 'pol' || t === 'sit' || t === 'dos') ? (eff ? `<div class="label">Influence</div><ul>${eff}</ul>` : '') : (cau ? `<div class="label">Principales causes</div><ul>${cau}</ul>` : '');
+    tipEl.innerHTML = `<div class="tip-h">${I(t === 'sit' ? 'alert' : t === 'dos' ? DOS[id].icon : id)}<b>${esc(nodeName(key))}</b></div><div class="tip-v">${esc(val)}</div>${list}
       <div class="tip-foot">Cliquez pour ${t === 'pol' ? 'modifier' : 'en savoir plus'}</div>`;
     tipEl.hidden = false;
     const r = el.getBoundingClientRect();
@@ -4631,8 +4719,8 @@
   const canHover = window.matchMedia && window.matchMedia('(hover: hover)').matches;
   document.addEventListener('mouseover', e => {
     if (!canHover || !S || ui.sheet || ui.modals.length || S.dilemma || S.coalitionOffers || S.debate || S.oppBill || S.budgetLaw) return;
-    const el = e.target.closest('.board [data-key], .sidebar [data-key]');
-    if (el) showHover(el); else if (hoverKey) hideTip();
+    const el = e.target.closest('.board [data-key], .sidebar [data-key], .toile [data-key], .sheet .dt-idle [data-key]');
+    if (el) { showHover(el); if (el.closest('.toile')) webFocus(el.dataset.key); } else if (hoverKey) { hideTip(); if (ui.view === 'toile') webFocus(ui.webSel || null); }
   });
   window.addEventListener('scroll', () => { if (hoverKey) hideTip(); }, true);
 
@@ -4779,6 +4867,9 @@
       case 'open-sector': ui.sheet = M.FIL.some(f => f.id === id) ? { type: 'fil', id } : { type: 'sector', id }; break;
       case 'open-fil': ui.sheet = { type: 'fil', id }; break;
       case 'tr-p': ui.trP = id; break;
+      case 'web-sel': ui.webSel = id || null; break;
+      case 'web-live': ui.webLive = id === '1'; break;
+      case 'g-sort': ui.gSort = id; break;
       case 'open-flowx': ui.sheet = { type: 'flowx', id, i: +el.dataset.i }; break;
       case 'open-flow': ui.sheet = { type: 'flow', id, i: +el.dataset.i }; break;
       case 'open-epg': ui.sheet = { type: 'epg', id }; break;
