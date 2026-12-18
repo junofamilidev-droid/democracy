@@ -194,7 +194,20 @@
   function oppAct(O) {
     const AT = M.oppAttackList(S), PC = M.oppPropCands(S), ap = O.ap, CAT = Object.fromEntries(D.MINISTRIES.map(m => [m.id, m]));
     const streetN = { syndicats: 'Syndicats', agriculteurs: 'Agriculteurs', carburant: 'Automobilistes', enseignants: 'Enseignants', soignants: 'Soignants', cheminots: 'Cheminots' };
-    return `<div class="cols even">
+    const hot = O.hot && M.ISSUE[O.hot], st = O.aiStyle, defc = O.deficit * 100, lineL = O.line < 0.34 ? 'constructive' : O.line > 0.66 ? 'frontale' : 'équilibrée';
+    const qag = O.qag, qList = AT.slice(0, 4).map(a => ({ a, o: M.oppQAGOdds(S, a) }));
+    const duel = `<div class="cols opp-duel">
+        <section class="panel og"><div class="panel-head"><h3>En face : ${esc(O.govP.name)}</h3><p>Le gouvernement est piloté par l’ordinateur. Son style décide de ses budgets et de ses réactions.</p></div>
+          <div class="og-st"><span class="og-tag">${esc(st.name)}</span><span class="small">${esc(st.desc)}</span></div>
+          <div class="facts tight"><div><span class="label">Déficit</span><b class="${defc > 5 ? 'bad' : defc > 3.5 ? 'warn' : ''}">${nf1.format(defc)} %</b><small>du PIB${defc > 5 ? ' : les électeurs le sanctionnent' : ''}</small></div><div><span class="label">Note de la dette</span><b class="${O.rating >= 4 ? 'bad' : O.rating >= 3 ? 'warn' : ''}">${D.RATINGS[O.rating]}</b><small>${O.rating >= 4 ? 'au bord de la crise de la dette' : O.rating >= 3 ? 'les marchés s’inquiètent' : 'les marchés sont calmes'}</small></div>${O.aiFocus ? `<div><span class="label">Il riposte sur</span><b>${esc((D.MINISTRIES.find(m => m.id === O.aiFocus) || {}).name || '')}</b><small>là où vous l’avez touché</small></div>` : ''}</div>
+          ${hot ? `<div class="og-hot">${I(hot.icon)}<span><small>Le sujet du moment</small><b>${esc(hot.name)}</b></span><em>attaques ×1,4</em></div>` : ''}
+          <p class="small muted">${O.midDone ? 'Élections de mi-mandat passées.' : `Élections locales de mi-mandat en ${esc(M.quarterLabel(O.midterm))} : un test pour votre parti.`}</p></section>
+        <section class="panel"><div class="panel-head"><h3>Votre ligne</h3><p>Constructive : vos amendements et propositions passent mieux, le centre vous écoute, mais vos attaques portent moins et vos rivaux vous disent complaisant. Frontale : vos coups portent, vos militants vibrent, mais les modérés prennent peur.</p></div>
+          ${sl('Ligne de l’opposition', O.line, { k: 'oppl', f: 'line', fmt: 'oppl', min: 0, max: 1, step: 0.05, ends: ['constructive', 'frontale'], hint: `Ligne ${lineL} : attaques ×${nf1.format(0.75 + 0.5 * O.line)}, militants ${O.line > 0.5 ? 'galvanisés' : O.line < 0.5 ? 'un peu frustrés' : 'stables'}.` })}
+          <div class="label">Questions au gouvernement · une par trimestre, gratuite</div>
+          ${qag ? `<div class="oq-res ${qag.win ? 'win' : 'lose'}">${I(qag.win ? 'check' : 'alert')}<span>${qag.win ? `<b>Gagné.</b> ${esc(qag.minister)} est resté sans voix.` : `<b>Perdu.</b> ${esc(qag.minister)} a retourné la question.`} « ${esc(qag.text)} »</span></div>`
+            : qList.length ? `<div class="oq-l">${qList.map(({ a, o }) => `<div class="oq"><span><b>${esc(a.text)}</b><small>face à ${esc(o.mn.name)} (${Math.round(o.mn.comp * 100)}) · votre porte-parole ${o.sh ? esc(o.sh.name) + ' (' + Math.round(o.sh.comp * 100) + ')' : '—'}${M.oppHotK(S, a.id) > 1 ? ' · sujet du moment' : ''}</small></span><span class="oq-p num">${Math.round(o.p * 100)} %</span><button class="btn sm primary" data-action="opp-qag" data-id="${esc(a.id)}">Interpeller</button></div>`).join('')}</div>` : '<p class="small muted">Rien à reprocher pour l’instant.</p>'}</section></div>`;
+    return duel + `<div class="cols even">
         <section class="panel"><div class="panel-head"><h3>Attaquer le gouvernement</h3><p>Une attaque porte si les chiffres vous donnent raison, et davantage si votre porte-parole du domaine est compétent. Elle s’use si vous la répétez.</p></div>
           ${AT.length ? `<div class="oa-l">${AT.map(a => `<div class="oa"><span class="opp-aw"><i style="width:${Math.min(100, a.w / 1.5 * 100).toFixed(0)}%"></i></span><span><b>${esc(a.text)}</b><small>${Object.keys(a.grp).length ? 'touche les ' + Object.keys(a.grp).map(g => esc(M.GRP[g].name.toLowerCase())).join(', ') : ''}${a.fresh ? '' : ' · déjà utilisée récemment'}</small></span><span class="oa-b">${oppBtn(ap, 1, 'opp-attack', a.id, 'Attaquer')}${oppBtn(ap, 2, 'opp-inquiry', a.id, 'Enquête', !O.inquiryReady.ok)}</span></div>`).join('')}</div>` : '<p class="small muted">Le gouvernement n’offre pas de prise pour l’instant : ses chiffres tiennent.</p>'}
           ${O.inquiry ? `<div class="nuance">${I('laws')}<span>Commission d’enquête en cours : « ${esc(O.inquiry.text)} ». Rapport en ${esc(M.quarterLabel(O.inquiry.until))}.</span></div>` : `<p class="small muted">Une commission d’enquête (2 points) rend son rapport en six mois : accablant si les faits sont solides, pétard mouillé sinon. ${O.inquiryReady.ok ? '' : 'Il faut un cinquième des députés dans l’opposition, et une seule à la fois.'}</p>`}</section>
@@ -247,6 +260,7 @@
     const d = prev ? cur.me - prev.me : 0, dg = prev ? cur.gov - prev.gov : 0;
     return `<div class="paper-top"><span class="kicker">${esc(M.quarterLabel(S.turn - 1))} · bilan de l’opposition</span></div><h2>${d >= 0 ? 'Vous progressez' : 'Vous reculez'}</h2>
       <div class="facts"><div><span class="label">Vos intentions de vote</span><b class="${toneOf(d)}">${nf1.format(cur.me * 100)} %</b><small>${d >= 0 ? '+' : '−'}${nf1.format(Math.abs(d) * 100)} pt</small></div><div><span class="label">Le gouvernement</span><b class="${toneOf(-dg)}">${nf0.format(cur.gov * 100)} %</b><small>${dg >= 0 ? '+' : '−'}${nf1.format(Math.abs(dg) * 100)} pt</small></div><div><span class="label">Votre rang</span><b>${O.rank}${O.rank === 1 ? 're' : 'e'}</b><small>dans l’opposition</small></div></div>
+      ${r.oppMidterm ? `<div class="label">Élections locales de mi-mandat</div><div class="opp-rank">${r.oppMidterm.ranked.map(x => `<div class="or-r ${x.id === S.me ? 'me' : ''}"><span class="or-n"><i style="background:${x.color}"></i>${esc(x.name)}</span><span class="or-b"><i style="width:${(x.v * 100).toFixed(1)}%;background:${x.color}"></i></span><b class="num">${nf1.format(x.v * 100)}</b></div>`).join('')}</div><p class="small">${r.oppMidterm.d > 0.01 || r.oppMidterm.first ? 'Un succès : trésorerie renflouée (+5 M€), militants galvanisés.' : r.oppMidterm.d < -0.01 ? 'Un revers : vos militants doutent.' : 'Un score stable, sans surprise.'} Le gouvernement est à ${nf0.format(r.oppMidterm.gov * 100)} %.</p>` : ''}
       ${(r.votes || []).length ? `<div class="label">Au Parlement</div><ul class="clean pm-log">${r.votes.map(v => `<li><b class="${v.passed ? '' : 'muted'}">${esc(v.name)}</b> ${v.passed ? 'adopté' : 'rejeté'}</li>`).join('')}</ul>` : ''}
       ${O.log.filter(l => l.turn >= S.turn - 1).length ? `<div class="label">Votre trimestre</div><ul class="clean pm-log">${O.log.filter(l => l.turn >= S.turn - 1).map(l => `<li class="${l.tone}">${esc(l.text)}</li>`).join('')}</ul>` : ''}
       <div class="sheet-actions"><button class="btn primary big" data-action="close-modal">Continuer</button></div>`;
@@ -2383,6 +2397,7 @@
   // formats des curseurs du Conseil des ministres et des sommets
   function fmtSL(fmt, v) {
     if (fmt === 'gwy2') return Math.abs(v) < 0.05 ? 'rien' : (v > 0 ? '+' : '−') + nf1.format(Math.abs(v)) + ' GW/an';
+    if (fmt === 'oppl') return v < 0.2 ? 'très constructive' : v < 0.4 ? 'constructive' : v <= 0.6 ? 'équilibrée' : v <= 0.8 ? 'frontale' : 'très frontale';
     if (fmt === 'dst') return v < 0.25 ? 'aucune' : nf1.format(v) + ' %';
     if (fmt === 'kEur') return v <= 0 ? 'aucun' : v >= 1000 ? nf1.format(v / 1000) + ' M€' : nf0.format(v) + ' 000 €';
     if (fmt === 'eg') return ['aucun', 'léger', 'modéré', 'fort', 'très fort'][Math.min(4, Math.round(v * 4))];
@@ -5002,6 +5017,7 @@
       case 'opp-amend': { const [pid, k] = id.split('|'); const r = M.oppAmend(S, pid, k); if (!r.ok) toast(r.error); save(); break; }
       case 'opp-inquiry': { const r = M.oppInquiry(S, id); if (!r.ok) toast(r.error); save(); break; }
       case 'opp-congress': { const r = M.oppCongress(S); if (!r.ok) toast(r.error); else if (S.gameOver) ui.modals.push({ type: 'gameover' }); save(); break; }
+      case 'opp-qag': { const r = M.oppQAG(S, id); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
       case 'opp-attack': { const r = M.oppAttack(S, id); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
       case 'opp-prop': { const [pid, to] = id.split('|'); const r = M.oppPropose(S, pid, +to); toast(r.ok ? 'Proposition déposée : vote à la fin du trimestre.' : r.error); save(); break; }
       case 'opp-stance': { M.oppStance(S, id, el.dataset.v); save(); break; }
@@ -5221,6 +5237,7 @@
       if (k === 'flow') r = M.flowSet(S, el.dataset.pid, +f, v);
       if (k === 'flown') r = M.flowNSet(S, el.dataset.pid, +f, v);
       if (k === 'ct') { ui.ct.money = v; r = { ok: true }; }
+      if (k === 'oppl') r = M.oppSetLine(S, v);
       if (k === 'fi') r = M.fiSet(S, f, v);
       if (k === 'pat') r = M.patSet(S, f, v);
       if (k === 'eg') r = M.egSet(S, f, v);

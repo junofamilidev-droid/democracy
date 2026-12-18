@@ -482,6 +482,8 @@
       let hab = 0;
       Object.entries(g.w).forEach(([k, w]) => { const f = issueFactor(s, ISSUE_OF[k]); const i0 = s.indStart ? s.indStart[k] : s.ind[k]; parts[g.id].push({ kind: 'ind', id: k, label: IND[k].name + (f > 1.25 ? ' (sujet brûlant)' : ''), value: w * ((i0 - 0.5) + (s.ind[k] - i0) * f) * IND_SENS }); if (s.expect && s.indStart) hab -= 0.6 * w * Math.max(0, s.expect[k] - s.indStart[k]) * IND_SENS * f; });
       if (hab < -1e-4) parts[g.id].push({ kind: 'habit', label: 'Habitude : les progrès acquis ne suffisent plus', value: hab });
+      { const def = -(s.lastBalance || 0) / s.gdp; if (def > 0.05) parts[g.id].push({ kind: 'debt', label: 'Déficit hors de contrôle', value: -((DEBT_SENS[g.id] || 0) + 0.15) * (def - 0.05) * 3 }); }
+      { const rt = (s.macro && s.macro.rating) || 0; if (rt >= 4) parts[g.id].push({ kind: 'debt', label: 'Crise de la dette : le pays au bord du défaut', value: -0.03 * (rt - 3) }); }
       if (DEBT_SENS[g.id]) parts[g.id].push({ kind: 'debt', label: 'Niveau de la dette', value: -DEBT_SENS[g.id] * (hasTrait(s, 'spender') && (g.id === 'entrepreneurs' || g.id === 'retraites') ? 1.3 : 1) * (((s.debtRatio0 ?? s.debt / s.gdp) - 1) + issueFactor(s, 'dette') * (s.debt / s.gdp - (s.debtRatio0 ?? s.debt / s.gdp))) });
     });
     if (s.ssF && Math.abs(s.ssF - 1) > 1e-4) [['retraites', 0.6], ['fonctionnaires', 0.5], ['familles', 0.3]].forEach(([g, w]) => parts[g].push({ kind: 'budget', label: 'Dépenses de santé (loi de financement)', value: w * (s.ssF - 1) * (s.ssF < 1 ? 1.6 : 1) }));
@@ -2318,10 +2320,10 @@
   function oppAttack(s, id) {
     const A = oppAttackList(s).find(a => a.id === id); if (!A) return { ok: false, error: 'Cette attaque n’a plus de prise.' };
     if (!oppSpend(s, 1)) return { ok: false, error: 'Plus de points d’action ce trimestre.' };
-    const k = (A.fresh ? 1 : 0.45) * shadowK(s, attCat(id)), O = s.opp; O.attackT[id] = s.turn;
+    const k = (A.fresh ? 1 : 0.45) * shadowK(s, attCat(id)) * oppHotK(s, id) * (0.75 + 0.5 * oppLine(s)), O = s.opp; O.attackT[id] = s.turn; if (A.w * k >= 0.8) O.bigHit = { id, turn: s.turn };
     Object.entries(A.grp || {}).forEach(([g, v]) => { s.moodTemp[g] = (s.moodTemp[g] || 0) - 0.012 * A.w * v * k; O.gm[g] = (O.gm[g] || 0) + 0.3 * A.w * v * k; });
     if (A.w < 0.25) { O.mom[s.me] = (O.mom[s.me] || 0) - 0.04; oppLog(s, 'bad', `Votre attaque (« ${A.text} ») tombe à plat : les chiffres ne vous donnent pas vraiment raison.`); }
-    else oppLog(s, 'good', `Vous attaquez le gouvernement : « ${A.text} ».${A.fresh ? '' : ' Le thème s’use à force d’être répété.'}`);
+    else oppLog(s, 'good', `Vous attaquez le gouvernement : « ${A.text} ».${oppHotK(s, id) > 1 ? ' C’est LE sujet du moment : l’attaque porte double.' : ''}${A.fresh ? '' : ' Le thème s’use à force d’être répété.'}`);
     return { ok: true };
   }
   // proposer une loi : la majorité la rejette souvent, mais une idée populaire peut passer ou être reprise
@@ -2340,7 +2342,7 @@
     const dPol = to - s.pol[pid], m2 = { ...s.mood }; Object.entries(grpImpact(s, pid, to)).forEach(([k, v]) => { m2[k] = clamp(m2[k] + v, -1, 1); });
     const gain = poll(s, m2).value - poll(s).value; let yes = 0, sd = 0;
     factions(s).forEach(f => { const a = billLean(s, pid, dPol, [], pty(s, f.id).ideo);
-      const pr = f.id === s.me ? 0.97 : f.role === 'gouvernement' ? sigmoid(-1.4 + 60 * gain + 1.2 * a) : f.role === 'coalition' ? sigmoid(-0.8 + 30 * gain + 1.3 * a) : sigmoid(-0.2 + 1.6 * a);
+      const pr = f.id === s.me ? 0.97 : f.role === 'gouvernement' ? sigmoid(-1.4 - 0.8 * (oppLine(s) - 0.5) + 60 * gain + 1.2 * a) : f.role === 'coalition' ? sigmoid(-0.8 + 30 * gain + 1.3 * a) : sigmoid(-0.2 + 1.6 * a);
       yes += f.seats * pr; sd += f.seats * pr * (1 - pr) * 18; });
     sd = Math.sqrt(Math.max(1, sd)); return { yes, p: normCdf((yes - (MAJORITY - 0.5)) / sd), gain };
   }
@@ -2394,21 +2396,28 @@
     }
     if (s.opa) opaDecide(s, s.opa.strat > 0.04 ? 'bloquer' : 'autoriser');
     if (s.wp && s.wp.reloc) relocDecide(s, attractiveness(s) > 0.5);
-    if (s.crisisCall) crisisDecide(s, 0);
-    if (s.lockOffer) lockDecide(s, true);
+    if (s.crisisCall) { const C = CRESP[s.crisisCall.id] || []; let bi = 0, bv = -1e9; C.forEach((o, i) => { const v = Object.values(o.grp || {}).reduce((a, b) => a + b, 0) + 2 * Object.values(o.fx || {}).reduce((a, b) => a + b, 0) - 0.01 * (o.money || 0) - 0.05 * (o.chain || []).reduce((a, c) => a + c[1], 0); if (v > bv) { bv = v; bi = i; } }); crisisDecide(s, bi); }
+    if (s.lockOffer) lockDecide(s, s.lockOffer.id !== 'libre_echange' || aiStyle(s).name !== 'dépensier');
     aiBills(s);
   }
+  // le style du gouvernement : gestionnaire, dépensier ou réformateur ; il change avec chaque nouveau gouvernement
+  const AI_STYLE = { gestionnaire: { name: 'gestionnaire', target: 0.025, doc: 0.004, desc: 'tient les comptes, réforme peu, rassure les marchés' }, depensier: { name: 'dépensier', target: 0.042, doc: 0.003, desc: 'achète la paix sociale à crédit, ralentit quand les marchés grondent' }, reformateur: { name: 'réformateur', target: 0.032, doc: 0.01, desc: 'applique sa doctrine, quitte à heurter' } };
+  function aiStyle(s) { if (!s.aig || s.aig.gov !== s.partyId) { const k = Object.keys(AI_STYLE)[Math.floor(sideRand(s, 1500 + s.turn) * 3)]; s.aig = { gov: s.partyId, style: k, focus: null, steal: null, since: s.turn }; } return AI_STYLE[s.aig.style]; }
   function aiBills(s) {
     if (s.bills.length >= 2) return;
-    const gov = s.partyId, pollNow = poll(s).value, cands = [], f = finances(s);
+    const gov = s.partyId, pollNow = poll(s).value, cands = [], f = finances(s), St = aiStyle(s), def = -f.balance / s.gdp, rt = (s.macro && s.macro.rating) || 0;
+    const tl = s.electionTurn - s.turn, crisis = def > St.target + 0.015 || rt >= 3 || (s.tip && s.tip.dette && s.tip.dette.on), room = def < St.target - 0.005 || (tl <= 4 && !crisis);
+    const mw = crisis ? 0.0012 : room ? 0.00015 : 0.0005, sc = s.gdp / GDP0;
+    // vos idées populaires : il les reprend à son compte
+    if (s.aig.steal && s.pol[s.aig.steal.pid] !== s.aig.steal.to && !s.bills.some(b => b.id === s.aig.steal.pid)) { const r = proposeBill(s, s.aig.steal.pid, s.aig.steal.to); if (r.ok && s.mode === 'opp') oppStolen(s, s.aig.steal.pid); s.aig.steal = null; if (s.bills.length >= 2) return; }
     POLICIES.forEach((p, n) => {
       if (s.grid && (p.id === 'nucleaire' || p.id === 'renouvelables')) return; if (s.bills.some(b => b.id === p.id)) return;
       const id = partyIdeal(s, p.id, gov); if (!id) return; const gap = id.level - s.pol[p.id]; if (Math.abs(gap) < 0.15) return;
       const to = clamp(Math.round((s.pol[p.id] + clamp(gap, -0.2, 0.2)) * 10) / 10, 0, 1);
       if (lockBreaks(s, p.id, to).length) return;
       const g = grpImpact(s, p.id, to), m2 = { ...s.mood }; Object.entries(g).forEach(([k, v]) => { m2[k] = clamp(m2[k] + v, -1, 1); });
-      const money = p.cost ? -p.cost * (to - s.pol[p.id]) : p.revenue ? p.revenue * (to - s.pol[p.id]) : 0;
-      cands.push({ pid: p.id, to, score: poll(s, m2).value - pollNow + (id.doctrine ? 0.004 : 0) + (f.balance / s.gdp < -0.055 ? 0.0002 * money : 0) + 0.002 * sideRand(s, 400 + n) });
+      const money = (p.cost ? -p.cost * (to - s.pol[p.id]) : p.revenue ? p.revenue * (to - s.pol[p.id]) : 0) * sc;
+      cands.push({ pid: p.id, to, score: poll(s, m2).value - pollNow + (id.doctrine ? St.doc : 0) + mw * Math.min(money, 0) + (crisis ? 0.0008 * Math.max(money, 0) : 0) + (s.aig.focus && p.cat === s.aig.focus ? 0.004 : 0) + 0.002 * sideRand(s, 400 + n) });
     });
     // quand son programme est fait, il cherche des mesures qui plaisent (sans contredire sa ligne)
     if (cands.filter(c => c.score > -0.012).length < 2) POLICIES.forEach((p, n) => {
@@ -2417,9 +2426,19 @@
       const id = partyIdeal(s, p.id, gov);
       [-0.1, 0.1].forEach(d => { const to = clamp(Math.round((s.pol[p.id] + d) * 10) / 10, 0, 1); if (Math.abs(to - s.pol[p.id]) < 0.05) return; if (id && Math.sign(id.level - s.pol[p.id]) === -Math.sign(d) && Math.abs(id.level - s.pol[p.id]) > 0.05) return; if (lockBreaks(s, p.id, to).length) return;
         const g = grpImpact(s, p.id, to), m2 = { ...s.mood }; Object.entries(g).forEach(([k, v]) => { m2[k] = clamp(m2[k] + v, -1, 1); });
-        const gain = poll(s, m2).value - pollNow; if (gain > 0.0005) cands.push({ pid: p.id, to, score: gain - 0.002 }); });
+        const money = (p.cost ? -p.cost * (to - s.pol[p.id]) : p.revenue ? p.revenue * (to - s.pol[p.id]) : 0) * sc;
+        const gain = poll(s, m2).value - pollNow, sco = gain - 0.002 + mw * Math.min(money, 0) + (s.aig.focus && p.cat === s.aig.focus ? 0.004 : 0); if (gain > 0.0005 && (money >= 0 || !crisis)) cands.push({ pid: p.id, to, score: sco }); });
     });
-    cands.sort((a, b) => b.score - a.score).slice(0, 2 - s.bills.length).forEach(c => { if (c.score > -0.012) proposeBill(s, c.pid, c.to); });
+    // la rigueur, quand les comptes dérapent : économies qui fâchent le moins
+    if (crisis) POLICIES.forEach((p, n) => {
+      if ((!p.cost && !p.revenue) || s.bills.some(b => b.id === p.id) || cands.some(c => c.pid === p.id)) return;
+      const to = clamp(Math.round((s.pol[p.id] + (p.cost ? -0.1 : 0.1)) * 10) / 10, 0, 1); if (Math.abs(to - s.pol[p.id]) < 0.05 || lockBreaks(s, p.id, to).length) return;
+      const money = (p.cost ? -p.cost * (to - s.pol[p.id]) : p.revenue * (to - s.pol[p.id])) * sc; if (money < 3) return;
+      const g = grpImpact(s, p.id, to), m2 = { ...s.mood }; Object.entries(g).forEach(([k, v]) => { m2[k] = clamp(m2[k] + v, -1, 1); });
+      cands.push({ pid: p.id, to, score: poll(s, m2).value - pollNow + 0.0012 * money + 0.001 * sideRand(s, 700 + n), rigueur: true });
+    });
+    cands.sort((a, b) => b.score - a.score).slice(0, 2 - s.bills.length).forEach(c => { if (c.score > -0.012) { const r = proposeBill(s, c.pid, c.to); if (r.ok && c.rigueur && s.mode === 'opp' && !s.aig.rigLog) { s.aig.rigLog = s.turn; oppLog(s, 'info', 'Le gouvernement annonce un plan de rigueur : les marchés l’y obligent.'); } } });
+    if (s.aig.rigLog && s.turn - s.aig.rigLog > 6) s.aig.rigLog = null;
   }
   // après le trimestre : votre proposition, vos votes, vos élans
   function oppTurnPlayer(s, report) {
@@ -2427,7 +2446,7 @@
     // votre proposition de loi
     if (O.prop) { const P_ = O.prop, V = oppPropVotes(s, P_.pid, P_.to), pass = rand(s) < V.p, g = grpImpact(s, P_.pid, P_.to);
       if (pass) { s.pol[P_.pid] = P_.to; Object.entries(g).forEach(([k, v]) => { if (v > 0) O.gm[k] = (O.gm[k] || 0) + 4 * v; }); O.mom[me] = (O.mom[me] || 0) + 0.06; oppLog(s, 'good', `Votre proposition est adoptée : ${POL[P_.pid].name}, ${fmtPol(P_.pid, P_.from)} → ${fmtPol(P_.pid, P_.to)}.`); }
-      else { Object.entries(g).forEach(([k, v]) => { if (v > 0) O.gm[k] = (O.gm[k] || 0) + 2 * v; }); oppLog(s, 'info', `Votre proposition sur ${POL[P_.pid].name.toLowerCase()} est rejetée (${Math.round(V.yes)} voix), mais elle vous fait connaître.`); }
+      else { Object.entries(g).forEach(([k, v]) => { if (v > 0) O.gm[k] = (O.gm[k] || 0) + 2 * v; }); oppLog(s, 'info', `Votre proposition sur ${POL[P_.pid].name.toLowerCase()} est rejetée (${Math.round(V.yes)} voix), mais elle vous fait connaître.`); if (V.gain > 0.003 && s.aig && !lockBreaks(s, P_.pid, P_.to).length && sideRand(s, 1900 + s.turn) < 0.6) s.aig.steal = { pid: P_.pid, to: P_.to }; }
       O.results.unshift({ turn: s.turn, pid: P_.pid, pass }); O.results = O.results.slice(0, 10); O.prop = null; }
     // vos votes sur les textes du gouvernement
     (report.votes || []).forEach(v => { const st = O.stance[v.id]; if (!st || !POL[v.id]) return; const d = (v.to ?? s.pol[v.id]) - (v.from ?? s.pol[v.id]);
@@ -2439,6 +2458,8 @@
     Object.keys(O.gm).forEach(k => { O.gm[k] *= 0.9; }); Object.keys(O.mom).forEach(k => { O.mom[k] *= 0.9; });
     activeParties(s).forEach((p, n) => { if (p.id !== me && p.id !== s.partyId) O.mom[p.id] = (O.mom[p.id] || 0) + (sideRand(s, 500 + n) - 0.5) * 0.06 + (s.pdrift && s.pdrift[p.id] && Math.abs(PARTY[p.id].pos) >= 2 ? 0.004 : 0); });
     O.ap = Math.min(OPP_AP_MAX, O.ap + OPP_AP);
+    { const L = oppLine(s); O.base = clamp((O.base ?? 0.6) + 0.01 * (L - 0.5), 0, 1); }
+    oppRivalsTurn(s); oppGovRiposte(s); oppMidterm(s, report);
     oppExtraTurn(s);
     oppFixLeader(s); oppRecord(s);
   }
@@ -2511,7 +2532,7 @@
     oppExtraInit(s); const O = s.opp, b = s.bills.find(x => x.id === pid); if (!b || O.amend[pid]) return { ok: false, error: 'Déjà amendé.' };
     if (!oppSpend(s, 1)) return { ok: false, error: 'Plus de points d’action.' };
     const sup = billSupport(s, b.id, b.to, { levers: b.levers }), imp = grpImpact(s, b.id, b.to), hurt = Object.entries(imp).filter(([, v]) => v < 0);
-    const accept = sup.prob < 0.65 || sideRand(s, 1300 + s.turn) < 0.25;
+    const accept = sup.prob < 0.65 || sideRand(s, 1300 + s.turn) < 0.4 - 0.3 * oppLine(s);
     O.amend[pid] = { kind, accepted: accept, turn: s.turn };
     if (accept) {
       if (kind === 'adoucir') b.to = snapPol(b.id, (b.from + b.to) / 2);
@@ -2566,7 +2587,59 @@
     const ranked = Object.entries(sh.parties).map(([id, v]) => ({ id, name: pty(s, id).name, short: pty(s, id).short, color: pty(s, id).color, v, seats: s.seats[id] || 0, me: id === s.me, ally: id === O.ally })).sort((a, b) => b.v - a.v);
     const govSeats = (s.seats[s.partyId] || 0) + (s.coalition || []).reduce((a, id) => a + (s.seats[id] || 0), 0);
     oppExtraInit(s);
-    return { shadow: O.shadow, pool: O.pool, prog: (O.prog || []).map(x => ({ ...x, name: POL[x.pid].name })), progCost: oppProgCost(s), progCred: oppProgCred(s), progW: oppProgWeight(s), cash: O.cash, income: oppIncome(s), base: O.base, challenge: O.challenge, inquiry: O.inquiry, inquiryReady: oppInquiryReady(s), amend: O.amend || {}, me: s.me, meP: pty(s, s.me), gov: s.partyId, govP: pty(s, s.partyId), coalition: s.coalition || [], govShare: sh.gov, govSeats, ranked, mine: sh.mine, ap: O.ap, apMax: OPP_AP_MAX, h: O.h, log: O.log, ally: O.ally, street: O.street && O.street.until > s.turn ? O.street : null, prop: O.prop, stance: O.stance, results: O.results, censure: oppCensureOdds(s), turnsLeft: s.electionTurn - s.turn, rank: ranked.findIndex(r => r.id === s.me) + 1 };
+    return { shadow: O.shadow, pool: O.pool, prog: (O.prog || []).map(x => ({ ...x, name: POL[x.pid].name })), progCost: oppProgCost(s), progCred: oppProgCred(s), progW: oppProgWeight(s), cash: O.cash, income: oppIncome(s), base: O.base, challenge: O.challenge, inquiry: O.inquiry, inquiryReady: oppInquiryReady(s), amend: O.amend || {}, me: s.me, meP: pty(s, s.me), gov: s.partyId, govP: pty(s, s.partyId), coalition: s.coalition || [], govShare: sh.gov, govSeats, ranked, mine: sh.mine, ap: O.ap, apMax: OPP_AP_MAX, h: O.h, log: O.log, ally: O.ally, street: O.street && O.street.until > s.turn ? O.street : null, prop: O.prop, stance: O.stance, results: O.results, censure: oppCensureOdds(s), turnsLeft: s.electionTurn - s.turn, rank: ranked.findIndex(r => r.id === s.me) + 1, line: oppLine(s), qag: O.qag && O.qag.turn === s.turn ? O.qag : null, qagLast: O.qag || null, hot: oppHot(s), aiStyle: aiStyle(s), aiFocus: s.aig && s.aig.focus, deficit: -finances(s).balance / s.gdp, rating: (s.macro && s.macro.rating) || 0, midterm: s.termStart + 8, midDone: O.midT === s.termStart + 8 };
+  }
+
+
+  // ---- l'opposition, plus de mécanique : ligne, questions au gouvernement, rivaux, ripostes, sujet du moment, mi-mandat
+  const ATT_ISSUE = { chomage: 'emploi', recession: 'emploi', dette: 'dette', deficit: 'dette', pauvrete: 'pouvoir_achat', pa: 'pouvoir_achat', secu: 'securite', sante: 'sante', logement: 'logement' };
+  function attIssue(id) { if (ATT_ISSUE[id]) return ATT_ISSUE[id]; if (id.startsWith('ref_') && POL[id.slice(4)]) return issueOfPolicy(POL[id.slice(4)]); return null; }
+  function oppHot(s) { return topIssue(s); }
+  function oppHotK(s, id) { const h = oppHot(s); return h && attIssue(id) === h ? 1.4 : 1; }
+  // la ligne : constructive (crédible, amendements écoutés) ou frontale (mobilise la base, effraie le centre)
+  function oppLine(s) { return (s.opp && s.opp.line) ?? 0.5; }
+  function oppSetLine(s, v) { s.opp.line = clamp(+v, 0, 1); return { ok: true }; }
+  // le gouvernement vous vole une idée populaire
+  function oppStolen(s, pid) { const O = s.opp; Object.entries(grpImpact(s, pid, s.pol[pid])).forEach(([k, v]) => { if (v > 0) O.gm[k] = (O.gm[k] || 0) - 0.1; }); oppLog(s, 'bad', `Le gouvernement reprend à son compte votre proposition sur ${POL[pid].name.toLowerCase()} : il en récolte le mérite.`); }
+  // les questions au gouvernement : un duel par trimestre, gratuit
+  function oppQAGOdds(s, A) { const cat = attCat(A.id), mn = s.cabinet[cat] || { comp: 0.5, name: 'Le ministre' }, sh = s.opp.shadow ? s.opp.shadow[cat] : null;
+    return { p: clamp(0.3 + 0.35 * A.w * oppHotK(s, A.id) + 0.4 * ((sh ? sh.comp : 0.5) - mn.comp) + 0.1 * oppLine(s), 0.08, 0.92), mn, sh, cat }; }
+  function oppQAG(s, id) {
+    const O = s.opp; if (O.qag && O.qag.turn === s.turn) return { ok: false, error: 'Une question par trimestre.' };
+    const A = oppAttackList(s).find(a => a.id === id); if (!A) return { ok: false };
+    const { p, mn } = oppQAGOdds(s, A), win = sideRand(s, 1600 + s.turn) < p;
+    if (win) { Object.entries(A.grp || {}).forEach(([g, v]) => { O.gm[g] = (O.gm[g] || 0) + 0.12 * A.w * v; s.moodTemp[g] = (s.moodTemp[g] || 0) - 0.006 * v; }); O.mom[s.me] = (O.mom[s.me] || 0) + 0.02; }
+    else O.mom[s.me] = (O.mom[s.me] || 0) - 0.02;
+    O.qag = { turn: s.turn, id, text: A.text, win, minister: mn.name, p };
+    oppLog(s, win ? 'good' : 'bad', win ? `Questions au gouvernement : ${mn.name} reste sans voix face à votre question (« ${A.text} »). La séquence tourne en boucle.` : `Questions au gouvernement : ${mn.name} retourne habilement votre question (« ${A.text} »).`);
+    return { ok: true, win };
+  }
+  // les rivaux de l'opposition ne restent pas inertes
+  function oppRivalsTurn(s) {
+    const O = s.opp, me = pty(s, s.me), mine = oppShares(s).mine;
+    activeParties(s).filter(p => p.id !== s.me && p.id !== s.partyId && !(s.coalition || []).includes(p.id) && p.id !== O.ally).forEach((P, n) => {
+      const r = sideRand(s, 1700 + n), close = similarity(P.ideo, me.ideo);
+      if (close > 0.15 && r < 0.3) { const shared = GROUPS.filter(g => similarity(g.ideo, P.ideo) > 0.15 && (mine[g.id] || 0) > 0.08).sort((a, b) => (mine[b.id] || 0) - (mine[a.id] || 0)).slice(0, 2);
+        if (!shared.length) return; shared.forEach(g => { O.gm[g.id] = (O.gm[g.id] || 0) - 0.05; }); O.mom[P.id] = (O.mom[P.id] || 0) + 0.02;
+        oppLog(s, 'bad', `${P.name} vous dispute ${shared.map(g => 'les ' + GRP[g.id].name.toLowerCase()).join(' et ')} : « ${oppLine(s) < 0.4 ? 'une opposition complaisante, qui vote avec le pouvoir' : 'une opposition de posture, sans solutions'} ».`); }
+      else if (r < 0.55) { O.mom[P.id] = (O.mom[P.id] || 0) + 0.015; GROUPS.filter(g => similarity(g.ideo, P.ideo) > 0.2).forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) - 0.003; }); }
+    });
+  }
+  // le gouvernement riposte
+  function oppGovRiposte(s) {
+    const O = s.opp, cred = oppProgCred(s);
+    if ((O.prog || []).length >= 3 && cred < 0.6 && sideRand(s, 1800 + s.turn) < 0.5) { O.mom[s.me] = (O.mom[s.me] || 0) - 0.04; oppLog(s, 'bad', `Le gouvernement chiffre votre programme : « ${Math.round(oppProgCost(s))} milliards non financés, c’est la faillite assurée ». L’argument porte.`); }
+    if (O.bigHit && O.bigHit.turn >= s.turn - 1 && s.aig) { s.aig.focus = attCat(O.bigHit.id); if (O.bigHit.turn === s.turn) oppLog(s, 'info', `Touché, le gouvernement réoriente son action : ses prochains textes porteront sur ${(MINISTRIES.find(m => m.id === s.aig.focus) || { name: 'ce sujet' }).name.toLowerCase()}.`); }
+    if (oppLine(s) > 0.75 && sideRand(s, 1810 + s.turn) < 0.3) { ['classeMoyenne', 'retraites'].forEach(g => { O.gm[g] = (O.gm[g] || 0) - 0.04; }); oppLog(s, 'bad', 'Le gouvernement vous dépeint en opposition irresponsable : les modérés prennent peur.'); }
+  }
+  // les élections de mi-mandat : un test grandeur nature
+  function oppMidterm(s, report) {
+    const O = s.opp; if (s.turn !== s.termStart + 8 || O.midT === s.turn) return; O.midT = s.turn;
+    const sh = oppShares(s), mine = sh.parties[s.me] || 0, last = (s.elections.filter(e => e.opp).slice(-1)[0] || {}).share ?? (O.h[0] || { me: mine }).me, d = mine - last;
+    const ranked = Object.entries(sh.parties).sort((a, b) => b[1] - a[1]), first = ranked[0][0] === s.me;
+    if (d > 0.01 || first) { O.cash += 5; O.base = clamp(O.base + 0.08, 0, 1); O.mom[s.me] = (O.mom[s.me] || 0) + 0.05; } else if (d < -0.01) { O.base = clamp(O.base - 0.1, 0, 1); O.mom[s.me] = (O.mom[s.me] || 0) - 0.04; }
+    const t = `Élections locales de mi-mandat : vos listes font ${(mine * 100).toFixed(1).replace('.', ',')} %${first ? ', en tête de l’opposition' : ''} (${d >= 0 ? '+' : '−'}${Math.abs(d * 100).toFixed(1).replace('.', ',')} pt depuis l’élection). Le gouvernement est à ${(sh.gov * 100).toFixed(0)} %.`;
+    oppLog(s, d > 0.01 || first ? 'good' : d < -0.01 ? 'bad' : 'info', t); report.oppMidterm = { mine, d, first, gov: sh.gov, ranked: ranked.map(([id, v]) => ({ id, name: pty(s, id).name, color: pty(s, id).color, v })) };
   }
 
   // --------------------------------------------------------------------------- points de bascule : des dynamiques qui s'emballent au-delà d'un seuil
@@ -8844,7 +8917,7 @@
   const API = {
     VERSION, TERM, SEATS, MAJORITY, GDP0, DIFFICULTY, FORCE_COST, NEGOTIATE_COST,
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
-    createGame: createGameAny, endTurn: endTurnAny, aiGovern, oppShadowSet, oppProgToggle, oppTour, oppMeeting, oppAmend, oppInquiry, oppCongress, oppStats, oppAttackList, oppAttack, oppPropCands, oppPropose, oppStance, oppStreet, oppCensure, oppAlly, OPP_STREET, oppShares, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
+    createGame: createGameAny, endTurn: endTurnAny, aiGovern, oppQAG, oppQAGOdds, oppSetLine, oppHot, oppHotK, attIssue, oppShadowSet, oppProgToggle, oppTour, oppMeeting, oppAmend, oppInquiry, oppCongress, oppStats, oppAttackList, oppAttack, oppPropCands, oppPropose, oppStance, oppStreet, oppCensure, oppAlly, OPP_STREET, oppShares, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
     locksStats, lockDecide, locksOn, lockBreaks, crisisDecide, crisisStats, tipsStats, pdriftStats, contractSet, contractChoices, CONTRACT_AMB, web, DOSSIERS, fiStats, fiSet, patStats, egStats, egSet, egCalc, talStats, talSet, merStats, merSet, TAL, oppAttacks, mkStats, filValueChain, opaStats, opaDecide, pairStats, relocDecide, MS_RIV, flowNSet, tradeByActor, serialize, deserialize, CAP_MAX, flowXSet, flowXForecast, flowXAll, growthEngine, worldCatch, flowAll, flowSet, flowForecast, flowCalc, flowTotals, wpStats, wpSet, wpOffer, wpSetGoal, wpEffects, WPA, ESC, WP_VIA, duoStats, duoSet, DUO_KIND, partyStats, partySet, mffStats, mffSet, households, priceStats, housingDash, councilStats, councilSet, summitStats, summitSet, worldCalStats, SCENARIOS, applyScenario, gridSetRate, gridRateCost, gridRateMax, tradeByPartner, trendForecast, TREND_M, filGrowthParts, filLeverFx, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridForecast, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, filStats, filSet, FIL, aiTier, trendsStats, TREND, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
