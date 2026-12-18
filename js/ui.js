@@ -129,6 +129,8 @@
     { id: 'gouvernement', name: 'Gouvernement', icon: 'cabinet' },
     { id: 'monde', name: 'Europe et monde', icon: 'globe' }
   ];
+  const NAV_OPP = [{ id: 'opposition', name: 'Opposition', icon: 'megaphone', main: 1 }, { id: 'stats', name: 'Statistiques', icon: 'stats' }, { id: 'budget', name: 'Budget de l’État', icon: 'budget' }];
+  const navList = () => S && S.mode === 'opp' ? NAV_OPP : NAV;
   function header() {
     const fin = M.finances(S);
     const ratio = S.debt / S.gdp;
@@ -136,13 +138,13 @@
     return `
     <header class="band"><div class="band-inner gutter">
       <div class="brand"><b>Mandat</b><span>${esc(M.countryName())} · ${esc(M.quarterLabel(S.turn))} · mandat ${S.term}${S.leader && S.leader !== 'Vous' ? ' · ' + esc(S.leader) : ''}</span></div>
-      <button class="party-chip" data-action="view" data-id="ligne" style="--pc:${M.party(S, S.partyId).color}" title="Cohérence avec la ligne du parti"><i></i><span><b>${esc(M.party(S, S.partyId).short)}</b><small>${esc(M.party(S, S.partyId).spectrum)}</small></span><span class="coh-mini ${M.coherence(S) >= 0.6 ? 'good' : M.coherence(S) >= 0.4 ? 'warn' : 'bad'}">${Math.round(M.coherence(S) * 100)}</span></button>
+      <button class="party-chip" data-action="view" data-id="${S.mode === 'opp' ? 'opposition' : 'ligne'}" style="--pc:${M.party(S, S.mode === 'opp' ? S.me : S.partyId).color}" title="${S.mode === 'opp' ? 'Votre parti, dans l’opposition' : 'Cohérence avec la ligne du parti'}"><i></i><span><b>${esc(M.party(S, S.mode === 'opp' ? S.me : S.partyId).short)}</b><small>${S.mode === 'opp' ? 'dans l’opposition' : esc(M.party(S, S.partyId).spectrum)}</small></span>${S.mode === 'opp' ? '' : `<span class="coh-mini ${M.coherence(S) >= 0.6 ? 'good' : M.coherence(S) >= 0.4 ? 'warn' : 'bad'}">${Math.round(M.coherence(S) * 100)}</span>`}</button>
       <div class="ticker">
         <div class="tick"><span class="k">Note</span><span class="v ${S.macro.rating >= 4 ? 'down' : S.macro.rating <= 1 ? 'up' : ''}">${D.RATINGS[S.macro.rating]}</span></div>
         <div class="tick"><span class="k">Inflation</span><span class="v ${S.macro.infl > 0.04 ? 'down' : ''}">${nf1.format(S.macro.infl * 100)}<small>%</small></span></div>
         <div class="tick"><span class="k">Solde${S.eu && S.eu.edp ? ` <em class="edp-tag ${S.eu.edp.strikes >= 2 ? 'bad' : ''}" title="Procédure européenne pour déficit excessif${S.eu.edp.strikes ? ' : ' + (S.eu.edp.strikes >= 2 ? 'sanctions en cours' : 'mise en demeure') : ''}">UE</em>` : ''}</span><span class="v ${fin.balance < 0 ? 'down' : 'up'}">${sign(fin.balance, md)}</span></div>
         <div class="tick"><span class="k">Dette</span><span class="v ${ratio > 1.3 ? 'down' : ''}">${pct(ratio)}<small>du PIB</small></span></div>
-        <div class="tick cap" title="${esc('Capital politique : ' + nf0.format(S.capital) + ' sur ' + M.CAP_MAX + '. Il paie les lois et les gestes politiques.' + (S.capParts ? '\nGain du dernier trimestre :\n' + S.capParts.map(x => (x[1] >= 0 ? '+' : '−') + nf1.format(Math.abs(x[1])) + '  ' + x[0]).join('\n') : ''))}"><span class="k">${I('capital')} Capital politique</span><span class="v">${nf0.format(S.capital)}<small>/${M.CAP_MAX}</small></span></div>
+        ${S.mode === 'opp' ? `<div class="tick cap" title="Points d’action : ils se rechargent de 3 chaque trimestre (6 au plus)."><span class="k">${I('megaphone')} Points d’action</span><span class="v">${S.opp.ap}<small>/6</small></span></div>` : `<div class="tick cap" title="${esc('Capital politique : ' + nf0.format(S.capital) + ' sur ' + M.CAP_MAX + '. Il paie les lois et les gestes politiques.' + (S.capParts ? '\nGain du dernier trimestre :\n' + S.capParts.map(x => (x[1] >= 0 ? '+' : '−') + nf1.format(Math.abs(x[1])) + '  ' + x[0]).join('\n') : ''))}"><span class="k">${I('capital')} Capital politique</span><span class="v">${nf0.format(S.capital)}<small>/${M.CAP_MAX}</small></span></div>`}
       </div>
       <div class="clock" title="Trimestres avant l’élection">
         <span class="k">Élection dans ${rem} trimestre${rem > 1 ? 's' : ''}</span>
@@ -152,17 +154,80 @@
     </div>
     <nav class="toolbar gutter" aria-label="Sections">
       ${M.inCampaign(S) ? `<button class="tool hot" data-action="view" data-id="campagne" aria-current="${ui.view === 'campagne' ? 'page' : 'false'}">${I('megaphone')}<span>Campagne</span></button>` : ''}
-      ${NAV.filter(n => n.main).map(n => { const pend = n.id === 'pays' ? M.pendingUnseen(S) : 0; return `<button class="tool tool-main" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}" ${pend ? `title="${pend} décision${pend > 1 ? 's' : ''} en attente"` : ''}>${I(n.icon)}<span>${n.name}</span>${pend ? `<b class="tool-badge">${pend}</b>` : ''}</button>`; }).join('')}
+      ${navList().filter(n => n.main).map(n => { const pend = n.id === 'pays' ? M.pendingUnseen(S) : 0; return `<button class="tool tool-main" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}" ${pend ? `title="${pend} décision${pend > 1 ? 's' : ''} en attente"` : ''}>${I(n.icon)}<span>${n.name}</span>${pend ? `<b class="tool-badge">${pend}</b>` : ''}</button>`; }).join('')}
       <span class="tool-sep" aria-hidden="true"></span>
-      ${NAV.filter(n => !n.main).map(n => `<button class="tool minor" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
+      ${navList().filter(n => !n.main).map(n => `<button class="tool minor" data-action="view" data-id="${n.id}" aria-current="${ui.view === n.id ? 'page' : 'false'}">${I(n.icon)}<span>${n.name}</span></button>`).join('')}
       <button class="tool compact" data-action="view" data-id="succes" title="Succès" aria-current="${ui.view === 'succes' ? 'page' : 'false'}">${I('trophy')}<span>Succès</span></button>
       <span class="tool-spacer"></span>
       <button class="tool compact" data-action="menu" title="Partie : sauvegarde, nouvelle partie">${I('menu')}<span>Partie</span></button>
     </nav></header>`;
   }
 
+  // ------------------------------------------------------------------ le mode opposition
+  function oppSidebar() {
+    const O = M.oppStats(S), me = O.meP, hist = O.h;
+    const gsort = ui.gSort || 'pop', rows = D.GROUPS.map(g => ({ g, a: O.mine[g.id] || 0 })).sort((a, b) => gsort === 'name' ? a.g.name.localeCompare(b.g.name, 'fr') : b.a - a.a);
+    return `<aside class="sidebar ${ui.sideOpen ? 'open' : ''}" aria-label="Intentions de vote">
+      <div class="pop"><div class="label">Intentions de vote · premier tour</div>
+        <div class="opp-rank"><div class="or-r gov"><span class="or-n"><i style="background:${O.govP.color}"></i>${esc(O.govP.short)} <small>au pouvoir${O.coalition.length ? ' + alliés' : ''}</small></span><span class="or-b"><i style="width:${(O.govShare * 100).toFixed(1)}%;background:${O.govP.color}"></i></span><b class="num">${nf0.format(O.govShare * 100)}</b></div>
+        ${O.ranked.map((r, i) => `<div class="or-r ${r.me ? 'me' : ''}"><span class="or-n"><i style="background:${r.color}"></i>${esc(r.short)}${r.me ? ' <small>vous</small>' : r.ally ? ' <small>allié</small>' : ''}</span><span class="or-b"><i style="width:${(r.v * 100).toFixed(1)}%;background:${r.color}"></i></span><b class="num">${nf1.format(r.v * 100)}</b></div>`).join('')}</div>
+        ${hist.length > 1 ? lineChart([{ values: hist.map(x => x.me), color: me.color, w: 2.4 }, { values: hist.map(x => x.gov / 3), color: 'var(--muted)', w: 1.4, dash: 1 }], { min: 0, max: 0.3, ref: 0.15, ticks: [0, 0.1, 0.2, 0.3], fmt: v => Math.round(v * 100), h: 150, label: 'Vous (trait plein) et le gouvernement ÷ 3' }) : ''}
+      </div>
+      <button class="side-toggle" data-action="toggle-side">${ui.sideOpen ? 'Masquer les groupes' : 'Voir les groupes d’électeurs'}</button>
+      <div class="side-body"><div class="side-gh"><span class="label">Vos voix par groupe</span><span class="gsort">${[['pop', 'Vote'], ['name', 'A→Z']].map(([k, l]) => `<button class="${gsort === k ? 'on' : ''}" data-action="g-sort" data-id="${k}">${l}</button>`).join('')}</span></div>
+        <div class="glist">${rows.map(r => `<button class="gitem" data-action="explain-grp" data-id="${r.g.id}"><span class="gicon">${I(r.g.id)}</span><span class="gname">${esc(r.g.name)}<small class="gn">gouvernement ${nf0.format((M.oppShares(S).govByGroup[r.g.id] || 0) * 100)} %</small></span><span class="num gval">${nf0.format(r.a * 100)}</span><span class="gbar"><i style="width:${Math.min(100, r.a * 300)}%;background:${me.color}"></i></span></button>`).join('')}</div></div>
+    </aside>`;
+  }
+  function viewOpposition() {
+    const O = M.oppStats(S), AT = M.oppAttackList(S), PC = M.oppPropCands(S), ap = O.ap, rk = O.rank;
+    const need = rk === 1 ? 'Vous êtes la première force d’opposition : au second tour, vous affronterez le gouvernement.' : `Il vous faut dépasser ${esc(O.ranked[0].name)} (${nf1.format(O.ranked[0].v * 100)} %) pour être au second tour.`;
+    const btn = (cost, action, id, label, dis) => `<button class="btn sm ${dis || ap < cost ? '' : 'primary'}" data-action="${action}" data-id="${esc(id)}" ${dis || ap < cost ? 'disabled' : ''}>${label} · ${cost} pt${cost > 1 ? 's' : ''}</button>`;
+    const bills = S.bills.map(b => { const P = M.POL[b.id], st = O.stance[b.id] || ''; return `<div class="ob-r"><span><b>${esc(P.name)}</b><small>${esc(M.fmtPol(b.id, b.from))} → ${esc(M.fmtPol(b.id, b.to))}</small></span><span class="seg">${[['pour', 'Pour'], ['abstention', 'Abstention'], ['contre', 'Contre']].map(([k, l]) => `<button class="seg-b" aria-pressed="${st === k}" data-action="opp-stance" data-id="${b.id}" data-v="${k}">${l}</button>`).join('')}</span></div>`; }).join('');
+    const streetN = { syndicats: 'Syndicats', agriculteurs: 'Agriculteurs', carburant: 'Automobilistes', enseignants: 'Enseignants', soignants: 'Soignants', cheminots: 'Cheminots' };
+    return `<div class="page opp-page">
+      <section class="panel opp-hero" style="--pc:${O.meP.color}"><div class="oh-l"><div class="label">Vous dirigez</div><h2>${esc(O.meP.name)}</h2><p class="small">${esc(need)}</p>
+        <p class="small muted">Gouvernement : ${esc(O.govP.name)}${O.coalition.length ? ' et ses alliés' : ''} · ${O.govSeats} sièges sur ${M.SEATS} · élection dans ${O.turnsLeft} trimestre${O.turnsLeft > 1 ? 's' : ''}.</p></div>
+        <div class="oh-k"><div><small>Vos intentions de vote</small><b>${nf1.format((O.ranked.find(r => r.me) || { v: 0 }).v * 100)} %</b><em>${rk}${rk === 1 ? 're' : 'e'} force d’opposition</em></div><div><small>Le gouvernement</small><b>${nf0.format(O.govShare * 100)} %</b><em>${O.govShare < 0.5 ? 'battable au second tour' : 'encore majoritaire'}</em></div><div><small>Points d’action</small><b>${ap}</b><em>+3 par trimestre, 6 au plus</em></div></div></section>
+      <div class="cols even">
+        <section class="panel"><div class="panel-head"><h3>Attaquer le gouvernement</h3><p>Une attaque porte si les chiffres vous donnent raison ; elle s’use si vous la répétez, et se retourne contre vous si elle sonne faux.</p></div>
+          ${AT.length ? `<div class="oa-l">${AT.map(a => `<div class="oa"><span class="opp-aw"><i style="width:${Math.min(100, a.w / 1.5 * 100).toFixed(0)}%"></i></span><span><b>${esc(a.text)}</b><small>${Object.keys(a.grp).length ? 'touche les ' + Object.keys(a.grp).map(g => esc(M.GRP[g].name.toLowerCase())).join(', ') : ''}${a.fresh ? '' : ' · déjà utilisée récemment'}</small></span>${btn(1, 'opp-attack', a.id, 'Attaquer')}</div>`).join('')}</div>` : '<p class="small muted">Le gouvernement n’offre pas de prise pour l’instant : ses chiffres tiennent.</p>'}</section>
+        <section class="panel"><div class="panel-head"><h3>Proposer une loi</h3><p>Une par trimestre. La majorité rejette souvent, mais une proposition populaire vous fait connaître ; si elle passe, elle s’applique.</p></div>
+          ${O.prop ? `<div class="nuance on">${I('ballot')}<span>Déposée : <b>${esc(M.POL[O.prop.pid].name)}</b>, ${esc(M.fmtPol(O.prop.pid, O.prop.from))} → ${esc(M.fmtPol(O.prop.pid, O.prop.to))}. Vote à la fin du trimestre.</span></div>` : ''}
+          <div class="op-l">${PC.map(c => `<div class="op"><span><b>${esc(M.POL[c.pid].name)}</b><small>${esc(M.fmtPol(c.pid, c.from))} → ${esc(M.fmtPol(c.pid, c.to))}${c.doctrine ? ' · marqueur de votre camp' : ''}</small><small>chances d’adoption ${Math.round(c.odds * 100)} % · séduit ${Object.entries(c.grp).filter(([, v]) => v > 0.02).map(([g]) => esc(M.GRP[g].name.toLowerCase())).slice(0, 3).join(', ') || 'peu'}</small></span>${btn(2, 'opp-prop', c.pid + '|' + c.to, 'Déposer', !!O.prop)}</div>`).join('')}</div></section>
+      </div>
+      <section class="panel"><div class="panel-head"><h3>Les textes du gouvernement</h3><p>Votre vote compte quand la majorité est courte. Voter contre un texte populaire vous coûte auprès de ceux qui l’aiment ; voter contre votre ligne trouble vos électeurs.</p></div>
+        ${bills ? `<div class="ob-l">${bills}</div>` : '<p class="small muted">Aucun texte à l’ordre du jour ce trimestre.</p>'}</section>
+      <div class="cols even">
+        <section class="panel"><div class="panel-head"><h3>La rue</h3><p>Manifester aux côtés d’un mouvement fait monter la tension pendant six mois. Le gouvernement trinque, mais retraités et entrepreneurs s’agacent.</p></div>
+          ${O.street ? `<div class="nuance on">${I('megaphone')}<span>Vous êtes dans la rue avec les ${esc((streetN[O.street.mov] || '').toLowerCase())} jusqu’à ${esc(M.quarterLabel(O.street.until))}.</span></div>` : `<div class="os-l">${M.OPP_STREET.map(id => btn(2, 'opp-street', id, esc(streetN[id]))).join('')}</div>`}</section>
+        <section class="panel"><div class="panel-head"><h3>Motion de censure et alliances</h3><p>Une motion par an. Adoptée, elle renverse le gouvernement et provoque des élections anticipées ; rejetée, elle le renforce. Un allié reporte ses voix sur vous au second tour.</p></div>
+          <div class="oc"><span>Le gouvernement compte <b>${O.govSeats}</b> sièges ; il en faut <b>${M.MAJORITY}</b> pour censurer.</span>${btn(3, 'opp-censure', '', 'Déposer une motion', !O.censure.ready)}</div>
+          ${O.ally ? `<p class="small">Allié pour le second tour : <b>${esc(M.party(S, O.ally).name)}</b>.</p>` : `<div class="os-l">${O.ranked.filter(r => !r.me).map(r => btn(1, 'opp-ally', r.id, 'S’allier avec ' + esc(r.short))).join('')}</div>`}</section>
+      </div>
+      <section class="panel"><div class="panel-head"><h3>Le fil de votre opposition</h3></div>${O.log.length ? `<ul class="clean pm-log">${O.log.map(l => `<li class="${l.tone}"><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : '<p class="small muted">Rien encore : à vous de jouer.</p>'}</section>
+    </div>`;
+  }
+  function oppReportModal(r) {
+    const O = M.oppStats(S), h = O.h, prev = h.length > 1 ? h[h.length - 2] : null, cur = h[h.length - 1];
+    const d = prev ? cur.me - prev.me : 0, dg = prev ? cur.gov - prev.gov : 0;
+    return `<div class="paper-top"><span class="kicker">${esc(M.quarterLabel(S.turn - 1))} · bilan de l’opposition</span></div><h2>${d >= 0 ? 'Vous progressez' : 'Vous reculez'}</h2>
+      <div class="facts"><div><span class="label">Vos intentions de vote</span><b class="${toneOf(d)}">${nf1.format(cur.me * 100)} %</b><small>${d >= 0 ? '+' : '−'}${nf1.format(Math.abs(d) * 100)} pt</small></div><div><span class="label">Le gouvernement</span><b class="${toneOf(-dg)}">${nf0.format(cur.gov * 100)} %</b><small>${dg >= 0 ? '+' : '−'}${nf1.format(Math.abs(dg) * 100)} pt</small></div><div><span class="label">Votre rang</span><b>${O.rank}${O.rank === 1 ? 're' : 'e'}</b><small>dans l’opposition</small></div></div>
+      ${(r.votes || []).length ? `<div class="label">Au Parlement</div><ul class="clean pm-log">${r.votes.map(v => `<li><b class="${v.passed ? '' : 'muted'}">${esc(v.name)}</b> ${v.passed ? 'adopté' : 'rejeté'}</li>`).join('')}</ul>` : ''}
+      ${O.log.filter(l => l.turn >= S.turn - 1).length ? `<div class="label">Votre trimestre</div><ul class="clean pm-log">${O.log.filter(l => l.turn >= S.turn - 1).map(l => `<li class="${l.tone}">${esc(l.text)}</li>`).join('')}</ul>` : ''}
+      <div class="sheet-actions"><button class="btn primary big" data-action="close-modal">Continuer</button></div>`;
+  }
+  function oppElectionModal(R_) {
+    const win = R_.won;
+    return `<div class="paper-top"><span class="kicker">${R_.early ? 'Élections anticipées' : 'Élections législatives'} · ${esc(M.quarterLabel(R_.turn - 1))}</span></div>
+      <h2>${win ? 'Vous avez gagné : vous formez le gouvernement' : R_.govWins ? `${esc(R_.govName)} est reconduit` : 'Un autre parti d’opposition l’emporte'}</h2>
+      <div class="label">Premier tour</div><div class="opp-rank">${[{ id: R_.govParty, name: R_.govName + ' (gouvernement)', color: M.party(S, R_.govParty).color, v: R_.gov }, ...R_.ranked].map(r => `<div class="or-r ${r.id === S.me || (win && r.id === S.partyId) ? 'me' : ''}"><span class="or-n"><i style="background:${r.color}"></i>${esc(r.name)}</span><span class="or-b"><i style="width:${(r.v * 100).toFixed(1)}%;background:${r.color}"></i></span><b class="num">${nf1.format(r.v * 100)}</b></div>`).join('')}</div>
+      <p>Second tour : gouvernement ${nf0.format(R_.r2.gov * 100)} %, ${esc(M.party(S, R_.top).name)} ${nf0.format(R_.r2.opp * 100)} %.</p>
+      <p class="small muted">${win ? 'Le jeu continue : vous gouvernez désormais, avec le Plateau, le Parlement et tout le reste. Bonne chance.' : 'Le jeu continue : vous restez dans l’opposition pour un nouveau mandat.'}</p>
+      <div class="sheet-actions"><button class="btn primary big" data-action="close-modal">${win ? 'Prendre ses fonctions' : 'Continuer'}</button></div>`;
+  }
   // ------------------------------------------------------------------ colonne d’opinion
   function sidebar() {
+    if (S.mode === 'opp') return oppSidebar();
     const pl = M.poll(S);
     const h = S.history;
     const shown = S.pollShown ?? S.poll;
@@ -1614,7 +1679,7 @@
     return `<section class="panel pmap"><div class="panel-head"><h3>Les partis bougent</h3><p>Chaque parti se repositionne selon votre politique : il se démarque si vous lui prenez ses idées, il va chercher les groupes en colère, et les extrêmes se radicalisent quand le gouvernement tient le centre. L’étoile marque la politique réellement menée ; les cercles vides, la position de départ des partis qui ont bougé.</p></div>
       <div class="pm-grid"><svg viewBox="0 0 ${W} ${H}" class="pm-svg" role="img" aria-label="Positions des partis">
         <line x1="${W / 2}" y1="10" x2="${W / 2}" y2="${H - 10}" class="pm-ax"/><line x1="10" y1="${H / 2}" x2="${W - 10}" y2="${H / 2}" class="pm-ax"/>
-        <text x="14" y="${H / 2 - 6}" class="pm-at">Gauche</text><text x="${W - 14}" y="${H / 2 - 6}" text-anchor="end" class="pm-at">Droite</text><text x="${W / 2 + 6}" y="20" class="pm-at">Ordre, autorité</text><text x="${W / 2 + 6}" y="${H - 12}" class="pm-at">Libertés</text>
+        <text x="14" y="${H / 2 - 6}" class="pm-at">Gauche</text><text x="${W - 14}" y="${H / 2 - 6}" text-anchor="end" class="pm-at">Droite</text><text x="${W - 14}" y="20" text-anchor="end" class="pm-at">↑ Ordre, autorité</text><text x="${W - 14}" y="${H - 12}" text-anchor="end" class="pm-at">↓ Libertés</text>
         ${trails}${gt}${dots}${star}</svg>
         <div><div class="label">Les derniers mouvements</div>${P.log.length ? `<ul class="clean pm-log">${P.log.slice(0, 8).map(l => `<li><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : '<p class="small muted">Aucun mouvement notable pour l’instant.</p>'}
         <p class="small muted">Un parti qui bouge vers vos électeurs déçus peut les capter ; un parti qui s’éloigne de vous rend les coalitions et les compromis plus difficiles.</p></div></div></section>`;
@@ -4377,6 +4442,8 @@
       if (S.dilemma) return dilemmaModal();
     }
     if (!m) return '';
+    if (m.type === 'oppReport') return wrapModal(oppReportModal(m.report));
+    if (m.type === 'oppElection') return wrapModal(oppElectionModal(m.result), 'wide');
     if (m.type === 'gameover') return `<div class="modal-bg"><div class="paper" role="dialog" aria-modal="true">${frontPage()}</div></div>`;
     if (m.type === 'debateResult') return wrapModal(debateResultModal(m.result), 'debate');
     if (m.type === 'primary') return wrapModal(primaryModal(m.result));
@@ -4614,6 +4681,9 @@
     return `<div class="start"><div class="start-deco" aria-hidden="true">${deco}</div><div class="wrap gutter">
       <div><div class="label">Simulation politique</div><h1>Mandat</h1></div>
       <p class="lede">Prenez la tête du gouvernement de la France, de l’Allemagne, de l’Italie ou de l’Espagne. <b>Chaque loi doit passer le Parlement, chaque euro se finance, et chaque électeur appartient à plusieurs groupes à la fois.</b> Tenez vos promesses, gardez votre majorité, et soyez réélu.</p>
+      <div><h3>Votre rôle</h3><div class="choice-grid">
+        <button class="choice" aria-pressed="${(st.mode || 'gov') === 'gov'}" data-action="setup-mode" data-id="gov"><b>Gouverner</b><small>Vous dirigez le gouvernement : lois, budget, crises, élection.</small></button>
+        <button class="choice" aria-pressed="${st.mode === 'opp'}" data-action="setup-mode" data-id="opp"><b>Mener l’opposition</b><small>Un gouvernement piloté par l’ordinateur. Attaquez-le, proposez vos lois, gagnez l’élection pour prendre le pouvoir.</small></button></div></div>
       <div><h3>Votre ligne politique</h3>
         <div class="spectrum">${[...D.PARTIES].sort((a, b) => a.pos - b.pos).map(p => `<button class="spec-seg ${st.partyId === p.id ? 'on' : ''}" data-action="setup-party" data-id="${p.id}" style="--pc:${p.color}"><span>${esc(p.spectrum)}</span></button>`).join('')}<button class="spec-seg custom ${st.partyId === 'joueur' ? 'on' : ''}" data-action="setup-party" data-id="joueur" style="--pc:${st.custom.color}"><span>${I('plus')} Sur mesure</span></button></div>
         ${st.partyId === 'joueur' ? customEditor() : (() => { const p = M.PARTY[st.partyId]; return `<div class="party-card" style="--pc:${p.color}"><div><b>${esc(p.name)}</b><p>${esc(p.pitch)}</p>
@@ -4624,10 +4694,10 @@
       <div><h3>Le pays que vous gouvernez</h3><div class="choice-grid countries">${D.COUNTRIES.map(c => `<button class="choice" aria-pressed="${st.country === c.id}" data-action="setup-country" data-id="${c.id}"><b>${esc(c.name)}</b><span class="c-tag">${esc(c.tag)}</span><span>${esc(c.desc)}</span><span class="c-facts">${nf0.format(c.demo.pop)} M d’habitants · PIB ${nf0.format(c.gdp)} Md€ · dette ${Math.round(c.debt * 100)} % · déficit ${nf1.format(c.deficit * 100)} % · ${Math.round((c.demo.ages[3] + c.demo.ages[4]) * 100)} % de plus de 60 ans</span></button>`).join('')}</div></div>
       <div><h3>Situation de départ</h3><div class="choice-grid">${M.SCENARIOS.map(x => `<button class="choice" aria-pressed="${(st.scenario || 'normal') === x.id}" data-action="setup-scen" data-id="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.desc)}</span></button>`).join('')}</div></div>
       <div><h3>Difficulté</h3><div class="choice-grid">${Object.entries(M.DIFFICULTY).map(([id, d]) => `<button class="choice" aria-pressed="${st.difficulty === id}" data-action="setup-diff" data-id="${id}"><b>${esc(d.label)}</b><span>Dette ${d.debt < 1.1 ? 'allégée' : d.debt > 1.1 ? 'alourdie' : 'normale'} · ${d.start} de capital${id === 'difficile' ? ' · électeurs exigeants' : id === 'facile' ? ' · électeurs indulgents' : ''}</span></button>`).join('')}</div></div>
-      <div><h3>Votre grand dessein</h3><p class="small start-hint">L’ambition qui marquera votre passage. Une étape à franchir à chaque élection ; ses mesures clés vous coûtent moins de capital politique.</p><div class="choice-grid">${[{ id: '', name: 'Aucun', desc: 'Gouverner au fil des événements.' }, ...D.DESSEINS].map(d => `<button class="choice" aria-pressed="${(st.dessein || '') === d.id}" data-action="setup-dessein" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></button>`).join('')}</div></div>
-      <div><h3>Promesses de campagne · ${st.promises.length}/3</h3><div class="choice-grid">${D.PROMISES.map(p => `<button class="choice" aria-pressed="${st.promises.includes(p.id)}" data-action="setup-promise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.goal)}</span></button>`).join('')}</div></div>
+      ${st.mode === 'opp' ? '' : `<div><h3>Votre grand dessein</h3><p class="small start-hint">L’ambition qui marquera votre passage. Une étape à franchir à chaque élection ; ses mesures clés vous coûtent moins de capital politique.</p><div class="choice-grid">${[{ id: '', name: 'Aucun', desc: 'Gouverner au fil des événements.' }, ...D.DESSEINS].map(d => `<button class="choice" aria-pressed="${(st.dessein || '') === d.id}" data-action="setup-dessein" data-id="${d.id}"><b>${esc(d.name)}</b><small>${esc(d.desc)}</small></button>`).join('')}</div></div>
+      <div><h3>Promesses de campagne · ${st.promises.length}/3</h3><div class="choice-grid">${D.PROMISES.map(p => `<button class="choice" aria-pressed="${st.promises.includes(p.id)}" data-action="setup-promise" data-id="${p.id}"><b>${esc(p.name)}</b><span>${esc(p.goal)}</span></button>`).join('')}</div></div>`}
       <div class="start-foot">
-        <button class="btn-end" data-action="start">Prendre ses fonctions</button>
+        <button class="btn-end" data-action="start">${st.mode === 'opp' ? 'Entrer dans l’opposition' : 'Prendre ses fonctions'}</button>
         ${saved && !saved.gameOver ? `<button class="ghost" data-action="resume">Reprendre la partie (${esc(M.quarterLabel(saved.turn))})</button>` : ''}
       </div>
       <div class="features">
@@ -4640,9 +4710,11 @@
   }
 
   // ------------------------------------------------------------------ rendu global
-  const VIEWS = { pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, entreprises: viewEntreprises, famille: viewFamille };
+  const VIEWS = { opposition: viewOpposition, pays: viewPays, monde: viewMonde, campagne: viewCampagne, succes: viewSucces, ligne: viewLigne, stats: viewStats, plateau: viewPlateau, opinion: viewOpinion, budget: viewBudget, parlement: viewParlement, gouvernement: viewGouvernement, entreprises: viewEntreprises, famille: viewFamille };
   function render() {
     if (ui.view === 'pays') ui.view = 'plateau';
+    if (S && S.mode === 'opp' && !NAV_OPP.some(n => n.id === ui.view) && ui.view !== 'succes') ui.view = 'opposition';
+    if (S && S.mode !== 'opp' && ui.view === 'opposition') ui.view = 'plateau';
     hideTip();
     const main = app.querySelector('.main');
     const side = app.querySelector('.sidebar');
@@ -4793,15 +4865,17 @@
       const nGood = c.traits.filter(t => M.TRAITS[t].good).length, nBad = c.traits.length - nGood;
       if (nGood !== 2 || nBad !== 2) { toast('Choisissez exactement 2 atouts et 2 handicaps pour votre parti.'); return; }
     }
-    S = M.createGame({ country: ui.setup.country, partyId: ui.setup.partyId, custom: ui.setup.partyId === 'joueur' ? ui.setup.custom : null, difficulty: ui.setup.difficulty, scenario: ui.setup.scenario || 'normal', promises: ui.setup.promises, dessein: ui.setup.dessein || null });
-    ui.view = 'plateau'; ui.modals = []; ui.sheet = null; ui.draft = {};
+    S = M.createGame({ country: ui.setup.country, partyId: ui.setup.partyId, custom: ui.setup.partyId === 'joueur' ? ui.setup.custom : null, difficulty: ui.setup.difficulty, scenario: ui.setup.scenario || 'normal', promises: ui.setup.mode === 'opp' ? [] : ui.setup.promises, dessein: ui.setup.mode === 'opp' ? null : (ui.setup.dessein || null), mode: ui.setup.mode === 'opp' ? 'opp' : undefined });
+    ui.view = S.mode === 'opp' ? 'opposition' : 'plateau'; ui.modals = []; ui.sheet = null; ui.draft = {};
     save(); render(); window.scrollTo(0, 0);
   }
   function endTurn() {
     if (S.dilemma) { render(); return; }
+    const wasOpp = S.mode === 'opp';
     const r = M.endTurn(S);
     if (!r || r.error) { if (r && r.error) toast(r.error); return; }
     ui.draft = {}; ui.sheet = null; ui.hotNew = null; ui.overlay = null;
+    if (wasOpp) { ui.modals.push(r.election && r.election.oppMode ? { type: 'oppElection', result: r.election } : { type: 'oppReport', report: r }); if (S.mode !== 'opp') ui.view = 'plateau'; save(); render(); return; }
     { const it = seanceItems(r); if (it.length) { ui.seanceI = 0; ui.modals.push({ type: 'seance', items: it }); } }
     if (r.election) {
       ui.modals.push({ type: 'election', result: r.election });
@@ -4846,6 +4920,7 @@
       case 'setup-party': ui.setup.partyId = id; break;
       case 'setup-diff': ui.setup.difficulty = id; break;
       case 'setup-scen': ui.setup.scenario = id; break;
+      case 'setup-mode': ui.setup.mode = id; if (id === 'opp' && ui.setup.partyId === 'joueur') ui.setup.partyId = 'progres'; break;
       case 'setup-promise':
       case 'toggle-promise': {
         const p = ui.setup.promises; const i = p.indexOf(id);
@@ -4864,6 +4939,12 @@
       case 'lev-set': { const h = el.dataset.host; (ui.levDraft[h] = ui.levDraft[h] || {})[el.dataset.lid] = +el.dataset.v; break; }
       case 'amend': M.amendSet(S, id, el.dataset.aid, el.dataset.v); save(); break;
       case 'open-crisis': ui.sheet = { type: 'crisis' }; break;
+      case 'opp-attack': { const r = M.oppAttack(S, id); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
+      case 'opp-prop': { const [pid, to] = id.split('|'); const r = M.oppPropose(S, pid, +to); toast(r.ok ? 'Proposition déposée : vote à la fin du trimestre.' : r.error); save(); break; }
+      case 'opp-stance': { M.oppStance(S, id, el.dataset.v); save(); break; }
+      case 'opp-street': { const r = M.oppStreet(S, id); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
+      case 'opp-censure': { const r = M.oppCensure(S); if (!r.ok) toast(r.error); save(); break; }
+      case 'opp-ally': { const r = M.oppAlly(S, id); if (!r.ok) toast(r.error); save(); break; }
       case 'open-stat': ui.sheet = { type: 'stat', id }; break;
       case 'open-fig': ui.sheet = { type: 'fig', id }; break;
       case 'open-theme': ui.sheet = { type: 'theme', id }; break;
