@@ -2957,3 +2957,34 @@ button.vc-n { cursor: pointer; } button.vc-n:hover { border-color: var(--accent)
 .gsort button { border: 0; background: none; font: inherit; font-size: 10.5px; padding: 3px 6px; color: var(--muted); cursor: pointer; }
 .gsort button.on { background: var(--accent); color: #fff; }
 .gname .gn { display: block; font-size: 10.5px; color: var(--muted); font-weight: 400; }
+/* contrats d'objectifs */
+.mn-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.ct-figs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.ct-f { display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: inherit; color: inherit; cursor: pointer; }
+.ct-f.on { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent); }
+.ct-f small { color: var(--muted); font-size: 12px; }
+.ct-amb { margin-bottom: 12px; } .ct-amb .seg-b { display: grid; gap: 1px; } .ct-amb small { font-size: 10.5px; opacity: .75; }
+/* les partis bougent */
+.pm-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.pm-svg { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--line) 12%, var(--surface)); }
+.pm-ax { stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 4 4; }
+.pm-at { font-size: 11px; fill: var(--muted); }
+.pm-tr { fill: none; stroke-width: 2; opacity: .45; stroke-linecap: round; stroke-linejoin: round; }
+.pm-gt { fill: none; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 3 3; opacity: .5; }
+.pm-base { fill: none; stroke-width: 1.5; stroke-dasharray: 2 2; opacity: .7; }
+.pm-d { stroke: var(--surface); stroke-width: 2; } .pm-d.me { stroke: var(--ink); stroke-width: 2.5; }
+.pm-l { font-size: 11px; font-weight: 600; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.pm-star { fill: #f2c94c; stroke: var(--ink); stroke-width: 1; }
+.pm-log li { padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 13px; display: grid; gap: 1px; } .pm-log small { color: var(--muted); }
+@media (max-width: 760px) { .pm-grid { grid-template-columns: 1fr; } }
+/* cellule de crise, points de bascule */
+.cr-opts { display: grid; gap: 10px; margin-bottom: 8px; }
+.cr-o { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.cr-o .btn { justify-self: start; }
+.cr-fx { display: flex; flex-wrap: wrap; gap: 5px; font-size: 12px; }
+.cr-fx span { padding: 2px 8px; border-radius: 10px; background: color-mix(in srgb, var(--line) 35%, transparent); }
+.cr-fx span.good { color: var(--good); } .cr-fx span.bad { color: var(--bad); }
+.cr-ch { color: var(--muted); font-size: 12px; }
+.tip-g { position: relative; height: 12px; border-radius: 6px; background: var(--line); margin: 8px 0 12px; }
+.tip-g i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--good); } .tip-g i.warn { background: var(--warn, #e8a33d); } .tip-g i.bad { background: var(--bad); }
+.tip-g b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
