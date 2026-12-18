@@ -3012,3 +3012,23 @@ button.vc-n { cursor: pointer; } button.vc-n:hover { border-color: var(--accent)
 .oc { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; font-size: 13px; margin-bottom: 10px; }
 .pm-log li.good { border-left: 3px solid var(--good); padding-left: 8px; } .pm-log li.bad { border-left: 3px solid var(--bad); padding-left: 8px; }
 @media (max-width: 820px) { .opp-hero { grid-template-columns: 1fr; } .oh-k { grid-template-columns: 1fr 1fr; } }
+/* engagements */
+.lk-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.lk-c { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.lk-c.good { border-left: 3px solid var(--good); } .lk-c.lock { border-left: 3px solid var(--warn, #e8a33d); }
+.lk-c li { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; padding: 3px 0; }
+.lk-list { display: grid; gap: 8px; }
+.lk-i { display: grid; grid-template-columns: 34px 1fr; gap: 10px; align-items: center; } .lk-i span:last-child { display: grid; gap: 2px; font-size: 13px; } .lk-i small { color: var(--muted); }
+.lk-ic { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--warn, #e8a33d) 18%, var(--surface)); }
+.tk-badge.lk { background: var(--warn, #e8a33d); }
+@media (max-width: 640px) { .lk-two { grid-template-columns: 1fr; } }
+/* opposition enrichie */
+.oh-k { grid-template-columns: repeat(2, 1fr); }
+.oh-base { display: grid; grid-template-columns: auto 1fr 30px; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; }
+.oh-base .tip-g { margin: 0; height: 8px; } .oh-base small { color: var(--muted); }
+.oa { grid-template-columns: 46px 1fr auto; } .oa-b { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.sh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.sh { border: 1px solid var(--line); border-top: 3px solid var(--zc, var(--accent)); border-radius: 10px; padding: 12px; display: grid; gap: 8px; }
+.sh .who { display: flex; gap: 10px; align-items: center; }
+.sh-sw { display: flex; flex-wrap: wrap; gap: 4px; } .sh-sw .btn { font-size: 11px; padding: 3px 7px; }
+.pres.me { outline: 2px solid var(--accent); border-radius: 8px; }
