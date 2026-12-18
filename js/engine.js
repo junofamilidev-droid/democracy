@@ -5846,11 +5846,11 @@
     { id: 'cyber', name: 'Cyberattaque majeure', warn: 'Des systèmes publics vulnérables', icon: 'tech', cd: 4, bg: 0.004, levers: ['surveillance', 'numerique', 'tech'],
       text: 'un rançongiciel paralyse des hôpitaux et des administrations.', fx: { economie: -0.01, sante: -0.015, confiance: -0.01 }, cost: 1,
       parts: s => [['Cyberdéfense, cloud, satellites', -0.6 * cyberShield(s)], ['Sécurité des systèmes de l’État (État numérique)', -0.5 * pe(s, 'numerique')], ['Diffusion de l’IA et du numérique', 0.6 * ((s.macro.ai ?? 0.15) - 0.15) + 0.15 * dI(s, 'tech')], ['Menace de fond', 0.27]] },
-    { id: 'territoires', name: 'Colère des territoires oubliés', warn: 'Les villes moyennes et les campagnes se sentent abandonnées', icon: 'ruraux', cd: 10, levers: ['transports', 'hopital', 'taxe_carbone'],
-      text: 'ronds-points occupés, préfectures assiégées : les territoires dénoncent fermetures de services, carburant hors de prix et mépris de la capitale.', fx: { confiance: -0.03, cohesion: -0.03 },
+    { id: 'territoires', side: 1101, name: 'Colère des territoires oubliés', warn: 'Les villes moyennes et les campagnes se sentent abandonnées', icon: 'ruraux', cd: 14, levers: ['transports', 'hopital', 'taxe_carbone'],
+      text: 'ronds-points occupés, préfectures assiégées : les territoires dénoncent fermetures de services, carburant hors de prix et mépris de la capitale.', fx: { confiance: -0.02, cohesion: -0.015 },
       parts: s => [['Carburant cher', Math.max(0, (s.oil ?? 75) - 85) / 60 + 0.6 * Math.max(0, pe(s, 'taxe_carbone'))], ['Délais pour voir un médecin', Math.max(0, rdvDelay(s) - 32) / 40], ['Services publics dégradés', (1 - (s.svc ? Math.min(s.svc.hopital, s.svc.ecoles || 1) : 1)) * 2], ['Colère des ruraux', Math.max(0, -(s.mood.ruraux || 0)) * 0.8], ['Pouvoir d’achat', Math.max(0, 0.45 - s.ind.pouvoir_achat) * 1.5]] },
-    { id: 'revolte_fiscale', name: 'Révolte fiscale', warn: 'Le ras-le-bol fiscal monte chez les classes moyennes', icon: 'impot_revenu', cd: 12, levers: ['impot_revenu', 'tva', 'fonction_publique'],
-      text: 'pétitions géantes, manifestations de contribuables : les classes moyennes refusent de payer davantage pour des services qui se dégradent.', fx: { confiance: -0.04, economie: -0.01 },
+    { id: 'revolte_fiscale', side: 1102, name: 'Révolte fiscale', warn: 'Le ras-le-bol fiscal monte chez les classes moyennes', icon: 'impot_revenu', cd: 16, levers: ['impot_revenu', 'tva', 'fonction_publique'],
+      text: 'pétitions géantes, manifestations de contribuables : les classes moyennes refusent de payer davantage pour des services qui se dégradent.', fx: { confiance: -0.025, economie: -0.005 },
       parts: s => { const pr = finances(s).revenue / s.gdp, p0 = s.fig0 && s.fig0.prelevements != null ? s.fig0.prelevements / 100 : pr; return [['Hausse des prélèvements', Math.max(0, pr - p0) * 12], ['Pouvoir d’achat', Math.max(0, 0.45 - s.ind.pouvoir_achat) * 1.5], ['Services publics dégradés', (1 - (s.svc ? s.svc.hopital : 1)) * 1.5], ['Humeur des classes moyennes', Math.max(0, -(s.mood.classeMoyenne || 0)) * 0.8]]; } }
   ];
   const RISK = Object.fromEntries(RISKS.map(r => [r.id, r]));
@@ -8394,7 +8394,7 @@
       const R = RISK[r.id];
       if (R.season !== undefined && s.turn % 4 !== R.season) return;
       if (!ok(r.id, R.cd || 8)) return;
-      if (rand(s) < r.p) {
+      if ((R.side ? sideRand(s, R.side) : rand(s)) < r.p) {
         const fx = typeof R.fx === 'function' ? R.fx(s) : R.fx;
         hit(r.id, R.name, R.text, fx, typeof R.cost === 'function' ? R.cost(s) : (R.cost || 0));
         memoRisk(s, report, r.id);
