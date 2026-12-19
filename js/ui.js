@@ -346,13 +346,31 @@
     pat: { cat: 'fiscalite', name: 'Patrimoine et héritage', icon: 'piggy', title: 'Ce qui se possède et se transmet', sub: 'Concentration du patrimoine, jeunes propriétaires, héritages.' },
     eg: { cat: 'economie', name: 'Prix des courses', icon: 'pouvoir_achat' },
     tal: { cat: 'economie', name: 'Talents', icon: 'recherche', title: 'Les talents qui partent ou arrivent', sub: 'Chercheurs, médecins, ingénieurs.' },
-    mer: { cat: 'securite', name: 'La mer', icon: 'exportations', title: 'La puissance maritime', sub: 'Pêche, marine, éolien en mer, grands fonds, routes maritimes.' }
+    mer: { cat: 'securite', name: 'La mer', icon: 'exportations', title: 'La puissance maritime', sub: 'Pêche, marine, éolien en mer, grands fonds, routes maritimes.' },
+    noir: { cat: 'fiscalite', name: 'Fraude et travail au noir', icon: 'fraude', title: 'Fraude et travail au noir', sub: 'Économie souterraine, contrôles, statuts simplifiés.' },
+    contrats: { cat: 'economie', name: 'Grands contrats', icon: 'handshake', title: 'Les grands contrats d’État à État', sub: 'Appels d’offres internationaux face aux grandes puissances.' },
+    polar: { cat: 'institutions', name: 'Polarisation', icon: 'split', title: 'La polarisation du pays', sub: 'Un pays qui se rassemble ou se fracture.' },
+    nom: { cat: 'institutions', name: 'Nominations', icon: 'crown', title: 'Les grandes nominations', sub: 'Banque centrale, Trésor, entreprises publiques, audiovisuel, police, renseignement.' },
+    medias: { cat: 'institutions', name: 'Médias et presse', icon: 'newspaper', title: 'Médias et presse', sub: 'Audiovisuel public, réseaux sociaux, liberté de la presse.' },
+    const: { cat: 'institutions', name: 'Constitution', icon: 'laws', title: 'La Constitution', sub: 'Les règles du jeu : mandat, scrutin, référendums, contre-pouvoirs.' },
+    onu: { cat: 'securite', name: 'Votes à l’ONU', icon: 'globe', title: 'Les votes à l’ONU', sub: 'Assemblée générale et Conseil de sécurité.' },
+    rens: { cat: 'securite', name: 'Renseignement', icon: 'surveillance', title: 'Renseignement et ingérences', sub: 'Notes des services, opérations, ingérences étrangères.' },
+    ordre: { cat: 'securite', name: 'Maintien de l’ordre', icon: 'shield', title: 'Le maintien de l’ordre', sub: 'Doctrine, effectifs, formation, bavures.' }
   };
   function dosInfo(id) {
     if (id === 'fi') { const F = M.fiStats(S); return { v: F.share, val: `${nf0.format(F.share * 100)} % déclarés ailleurs`, alert: F.irr > 0.25, tag: 'dossier' }; }
     if (id === 'pat') { const P = M.patStats(S); return { v: P.top, val: `${nf0.format(P.top * 100)} % aux 10 % les plus riches`, tag: 'dossier' }; }
     if (id === 'eg') { const E = M.egStats(S); return { v: E.R.sat.agri, val: E.open ? 'à négocier' : E.last ? `courses ${E.last.food >= 0 ? '+' : '−'}${nf1.format(Math.abs(E.last.food))} %` : 'chaque hiver', alert: !!E.open, tag: E.open ? 'à signer' : 'dossier' }; }
     if (id === 'tal') { const T = M.talStats(S), c = T.list[0]; return { v: clamp(0.5 + c.net * 10, 0, 1), val: `chercheurs ${c.net >= 0 ? '+' : '−'}${nf1.format(Math.abs(c.net) * 100)} %/an`, alert: !!T.us, tag: T.us ? 'occasion' : 'dossier' }; }
+    if (id === 'noir') { const N = M.noirStats(S); return { v: N.inf / 0.3, val: nf1.format(N.inf * 100) + ' % du PIB', alert: N.inf > N.inf0 + 0.01, tag: 'dossier' }; }
+    if (id === 'contrats') { const C = M.ctrStats(S); return { v: C.offer ? C.offer.odds.p : 0.5, val: C.offer ? (C.offer.sent ? 'offre remise' : C.offer.clientName) : C.won + ' gagné' + (C.won > 1 ? 's' : ''), alert: !!(C.offer && !C.offer.sent), tag: C.offer && !C.offer.sent ? 'appel d’offres' : 'dossier' }; }
+    if (id === 'polar') { const P = M.polarStats(S); return { v: P.v, val: Math.round(P.v * 100) + ' / 100', alert: P.v >= 0.6, tag: P.v >= 0.6 ? 'fracture' : 'dossier' }; }
+    if (id === 'nom') { const N = M.nomStats(S); return { v: 0.5, val: N.open ? N.open.N.short + ' à pourvoir' : '7 postes', alert: !!N.open, tag: N.open ? 'à nommer' : 'dossier' }; }
+    if (id === 'medias') { const Md = M.medStats(S); return { v: Md.free / 100, val: 'presse ' + Math.round(Md.free) + '/100', alert: Md.free < 65, tag: 'dossier' }; }
+    if (id === 'const') { const K = M.constiStats(S); return { v: 0.5, val: K.ricOpen ? 'référendum' : K.ready ? 'révision possible' : 'révisée', alert: !!K.ricOpen, tag: K.ricOpen ? 'référendum' : 'dossier' }; }
+    if (id === 'onu') { const U = M.unStats(S); return { v: 0.5, val: U.open ? 'vote ce trimestre' : 'prochain vote ' + M.quarterLabel(U.next), alert: !!(U.open && !U.open.v), tag: U.open ? 'à voter' : 'dossier' }; }
+    if (id === 'rens') { const R = M.rensStats(S), G = M.ingStats(S); return { v: R.cap, val: 'capacités ' + Math.round(R.cap * 100), alert: !!(G.cur && !G.cur.resp), tag: G.cur && !G.cur.resp ? 'ingérence' : 'dossier' }; }
+    if (id === 'ordre') { const O = M.ordStats(S); return { v: O.doct, val: O.doct < 0.35 ? 'désescalade' : O.doct > 0.65 ? 'fermeté' : 'équilibre', alert: !!(O.bav && O.bav.open), tag: O.bav && O.bav.open ? 'bavure' : 'dossier' }; }
     if (id === 'mer') { const R = M.merStats(S); return { v: R.score, val: `puissance ${nf0.format(R.score * 100)}/100`, alert: !!(R.red && !R.escort), tag: R.red && !R.escort ? 'mer Rouge' : 'dossier' }; }
   }
   function dosTokens(cat) {
@@ -377,11 +395,148 @@
   }
   function dosSheet(id) {
     const d = DOS[id]; if (!d) return '';
-    const body = id === 'fi' ? fiPanel() : id === 'pat' ? patPanel() : id === 'tal' ? entTalents() : id === 'mer' ? viewMer() : '';
+    const body = id === 'noir' ? noirPanel() : id === 'contrats' ? ctrPanel() : id === 'polar' ? polarPanel() : id === 'nom' ? nomPanel() : id === 'medias' ? medPanel() : id === 'const' ? constPanel() : id === 'onu' ? unPanel() : id === 'rens' ? rensPanel() : id === 'ordre' ? ordPanel() : id === 'fi' ? fiPanel() + nbReactPanel() : id === 'pat' ? patPanel() : id === 'tal' ? entTalents() : id === 'mer' ? viewMer() : '';
     return `<div class="sheet-head"><span class="sheet-icon">${I(d.icon)}</span><div><div class="label">Dossier · ${esc(D.CATEGORIES.find(c => c.id === d.cat).name)}</div><h2>${esc(d.title || d.name)}</h2><p class="small muted">${esc(d.sub || '')} Les réglages du gouvernement s’appliquent dès la fin du trimestre ; ceux qui relèvent de la loi passent par le Parlement.</p></div></div>
       ${dosTouch(id)}
       <div class="dos-body">${body}</div>`;
   }
+  const UN_N = { usa: 'États-Unis', ru: 'Royaume-Uni', russie: 'Russie', chine: 'Chine', inde: 'Inde', golfe: 'Golfe', afrique: 'Afrique', latam: 'Amérique latine', asie: 'Japon et Corée' };
+  // ------------------------------------------------------------------ l'État en profondeur : fraude, polarisation, nominations, médias, contrats, ONU, renseignement, ordre, Constitution
+  const zWhy = (parts, f) => (parts = parts.filter(p => Math.abs(p.value) >= 0.004)).length ? `<div class="why">${parts.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><span class="num small ${p.value > 0 ? 'bad' : 'good'}">${f(p.value)}</span></div>`).join('')}</div>` : '<p class="small muted">Rien ne bouge pour l’instant.</p>';
+  const zWhyGood = (parts, f) => (parts = parts.filter(p => Math.abs(p.value) >= 0.004)).length ? `<div class="why">${parts.slice().sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map(p => `<div class="why-row"><span class="why-l">${esc(p.label)}</span><span class="num small ${p.value > 0 ? 'good' : 'bad'}">${f(p.value)}</span></div>`).join('')}</div>` : '<p class="small muted">Rien ne bouge pour l’instant.</p>';
+  const zPts = v => (v >= 0 ? '+' : '−') + nf1.format(Math.abs(v) * 100) + ' pt';
+  const zSign = v => (v >= 0 ? '+' : '−') + nf1.format(Math.abs(v));
+  const zChart = (h, f, o) => h.length > 1 ? lineChart([{ values: h.map(x => f(x)), color: o.color || 'var(--accent)', w: 2.4 }], { min: o.min, max: o.max, ticks: o.ticks, h: 110, fmt: o.fmt }) : '<p class="small muted">La courbe apparaîtra dans quelques trimestres.</p>';
+  function zHead(name, x) { return x ? `<div class="z-who">${I('user')}<span><small>${esc(name)}</small><b>${esc(x.name)}</b><em>${x.kind === 'fidele' ? 'fidèle' : x.kind === 'ouverture' ? 'ouverture' : x.kind === 'interim' ? 'intérim' : 'haut fonctionnaire'} · compétence ${Math.round(x.comp * 100)} · indépendance ${Math.round((1 - x.loyal) * 100)}</em></span><button class="link" data-action="open-dos" data-id="nom">Nominations ›</button></div>` : ''; }
+
+  function noirPanel() {
+    const N = M.noirStats(S), m = N.money, d = N.inf - N.inf0;
+    return `<section class="panel z"><div class="panel-head"><h3>L’économie souterraine</h3><p>Travail non déclaré, chiffre d’affaires dissimulé, fraude aux cotisations. Elle grossit quand les prélèvements et les normes pèsent, quand le chômage monte, quand la confiance dans l’État s’effondre ; elle recule avec les contrôles et des statuts simples. Chaque point de PIB qui passe au noir coûte environ ${mdf(0.003 * S.gdp)} de recettes.</p></div>
+      <div class="facts"><div><span class="label">Économie souterraine</span><b class="${d > 0.002 ? 'bad' : d < -0.002 ? 'good' : ''}">${nf1.format(N.inf * 100)} % du PIB</b><small>${nf1.format(N.inf0 * 100)} % au début · tend vers ${nf1.format(N.target * 100)} %</small></div>
+        <div><span class="label">Recettes ${m.lost >= 0 ? 'retrouvées' : 'perdues'}</span><b class="${m.lost >= 0 ? 'good' : 'bad'}">${mdf(Math.abs(m.lost))}</b><small>par an, par rapport au début</small></div>
+        <div><span class="label">Redressements</span><b>${mdf(m.rec)}</b><small>par an · contrôles et statuts : ${mdf(m.cost)}</small></div></div>
+      <div class="cols even"><div>${zChart(N.h, x => x.v * 100, { min: 0, max: Math.max(25, Math.ceil(N.inf * 100 / 5) * 5 + 5), ticks: [0, 10, 20], fmt: v => v + ' %' })}
+        <div class="label">Ce qui pousse vers le noir</div>${zWhy(N.parts, v => (v >= 0 ? '+' : '−') + nf1.format(Math.abs(v) * 100) + ' pt')}</div>
+        <div>${sl('Contrôles fiscaux et URSSAF', N.ctrl, { k: 'noir', f: 'ctrl', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['moyens actuels', 'contrôles massifs'], hint: `Coûte jusqu’à ${mdf(2.5 * S.gdp / (S.gdp0 || S.gdp))}/an, rapporte des redressements et fait reculer le noir ; les entrepreneurs et les précaires le vivent mal.` })}
+          ${sl('Statuts simplifiés (micro-entreprise, chèque emploi)', N.simpl, { k: 'noir', f: 'simpl', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['actuels', 'très simples'], hint: 'Déclarer devient facile : moins de noir, mais des cotisations allégées qui coûtent.' })}
+          ${sl('Plafond des paiements en espèces', N.cash, { k: 'noir', f: 'cash', fmt: 'zcash', min: 0, max: 1, step: 0.25, ends: ['1 000 €', '200 €'], hint: 'Plus bas, il gêne la fraude… et les retraités, les ruraux, les précaires qui paient en liquide.' })}
+          <p class="small"><button class="btn sm" data-action="open-policy" data-id="fraude">Loi sur la lutte contre la fraude ›</button></p></div></div></section>`;
+  }
+  function polarPanel() {
+    const P = M.polarStats(S), v = P.v, lvl = v < 0.35 ? 'apaisé' : v < 0.5 ? 'tendu' : v < 0.65 ? 'divisé' : 'fracturé';
+    return `<section class="panel z"><div class="panel-head"><h3>Un pays ${lvl}</h3><p>Quand les camps se replient sur eux-mêmes, tout se grippe : l’opposition vote contre tout, vos alliés se lassent, les partis se radicalisent, la rue s’échauffe et les émeutes deviennent plus probables. La polarisation monte avec les réformes brutales, les inégalités, les réseaux sociaux livrés à eux-mêmes et les ingérences étrangères.</p></div>
+      <div class="pz-g"><span class="pz-t"><i style="left:${(v * 100).toFixed(1)}%"></i><b style="left:${(P.target * 100).toFixed(1)}%" title="Tendance"></b></span><span class="pz-l"><small>apaisé</small><small>tendu</small><small>divisé</small><small>fracturé</small></span></div>
+      <div class="facts"><div><span class="label">Polarisation</span><b class="${v > 0.6 ? 'bad' : v > 0.48 ? 'warn' : 'good'}">${Math.round(v * 100)}</b><small>sur 100 · tend vers ${Math.round(P.target * 100)}</small></div>
+        <div><span class="label">Ce que ça vous coûte</span><b>${v > 0.425 ? '−' + nf0.format((v - 0.42) * 150) + ' %' : 'rien'}</b><small>de voix de l’opposition sur vos textes</small></div></div>
+      <div class="cols even"><div>${zChart(P.h, x => x.v * 100, { min: 0, max: 100, ticks: [0, 50, 100], fmt: v => v })}</div>
+        <div><div class="label">Ce qui fait monter ou baisser</div>${zWhy(P.parts, v => (v >= 0 ? '+' : '−') + nf0.format(Math.abs(v) * 100))}
+          <p class="small"><button class="btn sm primary" data-action="polar-debat" ${P.debatReady && S.capital >= 4 ? '' : 'disabled'}>Lancer un grand débat national · 4 capital</button> <span class="muted">Réunions publiques, cahiers de doléances : la tension retombe un peu. Une fois tous les deux ans.</span></p>
+          <p class="small muted">Négocier vos réformes avec le Parlement clive deux fois moins que les imposer ; le passage en force clive beaucoup.</p></div></div></section>`;
+  }
+  function nomPanel() {
+    const N = M.nomStats(S), O = N.open;
+    const card = (c, i) => `<div class="nm-c ${c.kind}"><div class="label">${esc({ fidele: 'Un fidèle', techno: 'Un haut fonctionnaire reconnu', ouverture: 'Une personnalité d’ouverture' }[c.kind])}</div><b>${esc(c.name)}</b>${c.party ? `<small>${esc(M.party(S, c.party).name)}</small>` : '<small>sans étiquette</small>'}
+      ${gauge('Compétence', c.comp)}${gauge('Indépendance', 1 - c.loyal)}<p class="small muted">${c.kind === 'fidele' ? 'Il appliquera votre ligne sans discuter. La presse criera au copinage.' : c.kind === 'techno' ? 'Compétent et respecté, il n’hésitera pas à vous contredire.' : 'Un geste d’ouverture salué dans le pays ; votre parti grince.'}</p>
+      <button class="btn sm primary" data-action="nom-pick" data-i="${i}">Nommer</button></div>`;
+    return `${O ? `<section class="panel z nm-open keep"><div class="panel-head"><h3>À nommer : ${esc(O.N.name)}</h3><p>${esc(O.N.what)} Mandat de ${O.N.dur / 4} ans : votre choix vous survivra peut-être. Sans décision avant ${esc(M.quarterLabel(O.until))}, un intérimaire assure la fonction.</p></div><div class="nm-g">${O.cands.map(card).join('')}</div></section>` : ''}
+      <section class="panel z"><div class="panel-head"><h3>Les grandes nominations</h3><p>Les dirigeants des institutions et des entreprises publiques restent en place au-delà des élections. Compétents, ils améliorent les résultats de leur maison ; indépendants, ils rassurent les marchés et la presse ; fidèles, ils vous obéissent mais abîment la confiance. Limoger un indépendant fait scandale.</p></div>
+        <div class="nm-l">${N.list.map(x => { const h = x.h; return `<div class="nm-r"><span class="nm-ic">${I(x.icon)}</span><span class="nm-t"><small>${esc(x.name)}</small><b>${esc(h.name)}</b><em>${esc({ fidele: 'fidèle', techno: 'haut fonctionnaire', ouverture: 'ouverture', interim: 'intérim' }[h.kind] || '')} · nommé par ${esc(h.by)} · jusqu’en ${esc(M.quarterLabel(h.until))}</em></span>
+          <span class="nm-m"><span class="tip-g"><i class="${h.comp < 0.5 ? 'bad' : h.comp < 0.65 ? 'warn' : ''}" style="width:${Math.round(h.comp * 100)}%"></i></span><small>compétence ${Math.round(h.comp * 100)}</small></span>
+          <span class="nm-m"><span class="tip-g"><i style="width:${Math.round((1 - h.loyal) * 100)}%"></i></span><small>indépendance ${Math.round((1 - h.loyal) * 100)}</small></span>
+          <button class="btn sm" data-action="nom-fire" data-id="${x.id}" ${O || S.capital < 4 ? 'disabled' : ''}>Remplacer · 4</button></div>`; }).join('')}</div>
+        ${N.log.length ? `<ul class="clean pm-log">${N.log.map(l => `<li><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : ''}</section>`;
+  }
+  function medPanel() {
+    const Md = M.medStats(S), d = Md.free - Md.free0;
+    return `<section class="panel z"><div class="panel-head"><h3>Médias publics et liberté de la presse</h3><p>Une presse libre vous critique, révèle vos scandales et protège le pays des manipulations ; la mettre au pas vous offre une couverture complaisante, jusqu’au jour où ça se sait. Réguler les réseaux sociaux freine la désinformation et les ingérences, mais trop serrer ressemble à de la censure et irrite Washington.</p></div>
+      <div class="facts"><div><span class="label">Liberté de la presse</span><b class="${Md.free < 65 ? 'bad' : d < -1 ? 'warn' : d > 1 ? 'good' : ''}">${Math.round(Md.free)} / 100</b><small>${Math.round(Md.free0)} au début · tend vers ${Math.round(Md.target)}${Md.free < 65 ? ' · Bruxelles s’inquiète' : ''}</small></div>
+        <div><span class="label">Audiovisuel public</span><b>${Md.budget >= 0 ? '+' : '−'}${nf0.format(Math.abs(Md.budget) * 100)} %</b><small>${Md.money ? (Md.money > 0 ? 'coûte ' : 'économise ') + mdf(Math.abs(Md.money)) + '/an' : 'budget inchangé'}</small></div></div>
+      ${zHead('Président de l’audiovisuel public', Md.head)}
+      <div class="cols even"><div>${zChart(Md.h, x => x.v, { min: 40, max: 100, ticks: [40, 70, 100], fmt: v => v })}<div class="label">Ce qui fait bouger l’indice</div>${zWhyGood(Md.parts, v => zSign(v))}</div>
+        <div>${sl('Budget de l’audiovisuel public', Md.budget, { k: 'med', f: 'budget', fmt: 'pctS', min: -0.3, max: 0.3, step: 0.05, ends: ['−30 %', '+30 %'], hint: 'Plus de moyens : information, culture, résistance aux fausses nouvelles. Les retraités l’écoutent, les entrepreneurs y voient une dépense.' })}
+          ${sl('Régulation des réseaux sociaux', Md.reg, { k: 'med', f: 'reg', fmt: 'lvl5', min: 0, max: 1, step: 0.05, ends: ['laisser-faire', 'régulation stricte'], hint: 'Transparence des algorithmes, retrait des contenus haineux, lutte contre les faux comptes.' })}
+          ${sl('Pression du pouvoir sur les rédactions', Md.press, { k: 'med', f: 'press', fmt: 'lvl5', min: 0, max: 1, step: 0.05, ends: ['aucune', 'forte'], hint: 'Coups de fil, accès réservé, menaces de procès : une couverture plus douce, une presse moins libre, et le risque d’un scandale.' })}</div></div></section>`;
+  }
+  function ctrPanel() {
+    const C = M.ctrStats(S), O = C.offer;
+    const log = C.log.length ? `<div class="label">Derniers appels d’offres · ${C.won} gagné${C.won > 1 ? 's' : ''}, ${C.lost} perdu${C.lost > 1 ? 's' : ''}</div><ul class="clean pm-log">${C.log.map(l => `<li class="${l.win ? 'good' : ''}"><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : '';
+    if (!O) return `<section class="panel z"><div class="panel-head"><h3>Les grands contrats d’État à État</h3><p>Avions de combat, réacteurs, trains, sous-marins, blé : des pays lancent des appels d’offres où vous affrontez Washington, Pékin, Séoul ou Berlin. Le prix, la technologie transférée, la part produite chez eux, vos exigences sur les droits humains et vos relations décident du vainqueur. Le prochain appel d’offres apparaîtra ici.</p></div>${log}</section>`;
+    const G = O.gains, st = O.set;
+    return `<section class="panel z ct-o keep"><div class="panel-head"><h3>${esc(O.clientName.charAt(0).toUpperCase() + O.clientName.slice(1))} veut acheter ${esc(O.what)}</h3><p>Un contrat de ${O.val} Md€, environ ${nf0.format(O.jobs * 1000)} emplois pendant des années. Face à vous : ${esc(O.rival)}. ${O.sent ? 'Votre offre est remise : réponse à la fin du trimestre.' : `Offre à remettre avant ${esc(M.quarterLabel(O.until))}.`}</p></div>
+      <div class="cols even"><div>${sl('Prix proposé', st.prix, { k: 'ctr', f: 'prix', fmt: 'pctS', min: -0.3, max: 0.2, step: 0.05, ends: ['−30 % (au rabais)', '+20 % (marge)'], dis: O.sent, hint: 'Moins cher, vous gagnez plus souvent mais le contrat rapporte moins.' })}
+          ${sl('Transfert de technologie', st.transfert, { k: 'ctr', f: 'transfert', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['aucun', 'massif'], dis: O.sent, hint: 'Séduit le client… qui deviendra peut-être votre concurrent dans trois ans.' })}
+          ${sl('Production sur place', st.local, { k: 'ctr', f: 'local', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['tout chez vous', 'tout chez eux'], dis: O.sent, hint: 'Plus vous produisez chez eux, moins il reste d’emplois chez vous.' })}
+          ${O.hr ? sl('Conditions sur les droits humains', st.cond, { k: 'ctr', f: 'cond', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['aucune', 'exigeantes'], dis: O.sent, hint: 'Ce régime est contesté : les ONG et une partie de l’opinion vous regardent. Exiger des garanties peut faire perdre le contrat.' }) : ''}
+          <label class="fi-tg"><input type="checkbox" data-action="ctr-visite" ${st.visite ? 'checked' : ''} ${O.sent ? 'disabled' : ''}><span><b>Visite du chef de l’État</b><small>Un voyage pour peser dans la décision : 3 de capital politique.</small></span></label></div>
+        <div><div class="lw-f"><small>Chances de l’emporter</small>${oddsBar(O.odds.p)}</div>${zWhyGood(O.odds.parts, v => zPts(v))}
+          <div class="facts"><div><span class="label">Valeur</span><b>${nf0.format(G.val)} Md€</b><small>sur plusieurs années</small></div><div><span class="label">Emplois chez vous</span><b>${nf0.format(G.jobs * 1000)}</b><small>pendant trois ans</small></div><div><span class="label">Recettes pour l’État</span><b>${mdf(G.state)}</b><small>par an</small></div></div>
+          <div class="sheet-actions">${O.sent ? '<span class="pill">Offre remise</span>' : `<button class="btn primary" data-action="ctr-send">Remettre l’offre</button><button class="btn" data-action="ctr-drop">Ne pas répondre</button>`}</div></div></div>${log}</section>`;
+  }
+  function unPanel() {
+    const U = M.unStats(S), O = U.open;
+    const log = U.log.length ? `<ul class="clean pm-log">${U.log.map(l => `<li><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : '';
+    if (!O) return `<section class="panel z"><div class="panel-head"><h3>Les votes à l’ONU</h3><p>Plusieurs fois par an, une résolution se vote à l’Assemblée générale ou au Conseil de sécurité. Votre voix vous rapproche d’un camp et vous éloigne d’un autre ; vos électeurs jugent votre cohérence. Prochaine résolution en ${esc(M.quarterLabel(U.next))}.</p></div>${log}</section>`;
+    const R = O.R, sel = O.v, P = (O.prev.find(x => x.v === (sel || 'abst')) || {}).P, pl = { 1: 'pour', 0: 'abstention', '-1': 'contre' };
+    const votes = [['pour', 'Pour'], ['abst', 'Abstention'], ['contre', 'Contre'], ...(R.cs && U.veto ? [['veto', 'Veto']] : [])];
+    return `<section class="panel z un keep"><div class="panel-head"><div class="label">${R.cs ? 'Conseil de sécurité' : 'Assemblée générale'} · vote en fin de trimestre</div><h3>${esc(R.name)}</h3><p>${esc(R.text)}</p></div>
+      <div class="un-pos">${Object.entries(R.pos).map(([a, p]) => `<span class="un-c v${p}"><b>${esc(a === 'union' ? 'Vos partenaires européens' : UN_N[a] || a)}</b><small>${pl[p] || (p > 0 ? 'plutôt pour' : 'divisés')}</small></span>`).join('')}</div>
+      <div class="seg un-v">${votes.map(([k, l]) => `<button class="seg-b" aria-pressed="${sel === k}" data-action="un-set" data-id="${k}">${l}</button>`).join('')}</div>
+      ${P ? `<div class="cols even"><div><div class="label">${sel ? 'Ce que votre vote change' : 'Sans consigne, vous vous abstiendrez'}</div><div class="fx-list">${P.rel.map(r => fxRow(r.name, r.d, 0.06)).join('')}${Math.abs(P.union) > 0.001 ? fxRow('Vos partenaires européens', P.union, 0.06) : ''}${Object.entries(P.grp).filter(([, w]) => Math.abs(w) > 1e-4).map(([g, w]) => fxRow(M.GRP[g].name, w, 0.04)).join('')}</div></div>
+        <div><div class="facts"><div><span class="label">Issue probable</span><b class="${P.passes ? 'good' : 'bad'}">${P.passes ? 'adoptée' : P.p5veto || sel === 'veto' ? 'veto' : 'rejetée'}</b><small>${P.yes} pays pour, ${P.no} contre</small></div></div>
+          ${R.cs && U.veto ? '<p class="small muted">Membre permanent, vous pouvez opposer votre veto : la résolution tombe, votre poids s’affirme, mais ceux qui la portaient ne l’oublieront pas.</p>' : ''}</div></div>` : ''}${log}</section>`;
+  }
+  function rensPanel() {
+    const R = M.rensStats(S), G = M.ingStats(S), n = R.note;
+    const ops = Object.entries(R.ops).map(([k, o]) => `<div class="op"><span><b>${esc(o.name)}</b><small>risque d’être révélée : ${Math.round(R.expo[k] * 100)} %</small></span><button class="btn sm ${R.opDone ? '' : 'primary'}" data-action="rens-op" data-id="${k}" ${R.opDone || S.capital < o.cost ? 'disabled' : ''}>Lancer · ${o.cost}</button></div>`).join('');
+    const ing = G.cur ? `<section class="panel z ing keep"><div class="panel-head"><div class="label">Ingérence étrangère détectée</div><h3>${esc(G.cur.W.name)} : ${esc(G.cur.text.toLowerCase())}</h3><p>${G.cur.party ? `Elle profite à ${esc(G.cur.party)}. ` : ''}Depuis ${G.cur.dmg} trimestre${G.cur.dmg > 1 ? 's' : ''}. Chaque réponse a son prix : dénoncer apaise l’opinion, expulser des diplomates dissuade mais expose à des représailles, des sanctions européennes frappent fort, la discrétion évite la crise… sauf si la presse l’apprend.</p></div>
+      ${G.cur.resp ? `<p class="small">Réponse choisie : <b>${esc(G.cur.resp === 'discret' ? 'discrétion' : G.cur.resp)}</b>.</p>` : `<div class="os-l"><button class="btn sm primary" data-action="ing-resp" data-id="denoncer">Dénoncer publiquement</button><button class="btn sm" data-action="ing-resp" data-id="expulser">Expulser des diplomates</button><button class="btn sm" data-action="ing-resp" data-id="sanctions" ${G.unionOk ? '' : 'disabled'}>Sanctions européennes</button><button class="btn sm" data-action="ing-resp" data-id="discret">Rester discret</button></div>`}</section>` : '';
+    return `${ing}<section class="panel z"><div class="panel-head"><h3>Le renseignement</h3><p>Des services bien dotés déjouent les attentats, repèrent les ingérences étrangères et les cyberattaques, et donnent un avantage dans les grands contrats. Des techniques plus intrusives les rendent plus efficaces, au prix des libertés ; le contrôle parlementaire limite les dérives et les scandales.</p></div>
+      <div class="facts"><div><span class="label">Capacités</span><b>${Math.round(R.cap * 100)} / 100</b><small>${R.money > 0.05 ? 'moyens en plus : ' + mdf(R.money) + '/an' : 'moyens actuels'}</small></div>
+        <div><span class="label">Ingérences dissuadées</span><b>${Math.round(G.deter * 100)}</b><small>sur 100 · vos ripostes passées</small></div></div>
+      ${zHead('Directeur du renseignement intérieur', R.head)}
+      ${n ? `<div class="rn-note ${n.w > 0.5 ? 'hot' : ''}"><span class="rn-k">Note des services · ${esc(M.quarterLabel(S.turn))}</span><p>« ${esc(n.text)} »</p><small>Fiabilité estimée : ${Math.round(n.rel * 100)} %. Les services se trompent parfois.</small></div>` : '<p class="small muted">Les services ne signalent rien de saillant ce trimestre.</p>'}
+      <div class="cols even"><div>${sl('Moyens supplémentaires', R.budget, { k: 'rens', f: 'budget', fmt: 'mdl', min: 0, max: 1.5, step: 0.1, ends: ['aucun', '1,5 Md€/an'], hint: 'Les recrutements produisent leurs effets en deux ou trois ans.' })}
+          ${sl('Techniques intrusives (écoutes, algorithmes)', R.tech, { k: 'rens', f: 'tech', fmt: 'lvl5', min: 0, max: 1, step: 0.05, ends: ['encadrées', 'très larges'], hint: 'Plus efficaces, moins de libertés, plus de risque de scandale.' })}
+          ${sl('Contrôle parlementaire des services', R.ctrl, { k: 'rens', f: 'ctrl', fmt: 'lvl5', min: 0, max: 1, step: 0.05, ends: ['faible', 'étroit'], hint: 'Moins de dérives révélées, un peu moins d’efficacité.' })}</div>
+        <div><div class="label">Une opération ce trimestre</div><div class="op-l">${ops}</div>
+          ${R.log.length ? `<ul class="clean pm-log">${R.log.map(l => `<li><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : ''}${G.log.length ? `<div class="label">Ingérences passées</div><ul class="clean pm-log">${G.log.map(l => `<li><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : ''}</div></div></section>`;
+  }
+  function ordPanel() {
+    const O = M.ordStats(S);
+    const bav = O.bav && O.bav.open ? `<section class="panel z ing keep"><div class="panel-head"><div class="label">Bavure · ${esc(M.quarterLabel(O.bav.turn))}</div><h3>Un manifestant grièvement blessé : que faites-vous ?</h3><p>Saisir l’inspection et suspendre les policiers apaise la colère mais fâche les syndicats policiers et la droite. Soutenir les forces de l’ordre ravit votre camp et clive le pays.</p></div><div class="os-l"><button class="btn sm primary" data-action="ord-bav" data-id="enquete">Enquête et suspension</button><button class="btn sm" data-action="ord-bav" data-id="soutien">Soutenir les forces de l’ordre</button></div></section>` : '';
+    return `${bav}<section class="panel z"><div class="panel-head"><h3>Le maintien de l’ordre</h3><p>Face aux grèves et aux manifestations, la fermeté écourte les mouvements… tant qu’il n’y a pas de bavure, qui les relance et peut embraser les quartiers. La désescalade laisse durer les conflits mais apaise. La formation et les caméras-piétons réduisent les dérapages.</p></div>
+      <div class="facts"><div><span class="label">Risque de bavure</span><b class="${O.bavP > 0.08 ? 'bad' : O.bavP > 0.04 ? 'warn' : ''}">${nf0.format(O.bavP * 100)} %</b><small>par trimestre${O.strikes ? ` · ${O.strikes} mouvement${O.strikes > 1 ? 's' : ''} en cours` : ' · aucun mouvement en cours'}</small></div>
+        <div><span class="label">Effet sur les grèves</span><b>${O.hold >= 0 ? '+' : '−'}${nf0.format(Math.abs(O.hold) * 100)} pt</b><small>de chances de les voir s’essouffler chaque trimestre</small></div>
+        <div><span class="label">Coût</span><b>${mdf(O.money)}</b><small>par an</small></div></div>
+      ${zHead('Directeur général de la police', O.head)}
+      ${sl('Doctrine', O.doct, { k: 'ord', f: 'doct', fmt: 'doct', min: 0, max: 1, step: 0.05, ends: ['désescalade', 'fermeté'], hint: 'Les conservateurs et les retraités veulent de la fermeté, les jeunes et les progressistes de la retenue.' })}
+      ${sl('Effectifs de maintien de l’ordre', O.moyens, { k: 'ord', f: 'moyens', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['actuels', '+ 30 %'], hint: 'Jusqu’à 0,8 Md€/an : plus de sécurité, moins de risque d’émeutes.' })}
+      ${sl('Formation et caméras-piétons', O.form, { k: 'ord', f: 'form', fmt: 'pct', min: 0, max: 1, step: 0.1, ends: ['actuelles', 'généralisées'], hint: 'Jusqu’à 0,5 Md€/an : divise les bavures par deux.' })}
+      ${O.log.length ? `<ul class="clean pm-log">${O.log.map(l => `<li><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : ''}</section>`;
+  }
+  function constPanel() {
+    const K = M.constiStats(S), C = K.congress;
+    const items = Object.entries(K.defs).map(([k, d]) => { const cur = K.cur[k], dr = K.draft[k];
+      return `<div class="kz-r"><span class="kz-n"><b>${esc(d.name)}</b><small>aujourd’hui : ${esc((d.opts.find(o => o[0] === cur) || ['', '—'])[1])}</small></span><span class="seg">${d.opts.map(([v, l]) => `<button class="seg-b" aria-pressed="${(dr ?? cur) === v}" data-action="const-draft" data-id="${k}" data-v="${v}">${esc(l)}</button>`).join('')}</span></div>`; }).join('');
+    const ric = K.ricOpen ? `<section class="panel z ing keep"><div class="panel-head"><div class="label">Référendum d’initiative citoyenne · ${esc(M.quarterLabel(K.ricOpen.until))}</div><h3>${esc(K.ricOpen.name)} : ${esc(M.fmtPol(K.ricOpen.pid, K.ricOpen.from))} → ${esc(M.fmtPol(K.ricOpen.pid, K.ricOpen.to))}</h3><p>Les citoyens ont réuni les signatures. Faire campagne coûte 2 de capital ; vous perdez gros si votre camp est battu.</p></div>
+      <div class="lw-f"><small>Chances du oui</small>${oddsBar(K.ricOpen.odds)}</div><div class="seg">${[[1, 'Faire campagne pour'], [0, 'Rester neutre'], [-1, 'Faire campagne contre']].map(([v, l]) => `<button class="seg-b" aria-pressed="${K.ricOpen.stance === v}" data-action="ric" data-v="${v}">${l}</button>`).join('')}</div></section>` : '';
+    return `${ric}<section class="panel z"><div class="panel-head"><h3>Réviser la Constitution</h3><p>Une révision par mandat : par le Congrès, il faut les trois cinquièmes des parlementaires ; par référendum, les électeurs votent souvent sur vous plus que sur le texte. Changer le mode de scrutin ou la durée du mandat change les règles de vos prochaines élections, et celles de vos successeurs.</p></div>
+      <div class="kz-l">${items}</div>
+      ${K.items.length ? `<div class="cols even"><div><div class="label">Au Congrès · ${Math.round(C.yes)} voix attendues, ${C.need} requises</div><div class="kz-f">${C.rows.map(r => `<div class="or-r"><span class="or-n"><i style="background:${r.color}"></i>${esc(r.name)}</span><span class="or-b"><i style="width:${Math.round(r.p * 100)}%;background:${r.color}"></i></span><b class="num">${r.seats}</b></div>`).join('')}</div>
+          <div class="lw-f"><small>Chances au Congrès</small>${oddsBar(C.p)}</div></div>
+        <div><div class="facts"><div><span class="label">Popularité du projet</span><b class="${K.pop > 0.05 ? 'good' : K.pop < -0.05 ? 'bad' : ''}">${K.pop > 0.05 ? 'populaire' : K.pop < -0.05 ? 'impopulaire' : 'partagé'}</b><small>dans l’opinion</small></div></div>
+          <div class="lw-f"><small>Chances par référendum</small>${oddsBar(K.ref)}</div>
+          <div class="sheet-actions"><button class="btn primary" data-action="const-go" data-id="congres" ${K.ready && S.capital >= 5 ? '' : 'disabled'}>Convoquer le Congrès · 5</button><button class="btn" data-action="const-go" data-id="referendum" ${K.ready && S.capital >= 8 ? '' : 'disabled'}>Référendum · 8</button></div>
+          ${K.ready ? '' : '<p class="small muted">Vous avez déjà révisé la Constitution pendant ce mandat.</p>'}<p class="small muted">Un référendum perdu : désaveu, capital perdu, pays plus divisé.</p></div></div>` : '<p class="small muted">Choisissez ci-dessus ce que vous voulez changer.</p>'}
+      ${K.cur.urg ? `<p class="small">Passer une loi en force vous coûte désormais ${K.forceCost} de capital.</p>` : ''}
+      ${K.log.length ? `<ul class="clean pm-log">${K.log.map(l => `<li class="${l.ok ? 'good' : ''}"><small>${esc(M.quarterLabel(l.turn))}</small>${esc(l.text)}</li>`).join('')}</ul>` : ''}</section>`;
+  }
+  function nbReactPanel() {
+    const T = S.nbTaxLog || [], C = Object.entries(S.nbCopy || {});
+    if (!T.length && !C.length) return `<section class="panel z"><div class="panel-head"><h3>Vos voisins réagissent</h3><p>Si vous baissez votre impôt sur les sociétés, vos voisins finiront par baisser le leur ; si une réforme vous donne un avantage, ils la copieront. Rien pour l’instant.</p></div></section>`;
+    return `<section class="panel z"><div class="panel-head"><h3>Vos voisins réagissent</h3><p>La concurrence fiscale et l’imitation rognent vos avantages.</p></div><ul class="clean pm-log">${T.map(x => `<li><small>${esc(M.quarterLabel(x.turn))}</small>${esc(x.name)} baisse son impôt sur les sociétés : ${nf1.format(x.from * 100)} % → ${nf1.format(x.to * 100)} %</li>`).join('')}${C.map(([pid, c]) => `<li><small>${esc(M.quarterLabel(c.turn))}</small>${esc(c.by)} copie votre réforme : ${esc(M.POL[pid].name.toLowerCase())} (attractivité −1,2 pt)</li>`).join('')}</ul></section>`;
+  }
+
   function guideDone() { try { return localStorage.getItem('mandat-guide') === '1'; } catch (e) { return !!ui.guideDone; } }
   function guideCard() {
     if (guideDone() || ui.guideDone) return '';
@@ -464,6 +619,12 @@
     { const C = M.councilStats(S); if (C) { const n = C.items.filter(x => x.v > 0).length; dec.push({ action: 'open-council', id: '', icon: 'cabinet', tone: S.council && !S.council.seen ? 'new' : '', title: `Conseil des ministres : ${C.items.length} arbitrage${C.items.length > 1 ? 's' : ''}`, sub: n ? `${n} réglé${n > 1 ? 's' : ''} · ${C.items.map(x => x.title.toLowerCase()).join(', ')}` : C.items.map(x => x.title).join(' · ') }); } }
     { const F = M.mffStats(S); if (F && F.state === 'open') dec.push({ action: 'open-mff', id: '', icon: 'budget', tone: 'warn', title: 'Budget européen 2028-2034', sub: `Conseil européen ${M.quarterLabel(F.next)} · votre solde ${mdS(F.P.dealM.net)} par an · accord ${Math.round(F.P.p * 100)} %` }); }
     { const L = M.locksStats(S); if (L.offer) dec.push({ action: 'open-lock', id: '', icon: L.offer.icon, tone: 'warn', title: `On vous propose : ${L.offer.name.toLowerCase()}`, sub: `engagement de ${L.offer.dur / 4} ans · réponse ce trimestre` }); }
+    { const N = M.nomStats(S); if (N.open) dec.push({ action: 'open-dos', id: 'nom', icon: 'crown', tone: 'warn', title: `Nommer : ${N.open.N.name.toLowerCase()}`, sub: `trois candidats · avant ${M.quarterLabel(N.open.until)}` }); }
+    { const C = M.ctrStats(S); if (C.offer && !C.offer.sent) dec.push({ action: 'open-dos', id: 'contrats', icon: 'handshake', tone: 'new', title: `Appel d’offres : ${C.offer.what} pour ${C.offer.clientName}`, sub: `${C.offer.val} Md€ · ${C.offer.faceA} · chances ${Math.round(C.offer.odds.p * 100)} %` }); }
+    { const U = M.unStats(S); if (U.open && !U.open.v) dec.push({ action: 'open-dos', id: 'onu', icon: 'globe', title: `ONU : ${U.open.R.name.toLowerCase()}`, sub: 'vote en fin de trimestre · sinon abstention' }); }
+    { const G = M.ingStats(S); if (G.cur && !G.cur.resp) dec.push({ action: 'open-dos', id: 'rens', icon: 'surveillance', tone: 'bad', title: `Ingérence ${G.cur.de} détectée`, sub: G.cur.text }); }
+    { const O = M.ordStats(S); if (O.bav && O.bav.open) dec.push({ action: 'open-dos', id: 'ordre', icon: 'shield', tone: 'bad', title: 'Bavure : soutenir la police ou enquêter ?', sub: 'réponse attendue ce trimestre' }); }
+    { const K = M.constiStats(S); if (K.ricOpen) dec.push({ action: 'open-dos', id: 'const', icon: 'participation', tone: 'warn', title: `Référendum d’initiative citoyenne : ${K.ricOpen.name.toLowerCase()}`, sub: `vote en ${M.quarterLabel(K.ricOpen.until)} · oui ${Math.round(K.ricOpen.odds * 100)} %` }); }
     { const C = M.crisisStats(S); if (C) dec.push({ action: 'open-crisis', id: '', icon: 'crise', tone: 'bad', title: `Cellule de crise : ${C.name}`, sub: 'trois réponses possibles · sans décision, rien n’est fait' }); }
     { const E = M.egStats(S); if (E.open) dec.push({ action: 'open-eg', id: '', icon: 'agriculture', tone: 'warn', title: 'Négociations commerciales : le prix des courses', sub: `revenu agricole ${E.R.farm >= 0 ? '+' : '−'}${nf1.format(Math.abs(E.R.farm))} % · courses ${E.R.food >= 0 ? '+' : '−'}${nf1.format(Math.abs(E.R.food))} % · signature en fin de trimestre` }); }
     { const R = M.merStats(S); if (R.red && !R.escort) dec.push({ action: 'go-mer', id: '', icon: 'globe', tone: 'warn', title: 'Mer Rouge fermée : envoyer des frégates ?', sub: 'fret plus cher, exportations ralenties' }); }
@@ -478,6 +639,8 @@
     // à surveiller
     const watch = [];
     M.tipsStats(S).filter(t => t.on || t.stress >= 0.6).sort((a, b) => (b.on - a.on) || (b.stress - a.stress)).forEach(t => watch.push({ action: 'open-tip', id: t.id, icon: t.icon, tone: t.on ? 'bad' : 'warn', title: t.on ? `Emballement : ${t.name.toLowerCase()}` : `Point de bascule proche : ${t.name.toLowerCase()}`, sub: t.on ? 'la dynamique s’auto-entretient' : `tension ${Math.round(t.stress * 100)} %, seuil à 100 %`, gauge: Math.min(1, t.stress) }));
+    { const P = M.polarStats(S); if (P.v >= 0.55) watch.push({ action: 'open-dos', id: 'polar', icon: 'split', tone: P.v >= 0.6 ? 'bad' : 'warn', title: P.v >= 0.6 ? 'Le pays se fracture' : 'Le pays se divise', sub: `polarisation ${Math.round(P.v * 100)} / 100` }); }
+    { const R = M.rensStats(S); if (R.note && R.note.w > 0.5) watch.push({ action: 'open-dos', id: 'rens', icon: 'surveillance', tone: 'warn', title: 'Note des services', sub: R.note.text }); }
     M.risksAll(S).filter(r => r.risk >= 0.35).sort((a, b) => b.risk - a.risk).slice(0, 4).forEach(r => watch.push({ action: 'open-stat', id: 'risques.' + r.id, icon: 'alert', tone: r.level === 'alerte' ? 'bad' : 'warn', title: r.warn, sub: r.name, gauge: r.risk }));
     (S.retal || []).filter((x, i, a) => a.findIndex(y => y.power === x.power) === i).forEach(x => watch.push({ action: 'open-policy', id: 'protectionnisme', icon: 'exportations', tone: 'bad', title: `Guerre commerciale avec ${D.POWERS.find(p => p.id === x.power).name}`, sub: 'surtaxes sur vos exportations' }));
     M.actorStats(S).filter(a => a.act && a.act.kind === 'low' && a.id !== 'ong').forEach(a => watch.push({ action: 'open-actor', id: a.id, icon: a.icon, tone: 'bad', title: a.act.name, sub: a.short }));
@@ -1491,7 +1654,7 @@
       const grpRows = Object.entries(pv.grp).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
       const sup = pv.support;
       const strip = sup.factions.map(f => `<i style="width:${f.seats * f.p / M.SEATS * 100}%;background:${f.color}" title="${esc(f.name)}"></i>`).join('');
-      const negoCost = pv.cost + M.negotiateCost(S), forceCost = pv.cost + M.FORCE_COST;
+      const negoCost = pv.cost + M.negotiateCost(S), forceCost = pv.cost + M.forceCost(S);
       body += `<div class="forecast">
         <div><div class="label">Effets à terme</div><div class="fx-list">${indRows.map(([k, v]) => fxRow(M.IND[k].name, v, 0.12)).join('') || '<span class="small muted">Aucun effet direct</span>'}</div>
           <p class="small muted">${p.lag < 0.25 ? 'Effet lent : plusieurs années.' : p.lag < 0.5 ? 'Effet en quelques trimestres.' : 'Effet rapide.'} Budget : <b class="${toneOf(pv.money)}">${sign(pv.money, md)}</b> par an${levCh.length ? ', une fois appliqué' : ''}.${Math.abs(pv.once) > 0.05 ? ` <b class="${pv.once > 0 ? 'good' : 'bad'}">${pv.once > 0 ? 'Cession' : 'Rachat'} : ${sign(pv.once, md)}</b> une fois, ${pv.once > 0 ? 'affectés à la dette' : 'empruntés'} (le prix dépend de la conjoncture).` : ''}${Math.abs(pv.moneyTransition - pv.money) > 0.5 ? ` Pendant la transition : <b class="${toneOf(pv.moneyTransition)}">${sign(pv.moneyTransition, md)}</b> par an.` : ''}</p>
@@ -2025,7 +2188,7 @@
       <div class="facts"><div><span class="label">Solde actuel</span><b class="${toneOf(pv.balanceNow)}">${sign(pv.balanceNow, md)}</b></div><div><span class="label">Avec ce budget</span><b class="${toneOf(pv.balanceNew)}">${sign(pv.balanceNew, md)}</b><small>${sign(pv.balanceNew - pv.balanceNow, md)}</small></div>
         <div><span class="label">Chances d’adoption</span><b class="${sup.prob > 0.6 ? 'good' : sup.prob > 0.35 ? 'warn' : 'bad'}">${pct(sup.prob)}</b><small>${nf0.format(sup.yes)} voix attendues</small></div></div>
       <div class="vote-strip">${sup.factions.map(f => `<i style="width:${f.seats * f.p / M.SEATS * 100}%;background:${f.color}" title="${esc(f.name)}"></i>`).join('')}</div>
-      <div class="actions"><button class="btn primary big" data-action="bud-vote" data-mode="vote">Soumettre au vote</button><button class="btn big danger" data-action="bud-vote" data-mode="force" ${S.capital < M.FORCE_COST ? 'disabled' : ''}>Passer en force <span class="cost">${I('capital')}${M.FORCE_COST}</span></button></div>
+      <div class="actions"><button class="btn primary big" data-action="bud-vote" data-mode="vote">Soumettre au vote</button><button class="btn big danger" data-action="bud-vote" data-mode="force" ${S.capital < M.forceCost(S) ? 'disabled' : ''}>Passer en force <span class="cost">${I('capital')}${M.forceCost(S)}</span></button></div>
       <p class="small muted">Rejeté, le budget de l’an dernier est reconduit et votre autorité en prend un coup.</p>`;
   }
   // ------------------------------------------------------------------ Sécurité sociale
@@ -2054,9 +2217,9 @@
         <span class="kv"><span>Moyens de l’hôpital</span><b class="${pv.hop > 0.001 ? 'good' : pv.hop < -0.001 ? 'bad' : ''}">${Math.abs(pv.hop) < 0.001 ? 'au même niveau' : (pv.hop > 0 ? '+' : '−') + nf1.format(Math.abs(pv.hop) * 100) + ' %'}</b></span>
         <span class="kv"><span>Opinion</span><b class="${g.length && g[0][1] > 0 ? 'good' : g.length ? 'bad' : ''}">${g.length ? g.map(([k, v]) => `${esc(M.GRP[k].name)} ${v > 0 ? '+' : '−'}${nf1.format(Math.abs(v) * 100)}`).join(', ') : 'neutre'}</b></span>
         <span class="kv"><span>Chances d’adoption</span><b class="${pv.prob > 0.6 ? 'good' : pv.prob > 0.35 ? 'warn' : 'bad'}">${pct(pv.prob)}</b></span></button>`; }).join('')}</div>
-      <div class="actions"><button class="btn primary big" data-action="ss-vote" data-mode="vote">Soumettre au vote</button><button class="btn big danger" data-action="ss-vote" data-mode="force" ${S.capital < M.FORCE_COST ? 'disabled' : ''}>Passer en force <span class="cost">${I('capital')}${M.FORCE_COST}</span></button></div>
+      <div class="actions"><button class="btn primary big" data-action="ss-vote" data-mode="vote">Soumettre au vote</button><button class="btn big danger" data-action="ss-vote" data-mode="force" ${S.capital < M.forceCost(S) ? 'disabled' : ''}>Passer en force <span class="cost">${I('capital')}${M.forceCost(S)}</span></button></div>
       <div class="ss-buttons"><p class="small"><b>Soumettre au vote</b> : ${pct(sup.prob)} de chances. Si elle est rejetée, les dépenses suivent leur pente habituelle et vous perdez 2 de capital.</p>
-      <p class="small"><b>Passer en force</b> : adoptée à coup sûr, contre ${M.FORCE_COST} de capital et un peu de loyauté de votre majorité.</p></div>`;
+      <p class="small"><b>Passer en force</b> : adoptée à coup sûr, contre ${M.forceCost(S)} de capital et un peu de loyauté de votre majorité.</p></div>`;
   }
   function macroPanel() {
     const m = S.macro, h = S.history;
@@ -2420,7 +2583,7 @@
     return SLF[fmt](v);
   }
   const SLF = {
-    pct: v => Math.round(v * 100) + ' %', cap: v => (+v === 0 ? 'aucun' : v + ' capital'), md: v => (+v === 0 ? 'rien' : nf1.format(+v) + ' Md€/an'), months: v => (+v === 0 ? 'aucun' : Math.round(v) + ' mois'),
+    pct: v => Math.round(v * 100) + ' %', pctS: v => (+v >= 0 ? '+' : '−') + Math.round(Math.abs(v) * 100) + ' %', lvl5: v => ['aucune', 'faible', 'modérée', 'forte', 'très forte'][Math.min(4, Math.round(v * 4))], doct: v => v < 0.2 ? 'désescalade' : v < 0.4 ? 'retenue' : v <= 0.6 ? 'équilibre' : v <= 0.8 ? 'fermeté' : 'fermeté totale', zcash: v => ['1 000 €', '800 €', '500 €', '300 €', '200 €'][Math.round(v * 4)], cap: v => (+v === 0 ? 'aucun' : v + ' capital'), md: v => (+v === 0 ? 'rien' : nf1.format(+v) + ' Md€/an'), months: v => (+v === 0 ? 'aucun' : Math.round(v) + ' mois'),
     scope: v => (v < -0.15 ? 'atténué' : v > 0.15 ? 'renforcé' : 'tel quel') + ` · effets ×${nf1.format(1 + 0.4 * v)}`, guard: v => (v < 0.1 ? 'aucun' : v < 0.5 ? 'quelques garanties' : 'évaluation et garde-fous'),
     stance: v => v < -0.6 ? 'contre' : v < -0.15 ? 'plutôt contre' : v < 0.15 ? 'liberté de vote' : v < 0.6 ? 'plutôt pour' : 'pour',
     mdl: v => (+v === 0 ? 'aucun' : nf1.format(+v) + ' Md€/an'),
@@ -5017,6 +5180,18 @@
       case 'opp-amend': { const [pid, k] = id.split('|'); const r = M.oppAmend(S, pid, k); if (!r.ok) toast(r.error); save(); break; }
       case 'opp-inquiry': { const r = M.oppInquiry(S, id); if (!r.ok) toast(r.error); save(); break; }
       case 'opp-congress': { const r = M.oppCongress(S); if (!r.ok) toast(r.error); else if (S.gameOver) ui.modals.push({ type: 'gameover' }); save(); break; }
+      case 'nom-pick': { M.nomPick(S, +el.dataset.i); toast('Nomination faite.'); save(); break; }
+      case 'nom-fire': { const r = M.nomFire(S, id); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
+      case 'ctr-send': { const r = M.ctrSend(S); toast(r.ok ? 'Offre remise : réponse à la fin du trimestre.' : (r.error || 'Impossible.')); save(); break; }
+      case 'ctr-drop': { M.ctrDrop(S); save(); break; }
+      case 'un-set': { M.unSet(S, id); save(); break; }
+      case 'rens-op': { const r = M.rensOp(S, id); if (!r.ok) toast(r.error || 'Impossible.'); else toast(S.rens.last ? S.rens.last.text : 'Opération lancée.'); save(); break; }
+      case 'ing-resp': { const r = M.ingRespond(S, id); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
+      case 'ord-bav': { M.ordBav(S, id); save(); break; }
+      case 'const-draft': { M.constiDraft(S, id, el.dataset.v); save(); break; }
+      case 'const-go': { const r = M.constiSubmit(S, id); toast(!r.ok ? (r.error || 'Impossible.') : r.passed ? 'La révision est adoptée.' : 'La révision est rejetée.'); save(); break; }
+      case 'ric': { const r = M.ricStance(S, el.dataset.v); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
+      case 'polar-debat': { const r = M.polarDebat(S); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
       case 'opp-qag': { const r = M.oppQAG(S, id); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
       case 'opp-attack': { const r = M.oppAttack(S, id); if (!r.ok) toast(r.error || 'Impossible.'); save(); break; }
       case 'opp-prop': { const [pid, to] = id.split('|'); const r = M.oppPropose(S, pid, +to); toast(r.ok ? 'Proposition déposée : vote à la fin du trimestre.' : r.error); save(); break; }
@@ -5224,6 +5399,7 @@
   document.addEventListener('change', e => {
     const el = e.target;
     if (el.id === 'node-select') { ui.node = el.value; render(); return; }
+    if (el.dataset.action === 'ctr-visite') { M.ctrSet(S, 'visite', el.checked ? 1 : 0); save(); render(); return; }
     if (el.dataset.action === 'fi-us') { M.fiSet(S, 'us', el.checked ? 1 : 0); save(); render(); return; }
     if (el.dataset.action === 'sl') {
       const k = el.dataset.k, f = el.dataset.f, v = +el.value; let r;
@@ -5238,6 +5414,11 @@
       if (k === 'flown') r = M.flowNSet(S, el.dataset.pid, +f, v);
       if (k === 'ct') { ui.ct.money = v; r = { ok: true }; }
       if (k === 'oppl') r = M.oppSetLine(S, v);
+      if (k === 'noir') r = M.noirSet(S, f, v);
+      if (k === 'med') r = M.medSet(S, f, v);
+      if (k === 'ctr') r = M.ctrSet(S, f, v);
+      if (k === 'rens') r = M.rensSet(S, f, v);
+      if (k === 'ord') r = M.ordSet(S, f, v);
       if (k === 'fi') r = M.fiSet(S, f, v);
       if (k === 'pat') r = M.patSet(S, f, v);
       if (k === 'eg') r = M.egSet(S, f, v);

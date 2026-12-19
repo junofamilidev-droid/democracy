@@ -221,7 +221,8 @@
       if (s.pat) add('_succ_abat', 'Abattements et donations exonérées (successions)', -patMoney(s));
       { const v = contractMoney(s); if (v > 0.05) add('_contrats', 'Contrats d’objectifs des ministres (moyens)', -v); }
       if (s.tal) add('_talents', 'Accueil de chercheurs et formation des médecins', -talMoney(s));
-      if (s.mer) add('_mer', 'La mer : marine, pêche, aires protégées, grands fonds', -merMoney(s)); }
+      if (s.mer) add('_mer', 'La mer : marine, pêche, aires protégées, grands fonds', -merMoney(s));
+      zMoneyLines(s, add); }
     { const v = trendCost(s); if (v > 0.05) { spending += v; lines.spending.push({ id: '_crises_monde', name: 'Catastrophes et épidémie : reconstruction, soins', value: v }); } }
     { const v = s.wp ? flowXTotals(s).cost : 0; if (v > 0.05) { spending += v; lines.spending.push({ id: '_export_aid', name: 'Soutien à l’export par produit (assurance-crédit, missions)', value: v }); } }
     { const v = s.wp ? flowTotals(s).rev : 0; if (v > 0.05) { revenue += v; lines.revenue.push({ id: '_tarifs_cibles', name: 'Droits de douane ciblés par produit', value: v }); } }
@@ -414,7 +415,7 @@
       const el = elecFlows(s); if (el.vol > 0.005) parts.energie.push({ kind: 'macro', label: 'Ventes d’électricité aux voisins', value: 0.05 * el.vol });
     }
     euLawsActive(s).forEach(P => Object.entries(P.fx || {}).forEach(([k, w]) => parts[k].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w * euK(s, P.id) })));
-    filIndParts(s, parts); trendIndParts(s, parts); contractParts(s, parts); tipIndParts(s, parts); patIndParts(s, parts); talIndParts(s, parts); merIndParts(s, parts); egIndParts(s, parts); aiIndParts(s, parts); tfxParts(s, parts); mffParts(s, parts);
+    filIndParts(s, parts); trendIndParts(s, parts); contractParts(s, parts); tipIndParts(s, parts); patIndParts(s, parts); talIndParts(s, parts); merIndParts(s, parts); zIndParts(s, parts); egIndParts(s, parts); aiIndParts(s, parts); tfxParts(s, parts); mffParts(s, parts);
     if (s.wp) { const FT = flowTotals(s); if (FT.ncost > 0.05) { parts.competitivite.push({ kind: 'macro', label: 'Normes et quotas : mise aux normes coûteuse', value: -0.004 * FT.ncost }); parts.entreprises.push({ kind: 'macro', label: 'Normes et quotas : mise aux normes coûteuse', value: -0.002 * FT.ncost }); } if (FT.dom > 0.3) { parts.industrie.push({ kind: 'macro', label: 'Production rapatriée (moins d’importations)', value: 0.0012 * FT.dom }); parts.emploi.push({ kind: 'macro', label: 'Production rapatriée (moins d’importations)', value: 0.0003 * FT.dom }); } }
     if (s.wp) { const lx = WPA.reduce((a, A) => a + wpEffects(s, A.id).lostX, 0); if (lx > 0.3) parts.exportations.push({ kind: 'macro', label: 'Ventes perdues : vos sanctions et contrôles', value: -lx / (((CUR && CUR.exp) || 0.3) * GDP0 * s.gdp / GDP0) * 1.6 }); }
     natLawsActive(s).forEach(P => Object.entries(P.fx || {}).forEach(([k, w]) => parts[k] && parts[k].push({ kind: 'law', id: P.id, label: P.name, value: w * ((s.natLawK || {})[P.id] ?? 1) })));
@@ -518,7 +519,7 @@
     if (s.crisis && s.crisis.rally > 0.02) GROUPS.forEach(g => parts[g.id].push({ kind: 'crisis', label: 'Union nationale face à la crise', value: 0.03 * s.crisis.rally }));
     if (s.svc) Object.entries(SVC).forEach(([id, sv]) => { const st = s.svc[id]; const v = st < 1 ? -0.3 * (1 - st) : 0.1 * (st - 1); if (Math.abs(v) > 0.002) sv.grp.forEach(g => parts[g].push({ kind: 'service', id, label: `${st < 1 ? 'Dégradation' : 'Amélioration'} du service : ${sv.name}`, value: v })); });
     euLawsActive(s).forEach(P => Object.entries(P.grp || {}).forEach(([g, w]) => parts[g].push({ kind: 'eu', id: P.id, label: 'Union : ' + P.name, value: w * euK(s, P.id) })));
-    filMoodParts(s, parts); tfxMood(s, parts); patMood(s, parts); merMood(s, parts); egMood(s, parts); tipMood(s, parts); mffMood(s, parts);
+    filMoodParts(s, parts); tfxMood(s, parts); patMood(s, parts); merMood(s, parts); zMood(s, parts); egMood(s, parts); tipMood(s, parts); mffMood(s, parts);
     natLawsActive(s).forEach(P => Object.entries(P.grp || {}).forEach(([g, w]) => parts[g] && parts[g].push({ kind: 'law', id: P.id, label: P.name, value: w * Math.max(0.4, 1 - 0.04 * (s.turn - s.natLaws[P.id])) })));
     Object.entries(s.strikes || {}).forEach(([id, st]) => { const m = MOV[id]; parts[m.group].push({ kind: 'strike', id, label: m.title, value: -0.05 * st.int }); Object.entries(m.annoy).forEach(([g, w]) => parts[g].push({ kind: 'strike', id, label: m.title + ' (usagers excédés)', value: w * st.int })); });
     (s.accomp || []).forEach(a => parts[a.grp].push({ kind: 'accomp', id: a.host, label: 'Accompagnement : ' + POL[a.host].name, value: a.relief }));
@@ -610,6 +611,7 @@
       GROUPS.forEach(g => { const m = s.mood[g.id]; if (m < -0.1 && similarity(g.ideo, cur) > 0.05) { const w = (sz[g.id] || 0) * -m; tw += w; PAX.forEach(k => { tg[k] += w * (g.ideo[k] || 0); }); } });
       if (tw > 0.01) { PAX.forEach(k => { mv[k] += 0.022 * (tg[k] / tw - cur[k]); }); const top = GROUPS.filter(g => s.mood[g.id] < -0.1 && similarity(g.ideo, cur) > 0.05).sort((a, b) => s.mood[a.id] - s.mood[b.id])[0]; if (top) why.push(`capter la colère des ${GRP[top.id].name.toLowerCase()}`); }
       // quand vous tenez le centre, les extrêmes se radicalisent
+      if (Math.abs(B.pos) >= 2 && polarV(s) > 0.55) { PAX.forEach(k => { mv[k] += 0.02 * (polarV(s) - 0.55) * Math.sign(B.ideo[k] || 0); }); why.push('suivre un pays qui se polarise'); }
       if (centrist && Math.abs(B.pos) >= 2) { PAX.forEach(k => { mv[k] += 0.011 * Math.sign(B.ideo[k] || 0); }); why.push('se radicaliser face à un gouvernement centriste'); }
       PAX.forEach(k => { mv[k] += 0.025 * -d[k]; });
       PAX.forEach(k => {
@@ -785,7 +787,7 @@
   function factionBase(s, f, opts) {
     let base = f.role === 'gouvernement' ? 3.2 * s.loyalty - 0.6
       : f.role === 'coalition' ? -0.2 + 2.2 * (s.deal ? s.deal.satisfaction : 0.6)
-      : -1.3 + (s.coalition.length ? 0 : 1.0 * Math.max(0, similarity(pty(s, f.id).ideo, pty(s, s.partyId).ideo)));
+      : -1.3 + (s.coalition.length ? 0 : 1.0 * Math.max(0, similarity(pty(s, f.id).ideo, pty(s, s.partyId).ideo))) - 1.5 * Math.max(0, polarV(s) - 0.42);
     if (opts.negotiate) base += hasTrait(s, 'broker') ? 1.2 : 0.9;
     if (f.role !== 'gouvernement') base += crisisBonus(s);
     (opts.amends || []).forEach(am => { if (am.fid === f.id) base += am.state === 'ok' ? AMEND_BONUS : -0.25; });
@@ -918,6 +920,7 @@
       if (reached) { x.state = 'done'; d.satisfaction = clamp(d.satisfaction + 0.15, 0, 1); log(s, 'vote-ok', `${pty(s, d.partner).short} salue le respect de l’accord : ${POL[x.pid].name}.`); }
       else if (s.turn > x.deadline) { x.state = 'failed'; d.satisfaction = clamp(d.satisfaction - 0.25, 0, 1); log(s, 'crise', `${pty(s, d.partner).short} accuse le gouvernement de trahir l’accord : ${POL[x.pid].name} n’a pas été réformé.`); }
     });
+    d.satisfaction = clamp(d.satisfaction - 0.015 * Math.max(0, polarV(s) - 0.5), 0, 1);
     if (s.poll < 0.4 && !(s.crisis && s.crisis.rally > 0.3)) d.satisfaction = clamp(d.satisfaction - 0.02, 0, 1);
     d.satisfaction = clamp(d.satisfaction + (0.6 - d.satisfaction) * 0.02, 0, 1);
     if (d.satisfaction < 0.15) {
@@ -1495,7 +1498,7 @@
     if (base === 0) return { ok: false, error: 'Aucun changement.' };
     const slots = billSize(s, policyId, to, opts.levers) >= 3 ? 2 : 1;
     if (agendaUsed(s) + slots > agendaMax(s)) return { ok: false, error: `L’ordre du jour du Parlement est complet ce trimestre (${agendaMax(s)} séances${s.budgetSession ? ', budget oblige' : ''}). Retirez un texte ou attendez le trimestre suivant.` };
-    const cost = base + (opts.force ? FORCE_COST : 0) + (opts.negotiate ? negotiateCost(s) : 0);
+    const cost = base + (opts.force ? forceCost(s) : 0) + (opts.negotiate ? negotiateCost(s) : 0);
     if (cost > s.capital) return { ok: false, error: `Capital politique insuffisant (${cost} requis).` };
     s.capital -= cost;
     const b = { id: policyId, from: s.pol[policyId], to, cost, force: !!opts.force, negotiate: !!opts.negotiate, levers: Object.fromEntries(ch.map(x => [x.id, x.to])), stage: 'an' };
@@ -1640,6 +1643,7 @@
     const censored = [];
     const risk = ccRisk(s, b.id, s.pol[b.id], to);
     if (risk.p > 0 && rand(s) < risk.p) { censored.push(`${p.u[4]} (${risk.why[0]})`); to = s.pol[b.id]; }
+    if (to !== s.pol[b.id]) polarBump(s, b, to);
     if (censored.length) log(s, 'vote-ko', `Le Conseil constitutionnel censure une partie de la loi « ${p.name} » : ${censored.join(' ; ')}.`);
     lockBreaks(s, b.id, to, v.levers).forEach(L => lockBreak(s, L));
     if (b.compens) { Object.entries(grpImpact(s, b.id, to, v.levers)).forEach(([k, d]) => { if (d < 0) s.moodTemp[k] = (s.moodTemp[k] || 0) - 0.5 * d; }); s.debt += 1.5 * (s.gdp / GDP0); }
@@ -1834,7 +1838,7 @@
     if (won) {
       if (s.coalitionHad && !s.coalitionBrokeThisTerm) unlock(s, 'coalition');
       if (snap) unlock(s, 'dissolution');
-      s.termStart = s.turn; s.electionTurn = s.turn + TERM;
+      s.termStart = s.turn; s.electionTurn = s.turn + termLen(s);
       allocateSeats(s, share);
       updateOpposition(s);
       result.seats = { ...s.seats };
@@ -2005,7 +2009,7 @@
     if (s.loc && !s.forecast && !s.gameOver) locTurn(s, report);
     if (!s.forecast && !s.gameOver) legTurn(s, report);
     if (!s.forecast && !s.gameOver) pwTurn(s, report);
-    if (!s.gameOver) { filTurn(s, report); trendsTurn(s, report); oilTurn(s); worldCalTurn(s, report); councilGen(s); summitGen(s); mffTurn(s, report); wpTurn(s, report); mkTurn(s, report); pairTurn(s, report); tipsTurn(s, report); locksTurn(s, report); fiTurn(s); patTurn(s); egTurn(s, report); talTurn(s, report); merTurn(s, report); }
+    if (!s.gameOver) { filTurn(s, report); trendsTurn(s, report); oilTurn(s); worldCalTurn(s, report); councilGen(s); summitGen(s); mffTurn(s, report); wpTurn(s, report); mkTurn(s, report); pairTurn(s, report); tipsTurn(s, report); locksTurn(s, report); fiTurn(s); patTurn(s); egTurn(s, report); talTurn(s, report); merTurn(s, report); zTurn(s, report); }
     if (!s.forecast && !s.gameOver) crisesTurn(s, report);
     if (s.ai && !s.gameOver) aiTurn(s, report);
     { // les entreprises s'adaptent aux pénuries : salaires, formation interne, automatisation
@@ -2397,6 +2401,7 @@
     if (s.opa) opaDecide(s, s.opa.strat > 0.04 ? 'bloquer' : 'autoriser');
     if (s.wp && s.wp.reloc) relocDecide(s, attractiveness(s) > 0.5);
     if (s.crisisCall) { const C = CRESP[s.crisisCall.id] || []; let bi = 0, bv = -1e9; C.forEach((o, i) => { const v = Object.values(o.grp || {}).reduce((a, b) => a + b, 0) + 2 * Object.values(o.fx || {}).reduce((a, b) => a + b, 0) - 0.01 * (o.money || 0) - 0.05 * (o.chain || []).reduce((a, c) => a + c[1], 0); if (v > bv) { bv = v; bi = i; } }); crisisDecide(s, bi); }
+    aiZ(s);
     if (s.lockOffer) lockDecide(s, s.lockOffer.id !== 'libre_echange' || aiStyle(s).name !== 'dépensier');
     aiBills(s);
   }
@@ -2471,7 +2476,7 @@
     const opp2 = top.v + 0.55 * others + 0.25 * ally, gov2 = gov + 0.45 * others - 0.25 * ally, govWins = gov2 >= opp2, prevGov = s.partyId;
     const result = { oppMode: true, turn: s.turn, gov, govParty: prevGov, govName: pty(s, prevGov).name, ranked, top: top.id, r2: { gov: gov2 / (gov2 + opp2), opp: opp2 / (gov2 + opp2) }, govWins, won: !govWins && top.id === s.me, mine: (ranked.find(r => r.id === s.me) || { v: 0 }).v, early: !!O.early };
     s.elections.push({ turn: s.turn, share: round(result.mine, 4), won: result.won, opp: true });
-    O.early = false; s.termStart = s.turn; s.electionTurn = s.turn + TERM; s.bills = []; s.program = null; s.promises = []; s.indStart = { ...s.ind };
+    O.early = false; s.termStart = s.turn; s.electionTurn = s.turn + termLen(s); s.bills = []; s.program = null; s.promises = []; s.indStart = { ...s.ind };
     if (govWins) { allocateSeats(s, result.r2.gov); s.term++; if (O.shadow) O.base = clamp(O.base - 0.12, 0, 1); oppLog(s, 'bad', `Le gouvernement est reconduit avec ${Math.round(result.r2.gov * 100)} % au second tour. Vous obtenez ${Math.round(result.mine * 100)} % au premier.`); }
     else if (top.id === s.me) {
       // vous gagnez : vous gouvernez désormais
@@ -3062,8 +3067,8 @@
     const sup = budgetSupport(s, L.draft);
     let passed, yes = null;
     if (mode === 'force') {
-      if (s.capital < FORCE_COST) return { ok: false, error: `Capital politique insuffisant (${FORCE_COST} requis).` };
-      s.capital -= FORCE_COST; passed = true;
+      if (s.capital < forceCost(s)) return { ok: false, error: `Capital politique insuffisant (${forceCost(s)} requis).` };
+      s.capital -= forceCost(s); passed = true;
       s.ind.confiance = clamp(s.ind.confiance - 0.03, 0, 1); s.loyalty = clamp(s.loyalty - 0.06, 0, 1); s.forcedRecently = 3; s.stats.forced++;
     } else {
       yes = Math.round(clamp(sup.yes + gauss(s) * sup.sd, 0, SEATS)); passed = yes >= MAJORITY;
@@ -3571,7 +3576,7 @@
     const M_ = s.macro || {};
     return [['Impôt sur les sociétés', -0.8 * pe(s, 'impot_societes')], ['Prix de l’énergie', -(4 * (M_.energy || 0) * energyExposure(s).all * 1.6 + 0.6 * Math.max(0, -dI(s, 'energie')))], ['Compétitivité', 1.2 * dI(s, 'competitivite')],
       ['Infrastructures', 0.5 * dI(s, 'infrastructures')], ['Main-d’œuvre formée', 0.5 * dI(s, 'education') - 1.5 * avgShortage(s)], ['Stabilité politique', 0.4 * dI(s, 'confiance') - 0.1 * (s.crisis ? clamp(s.crisis.level, 0, 1) : 0)],
-      ['Droit du travail', -0.3 * pe(s, 'droit_travail')], ['Droits de douane (produire sur place pour vendre ici)', 0.25 * pe(s, 'protectionnisme')], ['Votre rang dans la course à l’IA', s.ai && s.ai.x0 ? aiTier(s).tier.attract - (s.ai.x0.attract ?? aiTier(s).tier.attract) : 0], ['Filtrage des investissements étrangers', s.pw && s.pw.set ? -0.05 * Object.entries(s.pw.set).reduce((a, [pid_, x]) => a + x.invest * (PW_ACT[pid_] ? PW_ACT[pid_].imp * 3 : 0), 0) : 0], ['Note souveraine', -0.03 * Math.max(0, (M_.rating || 0) - (M_.rating0 ?? 0))]]
+      ['Droit du travail', -0.3 * pe(s, 'droit_travail')], ['Droits de douane (produire sur place pour vendre ici)', 0.25 * pe(s, 'protectionnisme')], ...nbCopyParts(s), ['Votre rang dans la course à l’IA', s.ai && s.ai.x0 ? aiTier(s).tier.attract - (s.ai.x0.attract ?? aiTier(s).tier.attract) : 0], ['Filtrage des investissements étrangers', s.pw && s.pw.set ? -0.05 * Object.entries(s.pw.set).reduce((a, [pid_, x]) => a + x.invest * (PW_ACT[pid_] ? PW_ACT[pid_].imp * 3 : 0), 0) : 0], ['Note souveraine', -0.03 * Math.max(0, (M_.rating || 0) - (M_.rating0 ?? 0))]]
       .filter(p => Math.abs(p[1]) > 0.003).map(([label, value]) => ({ label, value }));
   }
   function attractiveness(s) { return clamp(0.55 + attractParts(s).reduce((a, p) => a + p.value, 0), 0, 1); }
@@ -5540,12 +5545,553 @@
       flood: !!s.wp.pairFx.flood, ev: s.wp.pev };
   }
 
+  // =========================================================================== Z · l'État en profondeur
+  // fraude et travail au noir, polarisation, voisins qui réagissent, nominations, médias, contrats d'État, ONU,
+  // renseignement, ingérences étrangères, maintien de l'ordre, révision de la Constitution
+  const zsc = s => s.gdp / (s.gdp0 || s.gdp);
+  const zR = (s, salt) => sideRand(s, salt);
+  function zEv(s, report, title, text, good, tone) { if (s.forecast) return; log(s, tone || (good ? 'bonus' : 'event'), title + '. ' + text); if (report) (report.events = report.events || []).push({ kind: 'world', title, text, cost: 0, good }); }
+  function zName(s, salt) { const f = FIRST_NAMES[Math.floor(zR(s, salt) * FIRST_NAMES.length)], l = LAST_NAMES[Math.floor(zR(s, salt + 1) * LAST_NAMES.length)]; return f + ' ' + l; }
+  const zPart = (label, value, id) => ({ kind: 'dos', id, label, value });
+  const zSum = P => P.reduce((a, p) => a + p.value, 0);
+
+  // --------------------------------------------------------------------------- V10 · fraude et travail au noir
+  const NOIR0 = { france: 0.11, allemagne: 0.1, italie: 0.19, espagne: 0.16 };
+  function noirInit(s) { if (s.noir) return; const b = NOIR0[(CUR || COUNTRY.france).id] ?? 0.12; s.noir = { inf: b, inf0: b, ctrl: 0, simpl: 0, cash: 0, burden0: null, burden: null, u0: unemp(s), c0: s.ind.confiance, h: [] }; }
+  // ce qui pousse l'activité vers le noir (en points de PIB)
+  function noirParts(s) {
+    noirInit(s); const N = s.noir, b = (N.burden ?? N.burden0 ?? 0) - (N.burden0 ?? 0), fr = POL.fraude ? s.eff.fraude - POL.fraude.start : 0;
+    return [['Poids des prélèvements', 0.25 * b], ['Droit du travail et normes', 0.03 * pe(s, 'droit_travail')], ['Chômage', 0.25 * (unemp(s) - N.u0)], ['Confiance dans l’État', -0.04 * (s.ind.confiance - N.c0)],
+      ['Contrôles fiscaux et URSSAF', -0.015 * N.ctrl], ['Statuts simplifiés (micro-entreprise, chèque emploi)', -0.012 * N.simpl], ['Plafond des paiements en espèces', -0.008 * N.cash], ['Lutte contre la fraude (loi)', -0.04 * fr],
+      ['Directeur du Trésor', -0.01 * (nomComp(s, 'tresor') - 0.6)], ['Polarisation et défiance', 0.03 * Math.max(0, polarV(s) - 0.42)]]
+      .filter(p => Math.abs(p[1]) > 0.0005).map(([label, value]) => ({ label, value }));
+  }
+  function noirTarget(s) { noirInit(s); return clamp(s.noir.inf0 + zSum(noirParts(s)), 0.03, 0.35); }
+  function noirMoney(s) {
+    if (!s.noir) return { lost: 0, rec: 0, cost: 0, net: 0 }; const N = s.noir, sc = zsc(s);
+    const lost = -(N.inf - N.inf0) * 0.3 * s.gdp, rec = N.ctrl * 3 * (1 - 0.35 * N.ctrl) * sc, cost = (2.5 * N.ctrl + 2 * N.simpl) * sc;
+    return { lost, rec, cost, net: lost + rec - cost };
+  }
+  function noirSet(s, f, v) { noirInit(s); if (!['ctrl', 'simpl', 'cash'].includes(f)) return { ok: false }; s.noir[f] = clamp(+v, 0, 1); return { ok: true }; }
+  function noirTurn(s) {
+    noirInit(s); const N = s.noir, f = finances(s); N.burden = f.revenue / s.gdp; if (N.burden0 == null) N.burden0 = N.burden;
+    N.inf = clamp(N.inf + (noirTarget(s) - N.inf) * 0.15, 0.03, 0.35);
+    if (s.turn % 2 === 0) { N.h.push({ t: s.turn, v: round(N.inf, 4) }); if (N.h.length > 40) N.h.shift(); }
+  }
+  function noirIndParts(s, parts) {
+    if (!s.noir) return; const N = s.noir, d = N.inf - N.inf0;
+    if (Math.abs(d) > 0.002) { parts.entreprises.push(zPart('Concurrence déloyale du travail au noir', -0.4 * d, 'noir')); parts.confiance.push(zPart('Fraude et travail au noir', -0.3 * d, 'noir')); parts.egalite.push(zPart('Travailleurs sans protection sociale', -0.25 * d, 'noir')); }
+    if (N.ctrl > 0.02) parts.entreprises.push(zPart('Contrôles fiscaux et URSSAF', -0.006 * N.ctrl, 'noir'));
+    if (N.simpl > 0.02) parts.entreprises.push(zPart('Statuts simplifiés', 0.006 * N.simpl, 'noir'));
+  }
+  function noirMood(s, parts) {
+    if (!s.noir) return; const N = s.noir, d = N.inf - N.inf0, add = (g, l, v) => { if (parts[g] && Math.abs(v) > 1e-4) parts[g].push(zPart(l, v, 'noir')); };
+    add('classeMoyenne', 'Fraude impunie (ceux qui paient pour les autres)', -0.3 * Math.max(0, d)); add('classeMoyenne', 'Justice fiscale', 0.02 * N.ctrl);
+    add('entrepreneurs', 'Contrôles fiscaux et URSSAF', -0.03 * N.ctrl); add('entrepreneurs', 'Statuts simplifiés', 0.03 * N.simpl);
+    add('precaires', 'Chasse au travail non déclaré', -0.02 * N.ctrl - 0.03 * N.cash); add('precaires', 'Statuts simplifiés', 0.02 * N.simpl);
+    add('retraites', 'Plafond des paiements en espèces', -0.02 * N.cash); add('ruraux', 'Plafond des paiements en espèces', -0.015 * N.cash);
+  }
+  function noirStats(s) { noirInit(s); return { ...s.noir, target: noirTarget(s), parts: noirParts(s), money: noirMoney(s) }; }
+
+  // --------------------------------------------------------------------------- V11 · la polarisation
+  function polarV(s) { return s.polar ? s.polar.v : 0.42; }
+  function polarInit(s) { if (!s.polar) s.polar = { v: 0.42, shock: 0, debatT: -99, h: [], sd0: null }; }
+  function polarParts(s) {
+    polarInit(s); const P = s.polar, m = GROUPS.map(g => s.mood[g.id] || 0), avg = m.reduce((a, b) => a + b, 0) / m.length, sd = Math.sqrt(m.reduce((a, b) => a + (b - avg) ** 2, 0) / m.length);
+    const nS = Object.keys(s.strikes || {}).length, I = ingLive(s); if (P.sd0 == null) P.sd0 = sd;
+    const st = s.indStart || {}, dI_ = k => (st[k] ?? s.ind[k]) - s.ind[k];
+    return [['Écart d’humeur entre les groupes', 1.2 * Math.sign(sd - P.sd0) * Math.max(0, Math.abs(sd - P.sd0) - 0.02)], ['Inégalités qui se creusent', 0.5 * dI_('egalite')], ['Réformes brutales ou passées en force', P.shock], ['Mouvements sociaux en cours', 0.03 * nS],
+      ['Réseaux sociaux peu régulés', 0.08 * (0.35 - medV(s, 'reg'))], ['Ingérence étrangère en cours', I ? (I.kind === 'reseaux' || I.kind === 'colere' ? 0.08 : 0.04) * ingK(s) : 0], ['Pression du pouvoir sur la presse', 0.1 * medV(s, 'press')],
+      ['Cohésion sociale qui se délite', 0.4 * dI_('cohesion')], ['Opposition frontale', s.mode === 'opp' && s.opp ? 0.05 * ((s.opp.line ?? 0.5) - 0.5) : 0], ['Référendum d’initiative citoyenne', s.consti && s.consti.ric ? -0.02 : 0]]
+      .filter(p => Math.abs(p[1]) > 0.003).map(([label, value]) => ({ label, value }));
+  }
+  function polarTarget(s) { return clamp(0.42 + zSum(polarParts(s)), 0.05, 0.95); }
+  // une réforme qui fait beaucoup de perdants, ou passée en force, clive
+  function polarBump(s, b, to) {
+    polarInit(s); const g = grpImpact(s, b.id, to), neg = Object.values(g).filter(v => v < 0).reduce((a, v) => a - v, 0);
+    let k = Math.min(0.06, neg * 0.8) * (b.negotiate ? 0.5 : 1) + (b.force ? 0.04 : 0); s.polar.shock = clamp(s.polar.shock + k, 0, 0.25);
+  }
+  function polarTurn(s, report) {
+    polarInit(s); const P = s.polar, old = P.v; P.v = clamp(P.v + (polarTarget(s) - P.v) * 0.2, 0.05, 0.95); P.shock *= 0.8;
+    if (old < 0.6 && P.v >= 0.6) zEv(s, report, 'Le pays se fracture', 'Chaque camp se replie sur ses certitudes : les compromis deviennent impossibles au Parlement, les partis se radicalisent, la rue s’échauffe.', false, 'crise');
+    if (s.turn % 2 === 0) { P.h.push({ t: s.turn, v: round(P.v, 3) }); if (P.h.length > 40) P.h.shift(); }
+  }
+  function polarDebat(s) {
+    polarInit(s); if (s.turn - s.polar.debatT < 8) return { ok: false, error: 'Un grand débat national par mandat suffit : attendez.' }; if (s.capital < 4) return { ok: false, error: 'Capital politique insuffisant (4 requis).' };
+    s.capital -= 4; s.polar.debatT = s.turn; s.polar.v = clamp(s.polar.v - 0.05, 0.05, 0.95); s.polar.shock *= 0.5; GROUPS.forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) + 0.01; });
+    log(s, 'bonus', 'Grand débat national : réunions publiques dans tout le pays, cahiers de doléances. Les esprits s’apaisent un peu ; on attend de vous des suites.'); return { ok: true };
+  }
+  function polarIndParts(s, parts) { const d = polarV(s) - 0.42; if (Math.abs(d) < 0.02) return; parts.confiance.push(zPart('Polarisation de la société', -0.1 * d, 'polar')); parts.cohesion.push(zPart('Polarisation de la société', -0.15 * d, 'polar')); }
+  function polarMood(s, parts) {
+    const d = polarV(s) - 0.42; if (Math.abs(d) < 0.02) return; const gov = govPosition(s);
+    GROUPS.forEach(g => { const v = 0.08 * d * (similarity(g.ideo, gov) - 0.1); if (parts[g.id] && Math.abs(v) > 1e-4) parts[g.id].push(zPart(v > 0 ? 'Polarisation : votre camp fait bloc' : 'Polarisation : l’autre camp vous rejette', v, 'polar')); });
+  }
+  function polarStats(s) { polarInit(s); return { v: s.polar.v, target: polarTarget(s), parts: polarParts(s), h: s.polar.h, debatReady: s.turn - s.polar.debatT >= 8 }; }
+
+  // --------------------------------------------------------------------------- V12 · des voisins qui réagissent
+  const COPYABLE = { startups: 1, apprentissage: 1, recherche: 1, aides_entreprises: 1, droit_travail: -1, universites: 1 };
+  function nbReactTurn(s, report) {
+    if (!s.nb || s.turn % 4 !== 2) return; s.nbCopy = s.nbCopy || {}; s.nbTaxLog = s.nbTaxLog || [];
+    const my = polVal('impot_societes', s.pol.impot_societes) / 100;
+    NEIGHBORS.filter(n => n.union).forEach((n, k) => { const x = s.nb[n.id];
+      if (my < x.tax - 0.02 && zR(s, 2000 + k) < 0.5) { const old = x.tax; x.tax = Math.max(0.15, round(x.tax - 0.01, 3)); s.nbTaxLog.unshift({ turn: s.turn, name: x.name || n.name, from: old, to: x.tax }); s.nbTaxLog = s.nbTaxLog.slice(0, 8);
+        zEv(s, report, `${n.name} baisse son impôt sur les sociétés`, `Pour ne pas perdre ses entreprises face à vous, il passe à ${Math.round(x.tax * 1000) / 10} %. Votre avantage fiscal se réduit.`, false); }
+      if (my < x.tax - 0.05) { x.rel = clamp(x.rel - 0.02, 0, 1); if (zR(s, 2010 + k) < 0.3) log(s, 'info', `${n.name} dénonce votre « dumping fiscal » à Bruxelles.`); }
+    });
+    s.nbHeld = s.nbHeld || {};
+    Object.entries(COPYABLE).forEach(([pid, dir], k) => { if (!POL[pid]) return; const d = (s.pol[pid] - POL[pid].start) * dir;
+      if (d >= 0.15) { s.nbHeld[pid] = s.nbHeld[pid] ?? s.turn; } else { delete s.nbHeld[pid]; return; }
+      if (s.nbCopy[pid] || s.turn - s.nbHeld[pid] < 8 || zR(s, 2020 + k) > 0.3) return;
+      const n = NEIGHBORS.filter(x => x.union)[Math.floor(zR(s, 2030 + k) * NEIGHBORS.filter(x => x.union).length)]; if (!n) return;
+      s.nbCopy[pid] = { turn: s.turn, by: (s.nb[n.id] && s.nb[n.id].name) || n.name }; if (s.wp && s.wp.meD) s.wp.meD.influence = (s.wp.meD.influence || 0) + 0.01;
+      zEv(s, report, `${n.name} copie votre réforme`, `Il adopte à son tour « ${POL[pid].name.toLowerCase()} ». Votre modèle inspire, mais l’avantage qu’il vous donnait pour attirer les entreprises s’érode.`, true);
+    });
+  }
+  function nbCopyParts(s) { return Object.entries(s.nbCopy || {}).slice(0, 4).map(([pid, c]) => [`${c.by} a copié : ${POL[pid].name.toLowerCase()}`, -0.012]); }
+
+  // --------------------------------------------------------------------------- W1 · les nominations
+  const NOM = [
+    { id: 'bc', name: 'Gouverneur de la Banque centrale', short: 'Banque centrale', icon: 'finance', dur: 24, what: 'Supervise les banques et siège au conseil de la BCE. Indépendant, il rassure les marchés ; aux ordres, il les inquiète.' },
+    { id: 'tresor', name: 'Directeur du Trésor', short: 'Trésor', icon: 'budget', dur: 16, what: 'Prévisions, collecte de l’impôt, relations avec les marchés.' },
+    { id: 'energie', name: 'PDG de l’énergéticien public', short: 'Énergie', icon: 'energie', dur: 20, what: 'Centrales, réseau, chantiers nucléaires, prix de l’électricité.' },
+    { id: 'rail', name: 'PDG de la compagnie ferroviaire', short: 'Rail', icon: 'mobilite', dur: 20, what: 'Trains du quotidien et grandes lignes, dialogue avec les cheminots.' },
+    { id: 'media', name: 'Président de l’audiovisuel public', short: 'Audiovisuel', icon: 'tv', dur: 20, what: 'Radios et télévisions publiques. Un proche du pouvoir abîme la liberté de la presse.' },
+    { id: 'police', name: 'Directeur général de la police', short: 'Police', icon: 'police', dur: 16, what: 'Maintien de l’ordre, enquêtes, déontologie : un bon directeur limite les bavures.' },
+    { id: 'rens', name: 'Directeur du renseignement intérieur', short: 'Renseignement', icon: 'surveillance', dur: 16, what: 'Antiterrorisme, contre-espionnage, ingérences étrangères.' }
+  ];
+  const NOMM = Object.fromEntries(NOM.map(n => [n.id, n]));
+  const NOM_KIND = { fidele: 'Un fidèle', techno: 'Un haut fonctionnaire reconnu', ouverture: 'Une personnalité d’ouverture', interim: 'Un intérimaire' };
+  function nomInit(s) {
+    if (s.nom) return; s.nom = { h: {}, open: null, log: [] };
+    NOM.forEach((N, k) => { s.nom.h[N.id] = { name: zName(s, 2100 + 3 * k), kind: 'techno', comp: round(0.5 + 0.3 * zR(s, 2150 + k), 2), loyal: round(0.3 + 0.2 * zR(s, 2160 + k), 2), since: -8, until: 3 + Math.floor(zR(s, 2170 + k) * (N.dur - 3)), by: 'votre prédécesseur' }; });
+  }
+  function nomComp(s, id) { return s.nom && s.nom.h[id] ? s.nom.h[id].comp : 0.6; }
+  function nomLoyal(s, id) { return s.nom && s.nom.h[id] ? s.nom.h[id].loyal : 0.4; }
+  function nomCands(s, id) {
+    const near = activeParties(s).filter(p => p.id !== s.partyId && !(s.coalition || []).includes(p.id)).sort((a, b) => similarity(b.ideo, pty(s, s.partyId).ideo) - similarity(a.ideo, pty(s, s.partyId).ideo))[0];
+    const r = k => zR(s, 2200 + 7 * NOM.findIndex(n => n.id === id) + k);
+    return [{ kind: 'fidele', name: zName(s, 2300 + s.turn), comp: round(0.35 + 0.25 * r(1), 2), loyal: round(0.85 + 0.1 * r(2), 2), party: s.partyId },
+      { kind: 'techno', name: zName(s, 2310 + s.turn), comp: round(0.72 + 0.2 * r(3), 2), loyal: round(0.3 + 0.15 * r(4), 2) },
+      { kind: 'ouverture', name: zName(s, 2320 + s.turn), comp: round(0.55 + 0.25 * r(5), 2), loyal: round(0.45 + 0.1 * r(6), 2), party: near ? near.id : null }];
+  }
+  function nomTurn(s, report) {
+    nomInit(s); const S_ = s.nom;
+    if (S_.open && s.turn >= S_.open.until) nomPick(s, -1);
+    if (!S_.open) { const N = NOM.find(n => s.turn >= S_.h[n.id].until); if (N) { S_.open = { id: N.id, cands: nomCands(s, N.id), until: s.turn + 2, why: S_.h[N.id].fired ? 'limogé' : 'fin de mandat' };
+      if (!s.forecast) log(s, 'info', `${N.name} : le mandat de ${S_.h[N.id].name} s’achève. À vous de nommer son successeur.`); } }
+  }
+  function nomPick(s, i) {
+    nomInit(s); const S_ = s.nom, O = S_.open; if (!O) return { ok: false }; const N = NOMM[O.id];
+    const c = i >= 0 ? O.cands[i] : { kind: 'interim', name: zName(s, 2400 + s.turn), comp: 0.62, loyal: 0.4 }; if (!c) return { ok: false };
+    S_.h[O.id] = { ...c, since: s.turn, until: s.turn + N.dur, by: s.mode === 'opp' ? pty(s, s.partyId).short : 'vous' }; S_.open = null;
+    let t = `${c.name} est nommé${c.kind === 'fidele' ? ', un proche du pouvoir' : c.kind === 'techno' ? ', un haut fonctionnaire respecté' : c.kind === 'ouverture' ? ', venu d’un autre bord' : ' par intérim'} : ${N.name.toLowerCase()}.`;
+    if (c.kind === 'fidele' && ['bc', 'media', 'police', 'rens'].includes(O.id)) { s.ind.confiance = clamp(s.ind.confiance - 0.01, 0.01, 0.99); t += ' L’opposition dénonce une nomination de copinage.'; if (O.id === 'bc') s.ratePremiums.push({ value: 0.002, turns: 8 }); }
+    if (c.kind === 'ouverture') { s.ind.cohesion = clamp(s.ind.cohesion + 0.005, 0.01, 0.99); s.loyalty = clamp((s.loyalty ?? 0.7) - 0.02, 0, 1); t += ' Votre parti grince, le pays apprécie le geste.'; }
+    if (c.kind === 'techno' && O.id === 'bc') s.ratePremiums.push({ value: -0.001, turns: 8 });
+    if (!s.forecast) { log(s, 'info', t); S_.log.unshift({ turn: s.turn, text: t }); S_.log = S_.log.slice(0, 10); }
+    return { ok: true };
+  }
+  function nomFire(s, id) {
+    nomInit(s); const H = s.nom.h[id], N = NOMM[id]; if (!H || s.nom.open) return { ok: false, error: 'Une nomination est déjà en cours.' }; if (s.capital < 4) return { ok: false, error: 'Capital politique insuffisant (4 requis).' };
+    s.capital -= 4; H.until = s.turn; H.fired = true;
+    if (H.loyal < 0.5) { s.ind.confiance = clamp(s.ind.confiance - 0.015, 0.01, 0.99); if (id === 'bc') s.ratePremiums.push({ value: 0.004, turns: 8 }); log(s, 'crise', `Vous limogez ${H.name} (${N.name.toLowerCase()}) : tollé dans la presse et chez les experts, qui y voient une mise au pas.`); }
+    else log(s, 'info', `Vous remplacez ${H.name} (${N.name.toLowerCase()}).`);
+    s.nom.open = { id, cands: nomCands(s, id), until: s.turn + 2, why: 'limogé' }; return { ok: true };
+  }
+  function nomIndParts(s, parts) {
+    if (!s.nom) return; const c = id => nomComp(s, id) - 0.6, l = id => nomLoyal(s, id);
+    const add = (k, lab, v) => { if (parts[k] && Math.abs(v) > 2e-4) parts[k].push(zPart(lab, v, 'nom')); };
+    add('finance', 'Gouverneur de la Banque centrale', 0.04 * c('bc') - 0.02 * Math.max(0, l('bc') - 0.6));
+    add('energie', 'PDG de l’énergéticien public', 0.03 * c('energie')); add('mobilite', 'PDG de la compagnie ferroviaire', 0.03 * c('rail'));
+    add('securite', 'Directeur général de la police', 0.02 * c('police')); add('confiance', 'Indépendance des grandes nominations', -0.02 * (['bc', 'media', 'police', 'rens'].reduce((a, id) => a + l(id), 0) / 4 - 0.45));
+  }
+  function nomStats(s) { nomInit(s); return { list: NOM.map(N => ({ ...N, h: s.nom.h[N.id] })), open: s.nom.open ? { ...s.nom.open, N: NOMM[s.nom.open.id] } : null, log: s.nom.log }; }
+
+  // --------------------------------------------------------------------------- X10 · médias publics et liberté de la presse
+  const FREE0 = { france: 76, allemagne: 83, italie: 69, espagne: 75 };
+  function medInit(s) { if (s.med) return; const f = FREE0[(CUR || COUNTRY.france).id] ?? 75; s.med = { budget: 0, reg: 0.35, press: 0, free: f, free0: f, h: [] }; }
+  function medV(s, k) { return s.med ? s.med[k] : (k === 'reg' ? 0.35 : 0); }
+  function medParts(s) {
+    medInit(s); const M_ = s.med;
+    return [['Pression du pouvoir sur les rédactions', -25 * M_.press], ['Président de l’audiovisuel public', -14 * (nomLoyal(s, 'media') - 0.45)], ['Régulation excessive des contenus', -12 * Math.max(0, M_.reg - 0.65)],
+      ['Moyens de l’audiovisuel public', 6 * M_.budget], ['Indépendance du parquet', s.consti && s.consti.parquet ? 2 : 0]].filter(p => Math.abs(p[1]) > 0.1).map(([label, value]) => ({ label, value }));
+  }
+  function medTarget(s) { return clamp(s.med.free0 + zSum(medParts(s)), 20, 98); }
+  function medSet(s, f, v) { medInit(s); if (f === 'budget') s.med.budget = clamp(+v, -0.3, 0.3); else if (f === 'reg' || f === 'press') s.med[f] = clamp(+v, 0, 1); else return { ok: false }; return { ok: true }; }
+  function medMoney(s) { return s.med ? 4 * s.med.budget * zsc(s) : 0; }
+  function medTurn(s, report) {
+    medInit(s); const M_ = s.med, old = M_.free; M_.free = clamp(M_.free + (medTarget(s) - M_.free) * 0.15, 20, 98);
+    if (s.turn % 4 === 1) { if (M_.free < 65 && s.rel) { s.rel.union = clamp(s.rel.union - 0.03, 0, 1); zEv(s, report, 'Bruxelles s’inquiète pour la presse', `Le rapport annuel sur l’État de droit vous classe ${Math.round(M_.free)}e sur 100 pour la liberté de la presse. Vos partenaires européens s’en émeuvent.`, false); }
+      if (M_.reg > 0.6 && s.wp) wpRel(s, 'usa', -0.01); }
+    if (M_.press > 0.25 && zR(s, 2500) < 0.04 * M_.press * (M_.free / 70) * 4) { s.capital = Math.max(0, s.capital - 5); s.ind.confiance = clamp(s.ind.confiance - 0.03, 0.01, 0.99); M_.press = Math.max(0, M_.press - 0.3);
+      zEv(s, report, 'Révélations : le pouvoir fait pression sur les rédactions', 'Des journalistes publient les SMS d’un conseiller exigeant le retrait d’une enquête. Scandale : vous devez relâcher la pression.', false, 'crise'); }
+    if (s.turn % 2 === 0) { M_.h.push({ t: s.turn, v: Math.round(M_.free) }); if (M_.h.length > 40) M_.h.shift(); }
+  }
+  function medIndParts(s, parts) {
+    if (!s.med) return; const M_ = s.med, d = M_.free - M_.free0, add = (k, l, v) => { if (parts[k] && Math.abs(v) > 2e-4) parts[k].push(zPart(l, v, 'medias')); };
+    add('libertes', 'Liberté de la presse', 0.004 * d); add('confiance', 'Liberté de la presse', 0.002 * d); add('confiance', 'Pression sur les rédactions', -0.02 * M_.press);
+    add('cohesion', 'Lutte contre la désinformation en ligne', 0.04 * (M_.reg - 0.35)); add('tech', 'Contraintes sur les plateformes', -0.025 * Math.max(0, M_.reg - 0.5)); add('education', 'Audiovisuel public (culture, information)', 0.02 * M_.budget);
+  }
+  function medMood(s, parts) {
+    if (!s.med) return; const M_ = s.med, add = (g, l, v) => { if (parts[g] && Math.abs(v) > 1e-4) parts[g].push(zPart(l, v, 'medias')); };
+    GROUPS.forEach(g => add(g.id, 'Couverture médiatique complaisante', 0.025 * M_.press));
+    add('progressistes', 'Pressions sur la presse', -0.07 * M_.press); add('jeunes', 'Pressions sur la presse', -0.03 * M_.press);
+    add('retraites', 'Audiovisuel public', 0.03 * M_.budget); add('entrepreneurs', 'Audiovisuel public', -0.02 * M_.budget);
+    add('progressistes', 'Régulation des réseaux sociaux', 0.03 * (M_.reg - 0.35)); add('conservateurs', 'Régulation des réseaux sociaux (« censure »)', -0.025 * (M_.reg - 0.35)); add('jeunes', 'Régulation des réseaux sociaux', -0.02 * (M_.reg - 0.35));
+  }
+  function medStats(s) { medInit(s); return { ...s.med, target: medTarget(s), parts: medParts(s), money: medMoney(s), head: s.nom ? s.nom.h.media : null }; }
+
+  // --------------------------------------------------------------------------- X1 · les contrats d'État à État
+  const CTR = [
+    { id: 'chasseurs', what: 'des avions de combat', fil: 'defense', ind: 'aeronautique', val: [8, 16], jobs: [6, 12], clients: ['inde', 'golfe', 'asie'], rivals: ['les États-Unis', 'la Suède', 'la Corée du Sud'] },
+    { id: 'nucleaire', what: 'deux réacteurs nucléaires', fil: 'industrie', ind: 'industrie', val: [15, 30], jobs: [8, 15], clients: ['golfe', 'inde', 'asie', 'afrique'], rivals: ['la Corée du Sud', 'la Russie', 'la Chine'] },
+    { id: 'tgv', what: 'une ligne à grande vitesse', fil: 'industrie', ind: 'industrie', val: [5, 12], jobs: [3, 6], clients: ['golfe', 'latam', 'asie'], rivals: ['la Chine', 'le Japon', 'l’Allemagne'] },
+    { id: 'sousmarins', what: 'des sous-marins', fil: 'defense', ind: 'industrie', val: [10, 30], jobs: [5, 10], clients: ['inde', 'asie', 'latam'], rivals: ['l’Allemagne', 'les États-Unis', 'la Corée du Sud'] },
+    { id: 'satellites', what: 'une constellation de satellites', fil: 'spatial', ind: 'aeronautique', val: [2, 5], jobs: [1, 3], clients: ['golfe', 'afrique', 'inde'], rivals: ['les États-Unis', 'la Chine'] },
+    { id: 'ble', what: 'du blé et des semences sur cinq ans', fil: 'agriculture', ind: 'agriculture', val: [3, 6], jobs: [2, 4], clients: ['afrique', 'golfe', 'chine'], rivals: ['la Russie', 'l’Ukraine', 'les États-Unis'] },
+    { id: 'hopitaux', what: 'des hôpitaux clés en main et des vaccins', fil: 'pharma', ind: 'medicaments', val: [2, 5], jobs: [1, 3], clients: ['afrique', 'latam', 'golfe'], rivals: ['la Chine', 'l’Inde', 'les États-Unis'] },
+    { id: 'metro', what: 'un métro automatique', fil: 'industrie', ind: 'industrie', val: [3, 8], jobs: [2, 4], clients: ['inde', 'latam', 'afrique', 'golfe'], rivals: ['la Chine', 'le Japon', 'l’Espagne'] }
+  ];
+  const aRival = r => r.startsWith('les ') ? 'aux ' + r.slice(4) : r.startsWith('le ') ? 'au ' + r.slice(3) : 'à ' + r;
+  const CTR_CL = { inde: 'l’Inde', golfe: 'les Émirats arabes unis', asie: 'le Japon', afrique: 'l’Égypte', latam: 'le Brésil', chine: 'la Chine' };
+  const zCap = t => t.charAt(0).toUpperCase() + t.slice(1), zDe = t => t.startsWith('les ') ? 'des ' + t.slice(4) : t.startsWith('le ') ? 'du ' + t.slice(3) : 'de ' + t;
+  const CTR_HR = { golfe: 1, chine: 1, russie: 1, afrique: 0.5 };
+  const CTR_RIVAL_POW = { 'les États-Unis': 'usa', 'la Chine': 'chine', 'la Russie': 'russie' };
+  function ctrInit(s) { if (!s.ctr) s.ctr = { offer: null, later: [], log: [], won: 0, lost: 0 }; }
+  function ctrOdds(s, O) {
+    O = O || (s.ctr && s.ctr.offer); if (!O) return null; const T = CTR.find(c => c.id === O.tpl), st = O.set, rel = s.wp ? wpRelOf(s, O.client) : 0.5;
+    const parts = [['Relations avec le client', 0.5 * (rel - 0.5)], ['Qualité de votre industrie', 0.5 * ((s.ind[T.ind] ?? 0.5) - 0.5)], [`Face ${aRival(O.rival)}`, -0.08],
+      ['Prix proposé', -0.7 * st.prix], ['Transfert de technologie', 0.25 * st.transfert], ['Production sur place', 0.2 * st.local], ['Conditions sur les droits humains', -0.25 * st.cond * O.hr],
+      ['Visite du chef de l’État', st.visite ? 0.1 : 0], ['Renseignement économique', 0.1 * (rensCap(s) - 0.45)]].filter(p => Math.abs(p[1]) > 0.002).map(([label, value]) => ({ label, value }));
+    return { p: clamp(0.45 + zSum(parts), 0.03, 0.95), parts };
+  }
+  function ctrGains(s, O) { const k = (1 + O.set.prix) * O.val, loc = 1 - 0.5 * O.set.local; return { val: k, jobs: O.jobs * loc, state: 0.04 * k }; }
+  function ctrGen(s, report) {
+    ctrInit(s); const C = s.ctr; if (C.offer || s.turn < 2 || zR(s, 2600) > 0.2) return;
+    const T = CTR[Math.floor(zR(s, 2601) * CTR.length)], cl = T.clients.filter(id => WPAM[id] && (!s.wp || wpRelOf(s, id) >= 0.3)); if (!cl.length) return;
+    const client = cl[Math.floor(zR(s, 2602) * cl.length)], r = zR(s, 2603);
+    C.offer = { tpl: T.id, what: T.what, fil: T.fil, client, clientName: CTR_CL[client] || WPAM[client].name, val: Math.round(T.val[0] + r * (T.val[1] - T.val[0])), jobs: Math.round(T.jobs[0] + r * (T.jobs[1] - T.jobs[0])), rival: T.rivals[Math.floor(zR(s, 2604) * T.rivals.length)], hr: CTR_HR[client] || 0, until: s.turn + 2, sent: false, set: { prix: 0, transfert: 0, local: 0, cond: 0, visite: 0 } };
+    if (!s.forecast) log(s, 'info', `Appel d’offres : ${zCap(C.offer.clientName)} veut acheter ${T.what} (${C.offer.val} Md€). ${C.offer.rival[0].toUpperCase() + C.offer.rival.slice(1)} est sur les rangs.`);
+  }
+  function ctrSet(s, f, v) { ctrInit(s); const O = s.ctr.offer; if (!O || O.sent) return { ok: false }; if (f === 'prix') O.set.prix = clamp(+v, -0.3, 0.2); else if (['transfert', 'local', 'cond'].includes(f)) O.set[f] = clamp(+v, 0, 1); else if (f === 'visite') O.set.visite = +v ? 1 : 0; else return { ok: false }; return { ok: true }; }
+  function ctrSend(s) {
+    ctrInit(s); const O = s.ctr.offer; if (!O || O.sent) return { ok: false };
+    if (O.set.visite) { if (s.capital < 3) return { ok: false, error: 'La visite d’État coûte 3 de capital politique.' }; s.capital -= 3; }
+    O.sent = true; return { ok: true };
+  }
+  function ctrDrop(s) { ctrInit(s); if (!s.ctr.offer) return { ok: false }; log(s, 'info', `Vous ne répondez pas à l’appel d’offres ${zDe(s.ctr.offer.clientName)}.`); s.ctr.offer = null; return { ok: true }; }
+  function ctrTurn(s, report) {
+    ctrInit(s); const C = s.ctr, O = C.offer;
+    C.later.filter(L => L.at === s.turn).forEach(L => { if (s.fil) s.fil.size[L.fil] = clamp((s.fil.size[L.fil] || 1) * (1 - 0.04 * L.k), 0.4, 12); tfxAdd(s, `${zCap(L.client)} produit désormais lui-même`, { fx: { exportations: -0.003 * L.k } }, 12);
+      zEv(s, report, `${zCap(L.client)} n’a plus besoin de vous`, `Grâce à la technologie transférée il y a trois ans, il fabrique lui-même et concurrence votre industrie à l’export.`, false); });
+    C.later = C.later.filter(L => L.at > s.turn);
+    if (O && O.sent) {
+      const P = ctrOdds(s, O), win = zR(s, 2610) < P.p, G = ctrGains(s, O), T = CTR.find(c => c.id === O.tpl); C.offer = null;
+      if (win) { C.won++;
+        if (s.fil) s.fil.size[O.fil] = clamp((s.fil.size[O.fil] || 1) * (1 + 0.02 * G.val / 10 * (1 - 0.5 * O.set.local)), 0.4, 12);
+        tfxAdd(s, `Contrat : ${O.what} pour ${O.clientName}`, { fx: { exportations: 0.004 * G.val / 10, [T.ind]: 0.006 * G.val / 10, emploi: 0.002 * G.jobs / 5 }, money: -G.state }, 12);
+        if (s.wp) { wpRel(s, O.client, 0.05); const rp = CTR_RIVAL_POW[O.rival]; if (rp) wpTrust(s, rp, -0.03); }
+        if (O.set.transfert > 0.2) C.later.push({ at: s.turn + 12, fil: O.fil, k: O.set.transfert, client: O.clientName });
+        const rg = REGIONS[Math.floor(zR(s, 2611) * REGIONS.length)];
+        let t = `Vous remportez le contrat : ${O.what} pour ${O.clientName}, ${Math.round(G.val)} Md€. Environ ${Math.round(G.jobs * 1000).toLocaleString('fr-FR')} emplois pendant des années, notamment en ${rg ? rg.name : 'région'}.`;
+        if (O.hr && O.set.cond < 0.5) { s.moodTemp.progressistes = (s.moodTemp.progressistes || 0) - 0.02 * O.hr; s.moodTemp.ecologistes = (s.moodTemp.ecologistes || 0) - 0.01 * O.hr; if (s.rel) s.rel.union = clamp(s.rel.union - 0.01, 0, 1); t += ' Les ONG dénoncent un contrat signé sans un mot sur les droits humains.'; }
+        else if (O.hr) { s.moodTemp.progressistes = (s.moodTemp.progressistes || 0) + 0.01; t += ' Les conditions sur les droits humains sont saluées.'; }
+        zEv(s, report, 'Contrat remporté', t, true);
+      } else { C.lost++; zEv(s, report, 'Contrat perdu', `${zCap(O.clientName)} choisit ${O.rival} pour ${O.what}.${O.set.prix > 0.05 ? ' Votre offre était trop chère.' : O.set.cond * O.hr > 0.5 ? ' Vos conditions sur les droits humains ont pesé.' : ''}`, false); }
+      C.log.unshift({ turn: s.turn, text: `${O.what} · ${O.clientName} : ${win ? 'gagné' : 'perdu face ' + aRival(O.rival)}`, win }); C.log = C.log.slice(0, 8);
+    } else if (O && s.turn >= O.until) { log(s, 'info', `Sans offre de votre part, ${O.clientName} achète ${O.what} ${aRival(O.rival)}.`); C.offer = null; }
+    ctrGen(s, report);
+  }
+  function ctrStats(s) { ctrInit(s); const O = s.ctr.offer; return { ...s.ctr, offer: O ? { ...O, faceA: 'face ' + aRival(O.rival), odds: ctrOdds(s, O), gains: ctrGains(s, O), rel: s.wp ? wpRelOf(s, O.client) : 0.5 } : null }; }
+
+  // --------------------------------------------------------------------------- X2 · l'ONU
+  const UN_W = { usa: 1, union: 27, ru: 1, russie: 1, chine: 1, inde: 1, golfe: 12, afrique: 54, latam: 33, asie: 2 };
+  const UN_NAME = { usa: 'États-Unis', union: 'vos partenaires européens', ru: 'Royaume-Uni', russie: 'Russie', chine: 'Chine', inde: 'Inde', golfe: 'Golfe', afrique: 'Afrique', latam: 'Amérique latine', asie: 'Japon et Corée' };
+  const UNR = [
+    { id: 'ukraine', cs: true, name: 'Exiger le retrait des troupes russes d’Ukraine', text: 'Un projet de résolution condamne l’agression et exige un retrait immédiat.', pos: { usa: 1, union: 1, ru: 1, asie: 1, russie: -1, chine: 0, inde: 0, golfe: 0, afrique: 0, latam: 0 }, grp: { conservateurs: 0.01, progressistes: 0.01 } },
+    { id: 'cessez', cs: true, name: 'Un cessez-le-feu humanitaire au Proche-Orient', text: 'Arrêt des combats, accès de l’aide humanitaire, libération des otages.', pos: { usa: -1, union: 0, ru: 0, asie: 0, russie: 1, chine: 1, inde: 0, golfe: 1, afrique: 1, latam: 1 }, grp: { progressistes: 0.02, jeunes: 0.015, conservateurs: -0.01 } },
+    { id: 'ecocide', name: 'Reconnaître l’écocide comme crime international', text: 'Les destructions massives de l’environnement jugées comme des crimes.', pos: { usa: -1, union: 1, ru: 0, asie: 0, russie: -1, chine: -1, inde: -1, golfe: -1, afrique: 1, latam: 1 }, grp: { ecologistes: 0.02, entrepreneurs: -0.01, ruraux: -0.005 } },
+    { id: 'xinjiang', name: 'Condamner la répression au Xinjiang', text: 'Une résolution sur les camps d’internement et le travail forcé.', pos: { usa: 1, union: 1, ru: 1, asie: 1, russie: -1, chine: -1, inde: 0, golfe: -1, afrique: -1, latam: 0 }, grp: { progressistes: 0.015, conservateurs: 0.005 } },
+    { id: 'cs_reforme', name: 'Élargir le Conseil de sécurité', text: 'Des sièges permanents pour l’Inde, le Brésil et l’Afrique.', pos: { usa: 0, union: 0, ru: 1, asie: 0, russie: 0, chine: -1, inde: 1, golfe: 0, afrique: 1, latam: 1 }, grp: {} },
+    { id: 'armes_auto', name: 'Interdire les armes autonomes', text: 'Pas de robots tueurs sans contrôle humain.', pos: { usa: -1, union: 1, ru: -1, asie: 0, russie: -1, chine: 0, inde: -1, golfe: 0, afrique: 1, latam: 1 }, grp: { progressistes: 0.015, ecologistes: 0.01 } },
+    { id: 'milliardaires', name: 'Un impôt mondial sur les milliardaires', text: '2 % par an sur les plus grandes fortunes de la planète.', pos: { usa: -1, union: 0, ru: -1, asie: 0, russie: 0, chine: 0, inde: 0, golfe: -1, afrique: 1, latam: 1 }, grp: { ouvriers: 0.015, precaires: 0.015, entrepreneurs: -0.02 } },
+    { id: 'nucleaire_mil', cs: true, name: 'Sanctionner un programme nucléaire militaire', text: 'Embargo et gel des avoirs contre un régime qui enrichit de l’uranium.', pos: { usa: 1, union: 1, ru: 1, asie: 1, russie: -1, chine: -1, inde: 0, golfe: 1, afrique: 0, latam: 0 }, grp: { conservateurs: 0.01 } },
+    { id: 'migrations', name: 'Un pacte mondial pour des migrations sûres', text: 'Coopération pour des voies légales et le retour des déboutés.', pos: { usa: -1, union: 0, ru: 0, asie: 0, russie: 0, chine: 0, inde: 1, golfe: 0, afrique: 1, latam: 1 }, grp: { progressistes: 0.015, conservateurs: -0.02, ruraux: -0.005 } }
+  ];
+  function unInit(s) { if (!s.un) s.un = { open: null, next: 3, done: [], log: [], line: [] }; }
+  const unVeto = s => (CUR || COUNTRY.france).id === 'france';
+  function unTurn(s, report) {
+    unInit(s); const U = s.un;
+    if (U.open && s.turn >= U.open.until) unVote(s, U.open.v || 'abst', true);
+    if (!U.open && s.turn >= U.next) { const left = UNR.filter(r => !U.done.includes(r.id)); if (!left.length) U.done = [];
+      const pool = left.length ? left : UNR, R = pool[Math.floor(zR(s, 2700) * pool.length)]; U.open = { id: R.id, until: s.turn + 1, v: null }; U.next = s.turn + 3 + Math.floor(zR(s, 2701) * 2); }
+  }
+  // la position de chacun, et ce que votre vote ferait
+  function unPreview(s, v) {
+    unInit(s); const O = s.un.open; if (!O) return null; const R = UNR.find(r => r.id === O.id), x = v === 'pour' ? 1 : v === 'contre' || v === 'veto' ? -1 : 0, me = (CUR || COUNTRY.france).id;
+    const rel = Object.entries(R.pos).filter(([a]) => a !== 'union').map(([a, p]) => ({ a, name: UN_NAME[a], d: (v === 'veto' ? 2 : 1) * 0.025 * x * p })).filter(r => Math.abs(r.d) > 0.001);
+    let yes = 0, no = 0; Object.entries(R.pos).forEach(([a, p]) => { if (a === 'union') { const u = UN_W.union - 1; if (p > 0) yes += u; else if (p < 0) no += u; } else { if (p > 0) yes += UN_W[a]; else if (p < 0) no += UN_W[a]; } });
+    if (x > 0) yes += 1; else if (x < 0) no += 1;
+    const p5veto = R.cs && ['usa', 'chine', 'russie', 'ru'].some(a => R.pos[a] < 0);
+    const passes = v === 'veto' ? false : R.cs ? (!p5veto && yes > no) : yes > no;
+    return { R, rel, union: x * R.pos.union * 0.03 - (R.pos.union === 1 && x < 0 ? 0.03 : 0), yes, no, passes, p5veto, grp: Object.fromEntries(Object.entries(R.grp).map(([g, w]) => [g, w * x])) };
+  }
+  function unVote(s, v, auto) {
+    unInit(s); const U = s.un, O = U.open; if (!O) return { ok: false }; if (v === 'veto' && !(UNR.find(r => r.id === O.id).cs && unVeto(s))) return { ok: false, error: 'Pas de droit de veto ici.' };
+    const P = unPreview(s, v); U.open = null; U.done.push(O.id);
+    P.rel.forEach(r => { if (s.wp && WPAM[r.a]) wpRel(s, r.a, r.d); });
+    if (s.rel) s.rel.union = clamp(s.rel.union + P.union, 0, 1);
+    Object.entries(P.grp).forEach(([g, w]) => { s.moodTemp[g] = (s.moodTemp[g] || 0) + w; });
+    if (s.wp && s.wp.meD) s.wp.meD.influence = (s.wp.meD.influence || 0) + (v === 'veto' ? 0.008 : (v === 'pour') === P.passes ? 0.004 : -0.002);
+    const lab = { pour: 'pour', contre: 'contre', abst: 'abstention', veto: 'veto' }[v];
+    const t = `ONU, « ${P.R.name} » : vous votez ${lab}${auto ? ' (faute de consigne)' : ''}. La résolution est ${P.passes ? 'adoptée' : P.p5veto || v === 'veto' ? 'bloquée par un veto' : 'rejetée'} (${P.yes} pour, ${P.no} contre).`;
+    if (!s.forecast) { log(s, 'info', t); U.log.unshift({ turn: s.turn, text: t }); U.log = U.log.slice(0, 8); }
+    return { ok: true };
+  }
+  function unSet(s, v) { unInit(s); if (!s.un.open) return { ok: false }; s.un.open.v = v; return { ok: true }; }
+  function unStats(s) { unInit(s); const O = s.un.open; return { open: O ? { ...O, R: UNR.find(r => r.id === O.id), prev: ['pour', 'abst', 'contre', 'veto'].map(v => ({ v, P: unPreview(s, v) })) } : null, veto: unVeto(s), log: s.un.log, next: s.un.next }; }
+
+  // --------------------------------------------------------------------------- X5 · le renseignement
+  function rensInit(s) { if (!s.rens) s.rens = { budget: 0, bEff: 0, tech: 0.3, ctrl: 0.5, note: null, opT: -1, last: null, log: [] }; }
+  function rensCap(s) { if (!s.rens) return 0.45; const R_ = s.rens; return clamp(0.35 + 0.2 * R_.bEff + 0.2 * R_.tech - 0.08 * R_.ctrl + 0.25 * (nomComp(s, 'rens') - 0.6), 0.1, 0.95); }
+  function rensSet(s, f, v) { rensInit(s); if (f === 'budget') s.rens.budget = clamp(+v, 0, 1.5); else if (f === 'tech' || f === 'ctrl') s.rens[f] = clamp(+v, 0, 1); else return { ok: false }; return { ok: true }; }
+  function rensMoney(s) { return s.rens ? s.rens.budget * zsc(s) : 0; }
+  function rensExpo(s, base) { const R_ = s.rens; return clamp((base + 0.15 * R_.tech) * (1 - 0.6 * R_.ctrl) * (0.4 + medV(s, 'free') / 100) * (s.consti && s.consti.parquet ? 1.2 : 1), 0, 0.6); }
+  const RENS_OPS = {
+    reseau: { name: 'Démanteler un réseau terroriste', cost: 2, expo: 0.02 },
+    contre: { name: 'Contre-espionnage', cost: 1, expo: 0.02 },
+    surv: { name: 'Surveiller les mouvements radicaux', cost: 1, expo: 0.08 }
+  };
+  function rensOp(s, id) {
+    rensInit(s); const R_ = s.rens, O = RENS_OPS[id]; if (!O) return { ok: false }; if (R_.opT === s.turn) return { ok: false, error: 'Une opération par trimestre.' }; if (s.capital < O.cost) return { ok: false, error: `Capital politique insuffisant (${O.cost} requis).` };
+    s.capital -= O.cost; R_.opT = s.turn; const cap = rensCap(s), ok = zR(s, 2800) < cap; let t;
+    const mod = (rid, v, label) => (s.riskMod = s.riskMod || []).push({ id: rid, v, until: s.turn + 8, label });
+    if (id === 'reseau') { if (ok) { mod('attentat', -0.2, 'Réseau démantelé par le renseignement'); t = 'Coup de filet antiterroriste : une cellule est démantelée, des armes saisies. Un projet d’attentat est déjoué.'; } else t = 'L’opération antiterroriste ne donne rien : les suspects s’étaient évanouis.'; }
+    if (id === 'contre') { mod('cyber', -0.1, 'Contre-espionnage'); const I = s.ing && s.ing.cur; if (I && !I.det && zR(s, 2801) < 0.4 + 0.5 * cap) { I.det = true; t = `Le contre-espionnage met au jour une opération d’ingérence ${WPAM[I.who] ? ingDe(I.who) : 'd’une puissance étrangère'}.`; } else t = 'Le contre-espionnage renforce la protection des administrations. Rien d’anormal détecté.'; }
+    if (id === 'surv') { mod('emeutes', -0.15, 'Surveillance des groupes radicaux'); t = 'Les services surveillent les groupes radicaux : les risques de violences reculent.'; }
+    if (zR(s, 2802) < rensExpo(s, O.expo)) { s.capital = Math.max(0, s.capital - 4); s.ind.libertes = clamp(s.ind.libertes - 0.03, 0.01, 0.99); s.ind.confiance = clamp(s.ind.confiance - 0.02, 0.01, 0.99); s.moodTemp.progressistes = (s.moodTemp.progressistes || 0) - 0.04; polarInit(s); s.polar.v = clamp(s.polar.v + 0.03, 0.05, 0.95);
+      t += ` Mais la presse révèle l’opération : ${id === 'surv' ? 'des militants syndicaux et écologistes étaient écoutés' : 'des écoutes sans contrôle d’un juge'}. Scandale.`; log(s, 'crise', t); }
+    else log(s, ok || id !== 'reseau' ? 'bonus' : 'info', t);
+    R_.last = { turn: s.turn, id, text: t }; R_.log.unshift({ turn: s.turn, text: t }); R_.log = R_.log.slice(0, 8); return { ok: true };
+  }
+  // la note du trimestre : la menace principale, avec une fiabilité qui dépend des moyens
+  function rensTurn(s) {
+    rensInit(s); const R_ = s.rens; R_.bEff += (R_.budget - R_.bEff) * 0.15; const cap = rensCap(s);
+    const th = [];
+    risksAll(s).filter(r => ['attentat', 'cyber', 'emeutes'].includes(r.id)).forEach(r => th.push({ kind: r.id, w: r.risk, text: r.id === 'attentat' ? 'Des individus radicalisés préparent peut-être une action violente.' : r.id === 'cyber' ? 'Des groupes de pirates sondent les hôpitaux et les réseaux électriques.' : 'Des appels à l’émeute circulent dans plusieurs quartiers.' }));
+    if (s.ing && s.ing.cur && !s.ing.cur.det) th.push({ kind: 'ing', w: 0.5, text: 'Des comptes coordonnés depuis l’étranger amplifient certains débats.' });
+    movementStats(s).filter(m => !m.strike && m.tension > 0.45).forEach(m => th.push({ kind: 'mvt', w: m.tension * 0.7, text: `${m.name} : la base se radicalise, une grève dure se prépare.` }));
+    th.sort((a, b) => b.w - a.w); const real = th[0], fake = zR(s, 2810) > 0.5 + 0.5 * cap;
+    R_.note = real ? (fake ? { kind: 'faux', text: 'Une piste jugée sérieuse : un groupuscule préparerait des sabotages.', rel: cap, fake: true } : { kind: real.kind, text: real.text, rel: cap, w: real.w }) : null;
+    if (R_.note && R_.note.kind === 'ing' && zR(s, 2811) < 0.3 * cap && s.ing.cur) s.ing.cur.det = true;
+  }
+  function rensIndParts(s, parts) {
+    if (!s.rens) return; const R_ = s.rens, c = rensCap(s) - 0.45, add = (k, l, v) => { if (parts[k] && Math.abs(v) > 2e-4) parts[k].push(zPart(l, v, 'rens')); };
+    add('securite', 'Capacités du renseignement', 0.04 * c); add('libertes', 'Techniques de renseignement intrusives', -0.05 * (R_.tech - 0.3)); add('libertes', 'Contrôle parlementaire des services', 0.02 * (R_.ctrl - 0.5));
+  }
+  function rensMood(s, parts) {
+    if (!s.rens) return; const d = s.rens.tech - 0.3, add = (g, l, v) => { if (parts[g] && Math.abs(v) > 1e-4) parts[g].push(zPart(l, v, 'rens')); };
+    add('progressistes', 'Surveillance de masse', -0.05 * d); add('jeunes', 'Surveillance de masse', -0.02 * d); add('conservateurs', 'Renseignement renforcé', 0.03 * d);
+  }
+  function rensStats(s) { rensInit(s); return { ...s.rens, cap: rensCap(s), ops: RENS_OPS, opDone: s.rens.opT === s.turn, money: rensMoney(s), expo: Object.fromEntries(Object.keys(RENS_OPS).map(k => [k, rensExpo(s, RENS_OPS[k].expo)])), head: s.nom ? s.nom.h.rens : null }; }
+
+  // --------------------------------------------------------------------------- X6 · les ingérences étrangères
+  const ING_LA = { russie: 'la Russie', chine: 'la Chine' }, ingLa = id => ING_LA[id] || WPAM[id].name, ingDe = id => { const x = ingLa(id); return x.startsWith('la ') ? 'de ' + x : x.startsWith('le ') ? 'du ' + x.slice(3) : 'de ' + x; };
+  const ING_KIND = { reseaux: 'Des milliers de faux comptes amplifient les sujets qui divisent', parti: 'Un parti reçoit des financements et un soutien médiatique venus de l’étranger', fuite: 'Des messages internes de votre gouvernement, piratés, sont publiés', colere: 'Des comptes coordonnés attisent une colère sociale' };
+  function ingInit(s) { if (!s.ing) s.ing = { cur: null, deter: 0, log: [], cd: 0 }; }
+  function ingLive(s) { return s.ing && s.ing.cur && !s.ing.cur.ended ? s.ing.cur : null; }
+  function ingK(s) { return clamp(1.3 - 0.6 * medV(s, 'reg') - 0.4 * medV(s, 'budget'), 0.4, 1.5) * (s.ing && s.ing.cur && s.ing.cur.half ? 0.5 : 1); }
+  function ingTarget(s) { const gov = govPosition(s); return activeParties(s).filter(p => p.id !== s.partyId && !(s.coalition || []).includes(p.id)).sort((a, b) => (b.ideo.social - gov.social) ** 2 + (b.ideo.econ - gov.econ) ** 2 - (a.ideo.social - gov.social) ** 2 - (a.ideo.econ - gov.econ) ** 2)[0]; }
+  function ingTurn(s, report) {
+    ingInit(s); const G = s.ing; G.deter *= 0.97; const I = G.cur;
+    if (!I && s.turn >= G.cd && s.turn >= 3) {
+      const soon = s.electionTurn - s.turn <= 4 ? 0.06 : 0, hostile = s.wp ? Math.max(0, 0.4 - wpRelOf(s, 'russie')) * 0.1 : 0.02;
+      const p = clamp(0.015 + soon + 0.05 * (polarV(s) - 0.42) + 0.04 * (0.35 - medV(s, 'reg')) + hostile - 0.04 * G.deter, 0.005, 0.2);
+      if (zR(s, 2900) < p) { const who = zR(s, 2901) < 0.65 ? 'russie' : 'chine', ks = Object.keys(ING_KIND), kind = ks[Math.floor(zR(s, 2902) * ks.length)], T = ingTarget(s);
+        const mv = movementStats(s).sort((a, b) => b.tension - a.tension)[0];
+        G.cur = { who, kind, since: s.turn, det: false, dmg: 0, party: T ? T.id : null, mov: mv ? mv.id : null, dur: 6 + Math.floor(zR(s, 2903) * 5) };
+        if (kind === 'fuite') { s.capital = Math.max(0, s.capital - 3); s.ind.confiance = clamp(s.ind.confiance - 0.01, 0.01, 0.99); zEv(s, report, 'Fuite massive de courriels', 'Des milliers de messages internes de votre équipe, piratés, inondent les réseaux sociaux. D’où viennent-ils ? Personne ne le sait encore.', false, 'crise'); }
+      }
+      return;
+    }
+    if (!I) return;
+    I.dmg++; const k = ingK(s);
+    if (I.kind === 'parti' && I.party) { GROUPS.filter(g => similarity(g.ideo, pty(s, I.party).ideo) > 0.2).forEach(g => { s.moodTemp[g.id] = (s.moodTemp[g.id] || 0) - 0.003 * k; }); if (s.mode === 'opp' && s.opp) s.opp.mom[I.party] = (s.opp.mom[I.party] || 0) + 0.01 * k; }
+    if (I.kind !== 'parti') s.ind.confiance = clamp(s.ind.confiance - 0.003 * k, 0.01, 0.99);
+    if (!I.det && zR(s, 2910) < 0.05 + 0.3 * rensCap(s) + 0.1 * medV(s, 'reg')) { I.det = true; if (!s.forecast) log(s, 'crise', `Vos services détectent une opération d’ingérence ${ingDe(I.who)} : ${ING_KIND[I.kind].toLowerCase()}.`); }
+    if (I.dmg >= I.dur) { G.cur = null; G.cd = s.turn + 6;
+      if (!I.det && zR(s, 2911) < 0.5) zEv(s, report, 'Une ingérence révélée après coup', `Une enquête de presse établit que ${ingLa(I.who)} a mené pendant des mois une campagne contre vous. Vos services n’avaient rien vu.`, false);
+      else if (I.resp === 'discret' && zR(s, 2912) < 0.3 + 0.004 * medV(s, 'free')) { s.ind.confiance = clamp(s.ind.confiance - 0.03, 0.01, 0.99); zEv(s, report, '« Le gouvernement savait »', `La presse révèle que vous aviez détecté l’ingérence ${ingDe(I.who)} sans rien dire.`, false, 'crise'); }
+    }
+  }
+  function ingRespond(s, r) {
+    ingInit(s); const I = s.ing.cur; if (!I || !I.det || I.resp) return { ok: false }; const W = WPAM[I.who], late = I.dmg > 5;
+    if (r === 'sanctions' && (!s.rel || s.rel.union < 0.4)) return { ok: false, error: 'Vos partenaires européens ne vous suivront pas : relations trop froides.' };
+    I.resp = r;
+    if (r === 'denoncer') { I.ended = true; s.ing.cur = null; s.ing.cd = s.turn + 6; wpRel(s, I.who, -0.03); s.ing.deter += 0.1; polarInit(s); s.polar.v = clamp(s.polar.v - 0.02, 0.05, 0.95); s.ind.confiance = clamp(s.ind.confiance + (late ? -0.005 : 0.01), 0.01, 0.99);
+      log(s, 'info', `Vous dénoncez publiquement l’ingérence ${ingDe(I.who)}, preuves à l’appui.${late ? ' On vous reproche d’avoir tardé.' : ' L’opinion fait bloc.'}`); }
+    if (r === 'expulser') { s.ing.cur = null; s.ing.cd = s.turn + 8; wpRel(s, I.who, -0.08); s.ing.deter += 0.3; s.moodTemp.conservateurs = (s.moodTemp.conservateurs || 0) + 0.01; (s.riskMod = s.riskMod || []).push({ id: 'cyber', v: 0.1, until: s.turn + 6, label: `Représailles ${ingDe(I.who)}` });
+      log(s, 'info', `Vous expulsez des diplomates ${ingDe(I.who)}. ${W.short} promet des représailles : vos réseaux informatiques sont en alerte.`); }
+    if (r === 'sanctions') { s.ing.cur = null; s.ing.cd = s.turn + 10; wpRel(s, I.who, -0.1); s.ing.deter += 0.5; s.rel.union = clamp(s.rel.union + 0.02, 0, 1); const m = wpM(s, I.who); m.sanc = clamp((m.sanc || 0) + 0.2, 0, 1);
+      log(s, 'info', `Avec vos partenaires européens, vous sanctionnez les responsables de l’opération ${ingDe(I.who)}.`); }
+    if (r === 'discret') { I.half = true; I.dur = Math.min(I.dur, I.dmg + 4); log(s, 'info', `Vous choisissez la discrétion : les services neutralisent ce qu’ils peuvent, sans incident diplomatique.`); }
+    s.ing.log.unshift({ turn: s.turn, text: `${W.name} · ${ING_KIND[I.kind].toLowerCase()} · réponse : ${{ denoncer: 'dénonciation publique', expulser: 'expulsion de diplomates', sanctions: 'sanctions européennes', discret: 'discrétion' }[r]}` }); s.ing.log = s.ing.log.slice(0, 8);
+    return { ok: true };
+  }
+  function ingStats(s) { ingInit(s); const I = s.ing.cur; return { cur: I && I.det ? { ...I, W: WPAM[I.who], de: ingDe(I.who), la: ingLa(I.who), text: ING_KIND[I.kind], party: I.party ? pty(s, I.party).name : null } : null, hidden: !!(I && !I.det), deter: s.ing.deter, log: s.ing.log, k: ingK(s), unionOk: !!(s.rel && s.rel.union >= 0.4) }; }
+
+  // --------------------------------------------------------------------------- X9 · le maintien de l'ordre
+  function ordInit(s) { if (!s.ordre) s.ordre = { doct: 0.5, moyens: 0, form: 0, bav: null, log: [] }; }
+  function ordV(s, k) { return s.ordre ? s.ordre[k] : (k === 'doct' ? 0.5 : 0); }
+  function ordSet(s, f, v) { ordInit(s); if (!['doct', 'moyens', 'form'].includes(f)) return { ok: false }; s.ordre[f] = clamp(+v, 0, 1); return { ok: true }; }
+  function ordMoney(s) { return s.ordre ? (0.8 * s.ordre.moyens + 0.5 * s.ordre.form) * zsc(s) : 0; }
+  // fermeté : les grèves s'essoufflent plus vite… sauf bavure
+  function ordHold(s) { return 0.2 * (ordV(s, 'doct') - 0.5) + 0.06 * ordV(s, 'moyens'); }
+  function ordBavP(s) { const n = Object.keys(s.strikes || {}).length; return (0.025 + 0.18 * Math.max(0, ordV(s, 'doct') - 0.3)) * (1 - 0.6 * ordV(s, 'form')) * (1 - 0.6 * (nomComp(s, 'police') - 0.6)) * (n ? 1 : 0.35); }
+  function ordTurn(s, report) {
+    ordInit(s); const O = s.ordre;
+    if (O.bav && O.bav.open && s.turn > O.bav.turn) ordBav(s, 'enquete', true);
+    if (!(O.bav && O.bav.open) && zR(s, 3000) < ordBavP(s)) {
+      O.bav = { turn: s.turn, open: true }; tfxAdd(s, 'Bavure policière', { fx: { libertes: -0.015, confiance: -0.015 }, grp: { jeunes: -0.03, progressistes: -0.03 } }, 6);
+      polarInit(s); s.polar.v = clamp(s.polar.v + 0.04, 0.05, 0.95); Object.values(s.strikes || {}).forEach(st => { st.int = clamp(st.int + 0.2, 0.3, 1.5); });
+      (s.riskMod = s.riskMod || []).push({ id: 'emeutes', v: 0.15, until: s.turn + 6, label: 'Colère après une bavure policière' });
+      zEv(s, report, 'Bavure lors d’une manifestation', 'Une vidéo montre un manifestant grièvement blessé par un tir de LBD. Elle fait le tour des réseaux sociaux. Que faites-vous ?', false, 'crise');
+    }
+  }
+  function ordBav(s, r, auto) {
+    ordInit(s); const B = s.ordre.bav; if (!B || !B.open) return { ok: false }; B.open = false; B.resp = r;
+    if (r === 'enquete') { s.moodTemp.jeunes = (s.moodTemp.jeunes || 0) + 0.02; s.moodTemp.progressistes = (s.moodTemp.progressistes || 0) + 0.02; s.moodTemp.conservateurs = (s.moodTemp.conservateurs || 0) - 0.015; s.ind.securite = clamp(s.ind.securite - 0.005, 0.01, 0.99);
+      log(s, 'info', `${auto ? 'Faute de consigne, l’inspection est saisie' : 'Vous saisissez l’inspection et suspendez les policiers en cause'} : les syndicats policiers grondent, la colère retombe un peu.`); }
+    else { s.moodTemp.conservateurs = (s.moodTemp.conservateurs || 0) + 0.02; s.moodTemp.retraites = (s.moodTemp.retraites || 0) + 0.01; s.moodTemp.jeunes = (s.moodTemp.jeunes || 0) - 0.02; polarInit(s); s.polar.v = clamp(s.polar.v + 0.03, 0.05, 0.95);
+      log(s, 'info', 'Vous défendez les forces de l’ordre : « elles ont fait face à des violences inacceptables ». Votre camp applaudit, l’autre s’indigne.'); }
+    s.ordre.log.unshift({ turn: s.turn, text: `Bavure · ${r === 'enquete' ? 'enquête et suspension' : 'soutien aux policiers'}` }); s.ordre.log = s.ordre.log.slice(0, 6); return { ok: true };
+  }
+  function ordIndParts(s, parts) {
+    if (!s.ordre) return; const O = s.ordre, add = (k, l, v) => { if (parts[k] && Math.abs(v) > 2e-4) parts[k].push(zPart(l, v, 'ordre')); };
+    add('securite', 'Effectifs de maintien de l’ordre', 0.03 * O.moyens); add('securite', 'Doctrine de fermeté', 0.02 * (O.doct - 0.5)); add('libertes', 'Fermeté face aux manifestants', -0.04 * Math.max(0, O.doct - 0.5)); add('libertes', 'Formation et caméras-piétons', 0.01 * O.form);
+  }
+  function ordMood(s, parts) {
+    if (!s.ordre) return; const O = s.ordre, d = O.doct - 0.5, add = (g, l, v) => { if (parts[g] && Math.abs(v) > 1e-4) parts[g].push(zPart(l, v, 'ordre')); };
+    add('conservateurs', 'Maintien de l’ordre', 0.04 * d); add('retraites', 'Maintien de l’ordre', 0.02 * d); add('jeunes', 'Maintien de l’ordre', -0.04 * d); add('progressistes', 'Maintien de l’ordre', -0.05 * d); add('fonctionnaires', 'Renforts pour les forces de l’ordre', 0.01 * O.moyens);
+  }
+  function ordStats(s) { ordInit(s); return { ...s.ordre, bavP: ordBavP(s), hold: ordHold(s), money: ordMoney(s), strikes: Object.keys(s.strikes || {}).length, head: s.nom ? s.nom.h.police : null }; }
+
+  // --------------------------------------------------------------------------- X11 · réviser la Constitution
+  const CONSTI = {
+    term: { name: 'Durée du mandat', opts: [[16, '4 ans'], [20, '5 ans'], [24, '6 ans']], pop: v => v === 16 ? 0.15 : v === 24 ? -0.35 : 0, lean: (P, v) => (v - 16) / 8 * 0.2 * (P.big ? 1 : -1) },
+    prop: { name: 'Part de proportionnelle aux législatives', opts: [[0, 'aucune'], [25, '25 %'], [50, '50 %'], [100, 'intégrale']], pop: v => 0.3 * v / 100, lean: (P, v) => (P.big ? -0.9 : 0.9) * v / 100 },
+    ric: { name: 'Référendum d’initiative citoyenne', opts: [[0, 'non'], [1, 'oui']], pop: v => 0.45 * v, lean: (P, v) => v * (Math.abs(P.pos) >= 2 ? 0.8 : -0.6) },
+    urg: { name: 'Limiter le passage en force des lois', opts: [[0, 'non'], [1, 'oui']], pop: v => 0.3 * v, lean: (P, v) => v * (P.gov ? -1 : 0.6) },
+    parquet: { name: 'Indépendance du parquet', opts: [[0, 'non'], [1, 'oui']], pop: v => 0.2 * v, lean: (P, v) => v * (P.ideo.social < 0 ? 0.5 : -0.2) },
+    regle: { name: 'Règle d’or budgétaire (déficit structurel limité)', opts: [[0, 'non'], [1, 'oui']], pop: v => 0.1 * v, lean: (P, v) => v * (P.ideo.econ > 0 ? 0.7 : -0.7) }
+  };
+  function constiInit(s) { if (!s.consti) s.consti = { term: TERM, ric: 0, urg: 0, parquet: 0, regle: 0, draft: {}, used: -99, ricOpen: null, ricNext: 0, log: [] }; }
+  function constiCur(s, k) { constiInit(s); return k === 'prop' ? (s.lev ? s.lev.proportionnelle : 0) : s.consti[k]; }
+  function constiDraft(s, k, v) { constiInit(s); if (!CONSTI[k]) return { ok: false }; v = +v; if (v === constiCur(s, k)) delete s.consti.draft[k]; else s.consti.draft[k] = v; return { ok: true }; }
+  function constiItems(s) { constiInit(s); return Object.entries(s.consti.draft).map(([k, v]) => ({ k, v, C: CONSTI[k], from: constiCur(s, k) })); }
+  function constiPop(s) { const it = constiItems(s); return it.length ? it.reduce((a, x) => a + x.C.pop(x.v) - x.C.pop(x.from), 0) / it.length : 0; }
+  function constiCongress(s) {
+    const it = constiItems(s); let yes = 0, sd = 0; const pol = polarV(s);
+    const rows = factions(s).map(f => { const P0 = pty(s, f.id), P = { ...P0, big: f.seats > SEATS * 0.22, pos: (PARTY[f.id] || {}).pos || 0, gov: f.role !== 'opposition' };
+      const lean = it.reduce((a, x) => a + x.C.lean(P, x.v) - x.C.lean(P, x.from), 0), base = f.role === 'gouvernement' ? 2 : f.role === 'coalition' ? 0.8 : -0.6;
+      const p = sigmoid(base + 2 * lean - 2.5 * Math.max(0, pol - 0.42)); yes += f.seats * p; sd += f.seats * p * (1 - p) * 18; return { id: f.id, name: f.name, color: f.color, seats: f.seats, p }; });
+    const need = Math.ceil(SEATS * 0.6); return { rows, yes, need, p: it.length ? normCdf((yes - need) / Math.sqrt(Math.max(1, sd))) : 0 };
+  }
+  function constiRefOdds(s) { return constiItems(s).length ? clamp(sigmoid(1.2 * constiPop(s) * 3 + 5 * ((s.poll ?? 0.45) - 0.45) - 2 * Math.max(0, polarV(s) - 0.42)), 0.05, 0.95) : 0; }
+  function constiReady(s) { constiInit(s); return s.consti.used !== s.termStart; }
+  function constiApply(s) { constiItems(s).forEach(x => { if (x.k === 'prop') { s.lev.proportionnelle = x.v; if (s.levEff) s.levEff.proportionnelle = x.v; } else s.consti[x.k] = x.v; }); }
+  function constiSubmit(s, how) {
+    constiInit(s); const it = constiItems(s); if (!it.length) return { ok: false, error: 'Votre projet de révision est vide.' }; if (!constiReady(s)) return { ok: false, error: 'Une révision par mandat.' };
+    const cost = how === 'referendum' ? 8 : 5; if (s.capital < cost) return { ok: false, error: `Capital politique insuffisant (${cost} requis).` };
+    s.capital -= cost; s.consti.used = s.termStart; const names = it.map(x => `${x.C.name.toLowerCase()} : ${x.C.opts.find(o => o[0] === x.v)[1]}`).join(' ; ');
+    let ok, t;
+    if (how === 'referendum') { const p = constiRefOdds(s); ok = zR(s, 3100) < p;
+      if (ok) { constiApply(s); s.capital += 4; t = `Le peuple approuve la révision de la Constitution (${names}).`; }
+      else { s.ind.confiance = clamp(s.ind.confiance - 0.02, 0.01, 0.99); polarInit(s); s.polar.v = clamp(s.polar.v + 0.04, 0.05, 0.95); s.capital = Math.max(0, s.capital - 6); t = `Le référendum constitutionnel est rejeté : un désaveu personnel plus qu’un vote sur le texte.`; } }
+    else { const C = constiCongress(s); ok = zR(s, 3101) < C.p; if (ok) { constiApply(s); t = `Le Congrès adopte la révision de la Constitution à la majorité des trois cinquièmes (${names}).`; } else t = `Le Congrès rejette la révision : ${Math.round(C.yes)} voix, il en fallait ${C.need}.`; }
+    log(s, ok ? 'bonus' : 'crise', t); s.consti.log.unshift({ turn: s.turn, text: t, ok }); s.consti.log = s.consti.log.slice(0, 6); s.consti.draft = {}; return { ok: true, passed: ok };
+  }
+  // le référendum d'initiative citoyenne : une demande populaire s'impose à l'agenda
+  function ricTurn(s, report) {
+    constiInit(s); const C = s.consti;
+    if (C.ricOpen && s.turn >= C.ricOpen.until) ricResolve(s);
+    if (!C.ric || C.ricOpen || s.turn < C.ricNext || zR(s, 3200) > 0.25) return;
+    const pollNow = poll(s).value; let best = null;
+    POLICIES.forEach((p, n) => { if (zR(s, 3210 + n) > 0.4) return; [-0.1, 0.1].forEach(d => { const to = clamp(Math.round((s.pol[p.id] + d) * 10) / 10, 0, 1); if (Math.abs(to - s.pol[p.id]) < 0.05) return; const g = grpImpact(s, p.id, to), m2 = { ...s.mood }; Object.entries(g).forEach(([k, v]) => { m2[k] = clamp(m2[k] + v, -1, 1); }); const gain = poll(s, m2).value - pollNow; if (!best || gain > best.gain) best = { pid: p.id, to, gain }; }); });
+    if (best && best.gain > 0.001) { C.ricOpen = { ...best, from: s.pol[best.pid], until: s.turn + 2, stance: 0 }; C.ricNext = s.turn + 8; zEv(s, report, 'Référendum d’initiative citoyenne', `Un million de signatures : les citoyens exigent un vote sur « ${POL[best.pid].name} » (${fmtPol(best.pid, s.pol[best.pid])} → ${fmtPol(best.pid, best.to)}). Le scrutin aura lieu dans six mois.`, true); }
+  }
+  function ricOdds(s) { const O = s.consti && s.consti.ricOpen; if (!O) return 0; return clamp(0.5 + 25 * O.gain + 0.12 * O.stance, 0.05, 0.95); }
+  function ricStance(s, v) { constiInit(s); const O = s.consti.ricOpen; if (!O) return { ok: false }; v = Math.sign(+v); if (v && s.capital < 2) return { ok: false, error: 'Capital politique insuffisant (2 requis).' }; if (v && !O.stance) s.capital -= 2; O.stance = v; return { ok: true }; }
+  function ricResolve(s) {
+    const O = s.consti.ricOpen; s.consti.ricOpen = null; const yes = zR(s, 3220) < ricOdds(s);
+    if (yes) s.pol[O.pid] = O.to;
+    if (O.stance && (O.stance > 0) !== yes) { s.capital = Math.max(0, s.capital - 3); s.ind.confiance = clamp(s.ind.confiance - 0.01, 0.01, 0.99); }
+    const t = `Référendum d’initiative citoyenne sur « ${POL[O.pid].name} » : ${yes ? 'le oui l’emporte, la mesure s’applique' : 'le non l’emporte'}.${O.stance ? ((O.stance > 0) === yes ? ' Vous aviez fait le bon choix.' : ' Vous aviez fait campagne pour l’autre camp : désaveu.') : ''}`;
+    log(s, yes ? 'bonus' : 'info', t); s.consti.log.unshift({ turn: s.turn, text: t, ok: yes }); s.consti.log = s.consti.log.slice(0, 6);
+  }
+  function constiIndParts(s, parts) {
+    if (!s.consti) return; const C = s.consti, add = (k, l, v) => { if (parts[k] && Math.abs(v) > 2e-4) parts[k].push(zPart(l, v, 'const')); };
+    if (C.ric) { add('confiance', 'Référendum d’initiative citoyenne', 0.02); add('libertes', 'Référendum d’initiative citoyenne', 0.01); }
+    if (C.urg) { add('confiance', 'Passage en force limité', 0.015); add('libertes', 'Passage en force limité', 0.01); }
+    if (C.parquet) { add('confiance', 'Parquet indépendant', 0.02); add('libertes', 'Parquet indépendant', 0.015); }
+    if (C.regle) add('finance', 'Règle d’or budgétaire', 0.01);
+  }
+  function termLen(s) { return (s.consti && s.consti.term) || TERM; }
+  function forceCost(s) { return FORCE_COST * (s.consti && s.consti.urg ? 2 : 1); }
+  function constiYear(s, report) {
+    if (!s.consti || !s.consti.regle || s.turn % 4 !== 0) return; const def = -(s.lastBalance || 0) / s.gdp;
+    if (def > 0.03) { s.capital = Math.max(0, s.capital - 4); zEv(s, report, 'Le Conseil constitutionnel rappelle la règle d’or', `Avec un déficit de ${(def * 100).toFixed(1).replace('.', ',')} % du PIB, votre budget viole la Constitution que vous avez révisée. Il exige un plan de retour à l’équilibre.`, false, 'crise'); }
+  }
+  function constiStats(s) { constiInit(s); return { cur: Object.fromEntries(Object.keys(CONSTI).map(k => [k, constiCur(s, k)])), defs: CONSTI, draft: s.consti.draft, items: constiItems(s), pop: constiPop(s), congress: constiCongress(s), ref: constiRefOdds(s), ready: constiReady(s), ricOpen: s.consti.ricOpen ? { ...s.consti.ricOpen, odds: ricOdds(s), name: POL[s.consti.ricOpen.pid].name } : null, log: s.consti.log, forceCost: forceCost(s) }; }
+
+  // --------------------------------------------------------------------------- branchements
+  function zTurn(s, report) {
+    noirTurn(s); polarTurn(s, report); nbReactTurn(s, report); nomTurn(s, report); medTurn(s, report); ctrTurn(s, report); unTurn(s, report); rensTurn(s); ingTurn(s, report); ordTurn(s, report); ricTurn(s, report); constiYear(s, report);
+  }
+  // plusieurs effets d'un même dossier sur une même cible n'en font qu'un, au nom du dossier
+  function zMerge(parts) { Object.keys(parts).forEach(k => { const arr = parts[k], seen = {}; for (let i = arr.length - 1; i >= 0; i--) { const p = arr[i]; if (p.kind !== 'dos' || !ZIDS.includes(p.id)) continue; if (seen[p.id]) { seen[p.id].value += p.value; seen[p.id].label = DOSSIERS[p.id].name; arr.splice(i, 1); } else seen[p.id] = p; } }); }
+  const ZIDS = ['noir', 'polar', 'nom', 'medias', 'rens', 'ordre', 'const'];
+  function zIndParts(s, parts) { noirIndParts(s, parts); polarIndParts(s, parts); nomIndParts(s, parts); medIndParts(s, parts); rensIndParts(s, parts); ordIndParts(s, parts); constiIndParts(s, parts); zMerge(parts); }
+  function zMood(s, parts) { noirMood(s, parts); polarMood(s, parts); medMood(s, parts); rensMood(s, parts); ordMood(s, parts); zMerge(parts); }
+  function zMoneyLines(s, add) {
+    if (s.noir) { const m = noirMoney(s); add('_noir', 'Économie souterraine : recettes perdues ou retrouvées', m.lost); add('_ctrl', 'Contrôles fiscaux : redressements', m.rec); add('_ctrl_cost', 'Contrôleurs et statuts simplifiés', -m.cost); }
+    add('_medias', 'Audiovisuel public (variation)', -medMoney(s)); add('_rens', 'Renseignement (moyens supplémentaires)', -rensMoney(s)); add('_ordre', 'Maintien de l’ordre : effectifs et formation', -ordMoney(s));
+  }
+  function zRiskParts(s, id) {
+    const out = [];
+    if (id === 'attentat') out.push(['Capacités du renseignement', -0.25 * (rensCap(s) - 0.45)]);
+    if (id === 'cyber') out.push(['Contre-espionnage et cybersécurité', -0.15 * (rensCap(s) - 0.45)]);
+    if (id === 'emeutes') { out.push(['Polarisation de la société', 0.5 * (polarV(s) - 0.42)]); out.push(['Effectifs de maintien de l’ordre', -0.06 * ordV(s, 'moyens')]); out.push(['Tensions entre police et population', 0.1 * Math.max(0, ordV(s, 'doct') - 0.6) * (1 - ordV(s, 'form'))]); }
+    if (id === 'scandale') { out.push(['Presse libre et curieuse', ((s.med ? s.med.free : 75) - 75) / 250]); if (s.consti && s.consti.parquet) out.push(['Parquet indépendant', 0.05]); }
+    if (id === 'blackout') out.push(['PDG de l’énergéticien public', -0.1 * (nomComp(s, 'energie') - 0.6)]);
+    if (id === 'fuite_capitaux') out.push(['Indépendance de la Banque centrale', 0.1 * (nomLoyal(s, 'bc') - 0.5)]);
+    return out.filter(p => Math.abs(p[1]) > 0.002);
+  }
+  // l'ordinateur au gouvernement (mode opposition) règle ces dossiers à sa façon
+  function aiZ(s) {
+    const St = s.aig ? s.aig.style : 'gestionnaire';
+    if (s.nom && s.nom.open) nomPick(s, St === 'depensier' ? 0 : St === 'reformateur' ? 2 : 1);
+    if (s.ctr && s.ctr.offer && !s.ctr.offer.sent) { const O = s.ctr.offer; O.set.prix = -0.05; O.set.transfert = 0.3; O.set.local = 0.2; ctrSend(s); }
+    if (s.un && s.un.open) { const P = unPreview(s, 'pour'); unSet(s, P && P.R.pos.union > 0 ? 'pour' : 'abst'); }
+    if (s.ing && s.ing.cur && s.ing.cur.det && !s.ing.cur.resp) ingRespond(s, 'denoncer');
+    if (s.ordre && s.ordre.bav && s.ordre.bav.open) ordBav(s, St === 'gestionnaire' ? 'soutien' : 'enquete');
+  }
+
   // les dossiers du gouvernement : chacun a ses liens structurels avec les chiffres et les groupes (pour la toile des causes)
   const DOSSIERS = {
     fi: { name: 'Fiscalité internationale', cat: 'fiscalite', desc: 'Bénéfices déclarés ailleurs, taxe sur le numérique, impôt minimum.', links: [['ind:entreprises', -0.004], ['ind:competitivite', -0.003], ['grp:entrepreneurs', -0.01], ['grp:progressistes', 0.008]] },
     pat: { name: 'Patrimoine et héritage', cat: 'fiscalite', desc: 'Concentration du patrimoine, jeunes propriétaires, héritages.', links: [['ind:egalite', 0.01], ['ind:mobilite', 0.008], ['ind:logement', 0.006], ['grp:jeunes', 0.01], ['grp:retraites', -0.006]] },
     eg: { name: 'Prix des courses', cat: 'economie', desc: 'Négociations annuelles entre distributeurs, industriels et agriculteurs.', links: [['ind:agriculture', 0.01], ['ind:pouvoir_achat', -0.008], ['ind:entreprises', 0.004], ['grp:ruraux', 0.01], ['grp:precaires', -0.008], ['grp:familles', -0.006]] },
     tal: { name: 'Talents', cat: 'economie', desc: 'Chercheurs, médecins et ingénieurs qui arrivent ou partent.', links: [['ind:innovation', 0.01], ['ind:sante', 0.01], ['ind:tech', 0.01], ['ind:competitivite', 0.005]] },
+    noir: { name: 'Fraude et travail au noir', cat: 'fiscalite', desc: 'L’économie souterraine, les contrôles, les statuts simplifiés.', links: [['ind:entreprises', -0.004], ['ind:confiance', -0.004], ['ind:egalite', -0.003], ['grp:classeMoyenne', -0.006], ['grp:entrepreneurs', -0.004], ['grp:precaires', -0.004]] },
+    polar: { name: 'Polarisation', cat: 'institutions', desc: 'Un pays qui se fracture : compromis impossibles, radicalisation, colères.', links: [['ind:confiance', -0.006], ['ind:cohesion', -0.008], ['grp:progressistes', -0.004], ['grp:conservateurs', -0.004]] },
+    nom: { name: 'Nominations', cat: 'institutions', desc: 'Banque centrale, Trésor, entreprises publiques, audiovisuel, police, renseignement.', links: [['ind:finance', 0.004], ['ind:energie', 0.003], ['ind:mobilite', 0.003], ['ind:securite', 0.002], ['ind:confiance', 0.003]] },
+    medias: { name: 'Médias et presse', cat: 'institutions', desc: 'Audiovisuel public, régulation des plateformes, liberté de la presse.', links: [['ind:libertes', 0.006], ['ind:confiance', 0.004], ['ind:cohesion', 0.003], ['ind:tech', -0.002], ['grp:progressistes', 0.004], ['grp:retraites', 0.003]] },
+    const: { name: 'Constitution', cat: 'institutions', desc: 'Durée du mandat, proportionnelle, référendum d’initiative citoyenne, passage en force, parquet, règle d’or.', links: [['ind:confiance', 0.006], ['ind:libertes', 0.005], ['ind:finance', 0.002]] },
+    contrats: { name: 'Grands contrats', cat: 'economie', desc: 'Avions, réacteurs, trains, sous-marins vendus à l’étranger, d’État à État.', links: [['ind:exportations', 0.006], ['ind:industrie', 0.005], ['ind:emploi', 0.003], ['grp:progressistes', -0.003]] },
+    onu: { name: 'Votes à l’ONU', cat: 'securite', desc: 'Résolutions de l’Assemblée générale et du Conseil de sécurité.', links: [['grp:progressistes', 0.004], ['grp:conservateurs', 0.003]] },
+    rens: { name: 'Renseignement', cat: 'securite', desc: 'Notes des services, opérations, ingérences étrangères.', links: [['ind:securite', 0.006], ['ind:libertes', -0.004], ['grp:progressistes', -0.003], ['grp:conservateurs', 0.003]] },
+    ordre: { name: 'Maintien de l’ordre', cat: 'securite', desc: 'Doctrine face aux manifestations, effectifs, formation, bavures.', links: [['ind:securite', 0.005], ['ind:libertes', -0.004], ['grp:jeunes', -0.004], ['grp:conservateurs', 0.004]] },
     mer: { name: 'La mer', cat: 'securite', desc: 'Pêche, marine, éolien en mer, grands fonds, routes maritimes.', links: [['ind:environnement', 0.008], ['ind:exportations', -0.006], ['ind:agriculture', 0.004], ['grp:ruraux', 0.006], ['grp:ecologistes', 0.006]] }
   };
   function dosMoney(s, id) {
@@ -5553,6 +6099,10 @@
     if (id === 'pat' && s.pat) return -patMoney(s);
     if (id === 'tal' && s.tal) return -talMoney(s);
     if (id === 'mer' && s.mer) return -merMoney(s);
+    if (id === 'noir' && s.noir) return noirMoney(s).net;
+    if (id === 'medias') return -medMoney(s);
+    if (id === 'rens') return -rensMoney(s);
+    if (id === 'ordre') return -ordMoney(s);
     return 0;
   }
   // =========================================================================== H4 · fiscalité internationale
@@ -5960,7 +6510,7 @@
   function ssVote(s, ondam, mode) {
     const L = s.ssLaw; if (!L) return { ok: false };
     let passed;
-    if (mode === 'force') { if (s.capital < FORCE_COST) return { ok: false, error: `Capital politique insuffisant (${FORCE_COST} requis).` }; s.capital -= FORCE_COST; passed = true; s.loyalty = clamp(s.loyalty - 0.04, 0, 1); }
+    if (mode === 'force') { if (s.capital < forceCost(s)) return { ok: false, error: `Capital politique insuffisant (${forceCost(s)} requis).` }; s.capital -= forceCost(s); passed = true; s.loyalty = clamp(s.loyalty - 0.04, 0, 1); }
     else passed = rand(s) < ssSupport(s, ondam).prob;
     if (passed) {
       s.ssF = clamp((s.ssF || 1) * (1 + (ondam - 0.025)), 0.85, 1.2);
@@ -6044,7 +6594,7 @@
   // --------------------------------------------------------------------------- mouvements sociaux
   function movementTension(s, m) {
     const calm = s.strikeCd && s.strikeCd[m.id] !== undefined ? clamp(1 - (s.turn - s.strikeCd[m.id]) / 12, 0, 1) * 0.5 : 0; // après un conflit, le mouvement souffle
-    return clamp((m.tension(s) + oppStreetBoost(s, m.id)) * (1 + (s.strikeMod || 0) + actorMvt(s, m.id)) * (1 - 0.5 * (s.crisis ? s.crisis.rally : 0)) * (1 - calm), 0, 2);
+    return clamp((m.tension(s) + oppStreetBoost(s, m.id)) * (1 + (s.strikeMod || 0) + actorMvt(s, m.id) + 0.5 * (polarV(s) - 0.42) + 0.1 * (ordV(s, 'doct') - 0.5) - (m.id === 'cheminots' ? 0.3 * (nomComp(s, 'rail') - 0.6) : 0) + (s.ing && s.ing.cur && s.ing.cur.kind === 'colere' && s.ing.cur.mov === m.id ? 0.25 * ingK(s) : 0)) * (1 - 0.5 * (s.crisis ? s.crisis.rally : 0)) * (1 - calm), 0, 2);
   }
   function movementsTurn(s, report) {
     s.strikes = s.strikes || {}; s.strikeCd = s.strikeCd || {};
@@ -6054,7 +6604,7 @@
         st.q++;
         if (st.hold) {
           // tenir bon : le mouvement s'essouffle… sauf si la colère reste forte
-          if (rand(s) < 0.25 + 0.12 * st.q - 0.3 * Math.max(0, t - 0.7)) { delete s.strikes[m.id]; s.strikeCd[m.id] = s.turn; log(s, 'info', `${m.title} : le mouvement s’essouffle, le gouvernement a tenu.`); if (s.rival) s.rival.infl = clamp(s.rival.infl - 0.02, 0, 1); }
+          if (rand(s) < 0.25 + 0.12 * st.q - 0.3 * Math.max(0, t - 0.7) + ordHold(s)) { delete s.strikes[m.id]; s.strikeCd[m.id] = s.turn; log(s, 'info', `${m.title} : le mouvement s’essouffle, le gouvernement a tenu.`); if (s.rival) s.rival.infl = clamp(s.rival.infl - 0.02, 0, 1); }
           else { st.int = clamp(st.int + (t > 0.8 ? 0.15 : -0.1), 0.3, 1.5); if (s.rival) s.rival.infl = clamp(s.rival.infl + 0.02, 0, 1); }
         }
         return;
@@ -6186,7 +6736,7 @@
     return { ...C, name: R.name, icon: R.icon, text: R.text, levers: R.levers, opts: (CRESP[C.id] || []).map((O, i) => ({ i, label: O.l, money: O.money ? O.money * (s.gdp / GDP0) : 0, fx: fxToFigs(s, O.fx || {}), grp: Object.entries(O.grp || {}).map(([g, v]) => ({ id: g, name: GRP[g] ? GRP[g].name : g, v })), capital: O.capital || 0, chain: (O.chain || []).map(([id, v, t]) => ({ id, name: RISK[id].name, v, t })) })) };
   }
   function riskOf(s, R) {
-    const parts = R.parts(s).concat(riskMods(s, R.id).map(m => ['Suite : ' + m.label, m.v])).filter(p => Math.abs(p[1]) > 1e-4).map(([label, value]) => ({ label, value }));
+    const parts = R.parts(s).concat(zRiskParts(s, R.id)).concat(riskMods(s, R.id).map(m => ['Suite : ' + m.label, m.v])).filter(p => Math.abs(p[1]) > 1e-4).map(([label, value]) => ({ label, value }));
     const risk = clamp(parts.reduce((a, p) => a + p.value, 0), 0, 1);
     const p = Math.max(R.bg || 0, R.low !== undefined ? clamp(0.25 * (risk - R.low), 0, 0.15) : risk >= 0.45 ? Math.min(0.25, 0.5 * (risk - 0.4)) : 0);
     return { id: R.id, name: R.name, warn: R.warn, icon: R.icon, risk, p, parts, levers: R.levers, level: risk >= 0.5 ? 'alerte' : risk >= 0.35 ? 'signal' : 'calme' };
@@ -8917,7 +9467,7 @@
   const API = {
     VERSION, TERM, SEATS, MAJORITY, GDP0, DIFFICULTY, FORCE_COST, NEGOTIATE_COST,
     data: D, POL, GRP, IND, PARTY, SIT, PROM, DIL,
-    createGame: createGameAny, endTurn: endTurnAny, aiGovern, oppQAG, oppQAGOdds, oppSetLine, oppHot, oppHotK, attIssue, oppShadowSet, oppProgToggle, oppTour, oppMeeting, oppAmend, oppInquiry, oppCongress, oppStats, oppAttackList, oppAttack, oppPropCands, oppPropose, oppStance, oppStreet, oppCensure, oppAlly, OPP_STREET, oppShares, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
+    createGame: createGameAny, endTurn: endTurnAny, aiGovern, noirStats, noirSet, polarStats, polarDebat, nomStats, nomPick, nomFire, medStats, medSet, ctrStats, ctrSet, ctrSend, ctrDrop, unStats, unSet, unVote, rensStats, rensSet, rensOp, ingStats, ingRespond, ordStats, ordSet, ordBav, constiStats, constiDraft, constiSubmit, ricStance, forceCost, termLen, nbCopyParts, CONSTI, NOM, oppQAG, oppQAGOdds, oppSetLine, oppHot, oppHotK, attIssue, oppShadowSet, oppProgToggle, oppTour, oppMeeting, oppAmend, oppInquiry, oppCongress, oppStats, oppAttackList, oppAttack, oppPropCands, oppPropose, oppStance, oppStreet, oppCensure, oppAlly, OPP_STREET, oppShares, proposeBill, withdrawBill, billSupport, billCost, resolveDilemma, setPromises,
     finances, targets, moods, poll, voters, factions, preview, promiseStatus, quarterLabel, score, threshold,
     locksStats, lockDecide, locksOn, lockBreaks, crisisDecide, crisisStats, tipsStats, pdriftStats, contractSet, contractChoices, CONTRACT_AMB, web, DOSSIERS, fiStats, fiSet, patStats, egStats, egSet, egCalc, talStats, talSet, merStats, merSet, TAL, oppAttacks, mkStats, filValueChain, opaStats, opaDecide, pairStats, relocDecide, MS_RIV, flowNSet, tradeByActor, serialize, deserialize, CAP_MAX, flowXSet, flowXForecast, flowXAll, growthEngine, worldCatch, flowAll, flowSet, flowForecast, flowCalc, flowTotals, wpStats, wpSet, wpOffer, wpSetGoal, wpEffects, WPA, ESC, WP_VIA, duoStats, duoSet, DUO_KIND, partyStats, partySet, mffStats, mffSet, households, priceStats, housingDash, councilStats, councilSet, summitStats, summitSet, worldCalStats, SCENARIOS, applyScenario, gridSetRate, gridRateCost, gridRateMax, tradeByPartner, trendForecast, TREND_M, filGrowthParts, filLeverFx, applyCountry, inst, localize, countryName, laborFactor, workingAge, skillReliefParts, skillLevers, SKILL_NAME, firmStats, firmEconomy, STAGES, desseinStatus, DESS, actorStats, actorStance, actorParts, ACT, emRatio, energyImports, historyVerdict, oppTaken, oppAppeal, concerns, topIssue, ISSUE, ssAccounts, ssSupport, ssVote, polF, provocation, activeDeals, DEAL, TS_NAME, sectorStats, regionEco, incomes, incomeImpact, walletOf, DEC_BASE, tradeSectors, tradeDrivers, tradePartners, TRADE_SECT, capacityParts, investItems, similarity, evasion, marketRate, ratingTarget, budgetSet, budgetPreview, budgetVote, budgetSupport, isReversal, pensionsMult, catF, CATS, LEV, LEVERS_OF, levChanges, levReversal, packageCost, fmtLev, levSnap, fmtPol, polVal, polLvl, snapPol, econStats, housingStats, tradeStats, keyStats, worldRanking, myRank, riskImpact, figures, FIGS, THEME_NAMES, growthEngines, deficitExplain, forecast, conjoncture, risksAll, neighborStats, elecFlows, taxGap, euForecast, euDecide, euLawsActive, euStats, euPick, euPactOk, euPresiding, EPG, BLOC, edpFlex, geoStats, defensePct, natoTarget, programCands, programToggle, programStats, mandateStatus, PROG_MAX, locStats, regionalPlanTerms, physStats, energyMix, territoryStats, congestion, geoOf, investChoose, investOdds, buildPreview, buildLaunch, buildStats, BUILD, regionNeeds, internalMigration, buildImpact, buildAdvice, buildCands, portStats, gridStats, gridForecast, gridSetTarget, gridSetShield, gridBuild, gridBuildPreview, gridImpact, gridCancel, gridCloseCoal, gridSetGoal, gridPlan, gridState, TECH, TECH_ORDER, paysPending, pendingMarkSeen, pendingUnseen, needUnderway, ssPreview, aiStats, euPostpone, euK, natLawStats, natPropose, powerStats, pwSet, filStats, filSet, FIL, aiTier, trendsStats, TREND, pwTariff, pwLift, pwLever, pwNegoOpen, pwNegoAct, pwOdds, pwLeverage, natLawsActive, NATL, legStats, legDeposit, legSet, legWithdraw, legCalendar, legSupport, euInitStats, euInitiative, euInitPreview, euInitEffort, famStats, famSetLook, famRename, famWant, famMeet, famPropose, famTime, famPublic, famToggle, famSchool, EUP, GP, projectAction, projectsStats, projectNeed, projectYield, VAR, projectsRunning, projectSpend, ministryEfficiency, NB, svcStats, svcFunding, svcSubst, movementStats, overheat, investExtra, investCapacity, SVC, INVEST, MOV, emissions, canRestructure, restructureDebt, businessStats, crisisLevel, canUnionNat, formUnionNat, canDeclareEmergency, declareEmergency, crisisMeasure, activeMeasures, onceMoney, CM, fmtNum, redLines, amendText, amendSet, billEff, billOdds, billChoice, senateSupport, ccRisk, agendaMax, agendaUsed, billSlots, synergiesOf, synF, AGENDA, SENATE, SENATE_MAJ, migrationFlows, originMix, weightedPressure, regionalPolicyFx, regionalBias, ORIG, saturate, grossImmigration, emigration, integrationRate, migrantPressure, COUNTRY, turnsLeft, oldShare, dependency, fertility, netMigration, referendumCost, referendumForecast, callReferendum, cancelReferendum, canDissolve, dissolve, resign, successors, handOver, party: pty, activeParties, TRAITS, autoDoctrine, spectrumLabel, customPreview, congressPreview, holdCongress, CONGRESS_COST, voterSample, shares, effGroups, DYN, acceptCoalition, resolveOppBill, rivalAction, mediaAction, inCampaign, campaignSet, campaignTheme, campaignFund, campaignUsed, answerDebate, stateVisit, regionalPlan, tradeRel, POW, MED, DEB, ACH, coherence, govPosition, partyIdeal, hasTrait, honeymoon, affinityParts, negotiateCost, graph, policyPopularity, appointMinister, RESHUFFLE_COST
   };
