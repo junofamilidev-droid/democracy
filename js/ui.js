@@ -1665,6 +1665,7 @@
         <div class="vote-box"><div class="label">Vote au Parlement</div>
           <div class="vote-strip">${strip}</div>
           <p class="small">Assemblée : ${nf0.format(sup.yes)} voix attendues, ${M.MAJORITY} requises</p>
+          ${sup.fisc.pen > 0.05 ? `<p class="small bad"><b>« Qui paie ? »</b> Avec un déficit de ${nf1.format(sup.fisc.def * 100)} %, les députés rechignent à voter ${mdf(sup.fisc.net)} de dépenses non financées. Déposez une recette ou une économie le même trimestre.</p>` : sup.fisc.own > 0.5 && sup.fisc.others < -0.5 && sup.fisc.def > 0.05 ? '<p class="small good">Dépense financée par un autre texte de ce trimestre.</p>' : ''}
           <div class="odds ${sup.prob > 0.7 ? 'good' : sup.prob > 0.4 ? 'warn' : 'bad'}"><span class="num">${pct(sup.prob)}</span><small>chances à l’Assemblée</small></div>
           <p class="small">Sénat : <b class="${pv.senate.prob > 0.6 ? 'good' : pv.senate.prob > 0.35 ? 'warn' : 'bad'}">${pct(pv.senate.prob)}</b> <span class="muted">— s’il rejette, navette d’un trimestre</span></p>
           ${pv.cc.p > 0 ? `<p class="small bad">${I('alert')} Risque de censure constitutionnelle : ${pct(pv.cc.p)} (${esc(pv.cc.why[0])})</p>` : ''}

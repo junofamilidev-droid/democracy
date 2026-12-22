@@ -355,7 +355,7 @@
     // Écologie & énergie
     { id: 'defense', cat: 'securite', name: 'Défense', start: 0.4, cost: 130, pc: 10, lag: 0.2,
       axis: { social: 0.5, econ: 0.1 }, desc: 'Armées, équipements, programme spatial, exportations d’armes, service national, opérations extérieures.',
-      fx: { securite: 0.06, aeronautique: 0.20, industrie: 0.04, innovation: 0.03 }, grp: { conservateurs: 0.15, progressistes: -0.10, ouvriers: 0.03 } },
+      fx: { securite: 0.06, aeronautique: 0.20, industrie: 0.04, innovation: 0.03 }, grp: { conservateurs: 0.25, retraites: 0.06, progressistes: -0.10, ouvriers: 0.05 } },
     { id: 'renouvelables', cat: 'ecologie', name: 'Énergies renouvelables', start: 0.3, cost: 25, pc: 8, lag: 0.2,
       axis: { eco: 1 }, desc: 'Éolien, solaire, réseaux de chaleur.',
       fx: { environnement: 0.20, innovation: 0.05, emploi: 0.02 },
@@ -379,7 +379,7 @@
       fx: { climat: 0.25, infrastructures: 0.02 }, grp: { ruraux: 0.05, retraites: 0.02, ecologistes: 0.04 } },
     { id: 'anticorruption', cat: 'institutions', name: 'Transparence & anticorruption', start: 0.3, cost: 3, pc: 8, lag: 0.3,
       axis: { social: -0.2 }, desc: 'Autorité indépendante, déclarations de patrimoine, lobbying encadré.',
-      fx: { confiance: 0.18 },
+      fx: { confiance: 0.12 },
       grp: { progressistes: 0.10, classeMoyenne: 0.05 } },
     { id: 'fraude', cat: 'institutions', name: 'Lutte contre la fraude', start: 0.3, cost: 3, pc: 6, lag: 0.25,
       axis: { econ: -0.4 }, desc: 'Contrôleurs du fisc et des prestations, croisement des données, coopération internationale : chaque euro investi en rapporte plusieurs.',
@@ -1181,7 +1181,7 @@
       money: 0.4, fx: { egalite: 0.0012, economie: -0.0008, innovation: -0.0005 }, grp: { entrepreneurs: -0.006, progressistes: 0.002, ouvriers: 0.001 } },
     { id: 'niches', host: 'impot_revenu', name: 'Niches fiscales supprimées', min: 0, max: 100, step: 10, start: 0, unit: ' %', span: 50, pc: 8, lag: 0.4, axis: { econ: -0.2 },
       desc: 'Moins d’exceptions, une base plus large, mais chaque niche a ses défenseurs.',
-      money: 0.2, fx: { confiance: 0.0003, economie: -0.0001 }, grp: { entrepreneurs: -0.0012, classeMoyenne: -0.0008, ruraux: -0.0005, progressistes: 0.0005 } },
+      money: 0.2, fx: { confiance: 0.0003, economie: -0.0001 }, grp: { entrepreneurs: -0.0018, classeMoyenne: -0.0014, ruraux: -0.0008, retraites: -0.0008, familles: -0.0006, progressistes: 0.0005 } },
     // TVA
     { id: 'taux_reduit', host: 'tva', name: 'Taux réduit (alimentation, énergie)', min: 0, max: 10, step: 0.5, start: 5.5, unit: ' %', span: 3, pc: 7, lag: 0.7, axis: { econ: 0.3 },
       desc: 'Chaque point rapporte gros, mais touche d’abord les ménages modestes qui consomment tout leur revenu.',
