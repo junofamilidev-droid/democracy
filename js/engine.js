@@ -14,7 +14,8 @@
   const MOV = Object.fromEntries(MOVEMENTS.map(m => [m.id, m]));
   const CM = Object.fromEntries(CRISIS_MEASURES.map(m => [m.id, m]));
   const LEV = Object.fromEntries(LEVERS.map(l => [l.id, l]));
-  const LEVERS_OF = id => LEVERS.filter(l => l.host === id);
+  // les règles constitutionnelles se changent dans le dossier Constitution, pas par une loi ordinaire
+  const LEVERS_OF = id => LEVERS.filter(l => l.host === id && !l.consti);
   const ORIG = Object.fromEntries(ORIGINS.map(o => [o.id, o]));
   const COUNTRY = Object.fromEntries(COUNTRIES.map(c => [c.id, c]));
   const ALL_DILEMMAS = [...DILEMMAS, ...INTL_DILEMMAS];
@@ -385,7 +386,7 @@
     }
     if (s.calibrated && s.u0 !== undefined) sectorStats(s).rows.forEach(r => { if (r.ind && r.shortage > 0.002) parts[r.ind].push({ kind: 'macro', label: 'Pénurie de main-d’œuvre', value: -0.25 * r.shortage }); });
     if (s.macro && s.macro.ev !== undefined && s.calibrated) {
-      const dev = s.macro.ev - 0.18;
+      const dev = s.macro.ev - EV0();
       parts.environnement.push({ kind: 'macro', label: 'Voitures électriques sur les routes', value: 0.12 * dev });
       parts.energie.push({ kind: 'macro', label: 'Recharge des voitures électriques', value: -0.04 * dev });
       parts.pouvoir_achat.push({ kind: 'macro', label: 'Voitures électriques (moins chères à l’usage)', value: 0.03 * dev });
@@ -398,7 +399,7 @@
     if (s.macro && s.macro.ai !== undefined && s.calibrated) {
       const dev = s.macro.ai - 0.15;
       [['economie', 0.10], ['competitivite', 0.10], ['innovation', 0.06], ['tech', 0.15], ['emploi', -0.12], ['egalite', -0.05]].forEach(([k, w]) => parts[k].push({ kind: 'macro', label: 'Diffusion de l’intelligence artificielle', value: w * dev }));
-      parts.environnement.push({ kind: 'macro', label: 'Émissions de CO₂', value: -0.35 * (emissions(s).value / 400 - 1) });
+      parts.environnement.push({ kind: 'macro', label: 'Émissions de CO₂', value: -0.35 * (emissions(s).value / real('co2') - 1) });
     }
     if (s.world && s.calibrated) { const d = (s.rank0 || 0) - myRank(s); if (d) { parts.entreprises.push({ kind: 'macro', label: 'Rang économique mondial', value: 0.015 * d }); parts.confiance.push({ kind: 'macro', label: 'Rang économique mondial', value: 0.01 * d }); } }
     if (s.eff.aide_developpement !== undefined && s.calibrated) parts.cohesion.push({ kind: 'macro', label: 'Aide au développement (moins de départs forcés)', value: 0.02 * (s.eff.aide_developpement - POL.aide_developpement.start) });
@@ -424,7 +425,7 @@
       if (p.state === 'done') Object.entries(g.fx).forEach(([k, w]) => parts[k].push({ kind: 'project', id: p.id, label: 'Grand projet : ' + g.name, value: w * projectYield(p) }));
       else if (p.state === 'run') { parts.emploi.push({ kind: 'project', id: p.id, label: 'Chantier : ' + g.name, value: 0.004 }); parts.economie.push({ kind: 'project', id: p.id, label: 'Chantier : ' + g.name, value: 0.003 }); }
     });
-    if (s.svc) Object.entries(SVC).forEach(([id, sv]) => { const st = s.svc[id]; if (st < 0.92) parts[sv.ind].push({ kind: 'service', id, label: `${sv.name} à bout de souffle`, value: -0.9 * (0.92 - st) }); });
+    if (s.svc) Object.entries(SVC).forEach(([id, sv]) => { const st = s.svc[id]; if (st < 0.92) parts[sv.ind].push({ kind: 'service', id, label: `${sv.name} à bout de souffle`, value: -(id === 'justice' ? 0.5 : 0.9) * (0.92 - st) }); });
     Object.entries(s.strikes || {}).forEach(([id, st]) => Object.entries(MOV[id].damage).forEach(([k, w]) => parts[k].push({ kind: 'strike', id, label: MOV[id].title, value: w * st.int })));
     activeMeasures(s).forEach(m => Object.entries(m.fx).forEach(([k, w]) => parts[k].push({ kind: 'crisis', id: m.id, label: 'Urgence : ' + m.name, value: w * m.fade })));
     if (s.emergency) parts.libertes.push({ kind: 'crisis', label: 'État d’urgence économique', value: -0.03 });
@@ -1013,7 +1014,7 @@
   function oppAppeal(s) {
     const pr = s.opposition && s.opposition.program; if (!pr) return {};
     const AT = oppAttacks(s), sev = clamp(AT.reduce((a, x) => a + x.w, 0) / 3, 0, 1);
-    const w = clamp((s.turn - (s.termStart || 0)) / TERM, 0.25, 1) * (0.4 + 0.6 * pr.cred) * 0.45 * (1 + 0.5 * sev);
+    const w = clamp((s.turn - (s.termStart || 0)) / Math.max(4, s.electionTurn - (s.termStart || 0)), 0.25, 1) * (0.4 + 0.6 * pr.cred) * 0.45 * (1 + 0.5 * sev);
     const out = {};
     pr.items.forEach(x => { if (oppTaken(s, x)) return; Object.entries(x.grp).forEach(([g, v]) => { out[g] = (out[g] || 0) + v * w; }); });
     AT.forEach(x => Object.entries(x.grp).forEach(([g, v]) => { out[g] = (out[g] || 0) + 0.008 * x.w * v; }));
@@ -1367,6 +1368,7 @@
     s.effMin0 = Object.fromEntries(CATS.map(c => [c, ministryEfficiency(s, c)]));
     s.calibrated = true;
     s.parts0 = partsSnapshot(s);
+    s.rv = 1;
     { const i0 = incomes(s); s.inc0 = { poverty: i0.poverty, median: i0.median, s8020: i0.s8020 }; }
     s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value]));
     s.enImp0 = energyImports(s).total / (s.gdp / GDP0);
@@ -1383,7 +1385,7 @@
     s.macro.growth = (s.ind.economie - 0.45) * 0.12 + 0.012;
     s.macro.ai = 0.15; s.svc = Object.fromEntries(Object.keys(SVC).map(id => [id, 1])); s.strikes = {}; s.strikeCd = {};
     s.projects = []; s.euLaws = {}; s.euVoted = []; s.macro.relOrient0 = s.rel ? s.rel.orient : 0.5; s.macro.relSud0 = s.rel ? s.rel.sud : 0.5; s.events = {};
-    s.macro.fossil0 = Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables); s.macro.ev = 0.18; s.macro.evImp0 = 0.18 * (1 - batteryShare(s));
+    s.macro.fossil0 = Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables); s.macro.ev = EV0(); s.macro.evImp0 = EV0() * (1 - batteryShare(s));
     crisisUpdate(s, null);
     allocateSeats(s, 0.53);
     senateInit(s);
@@ -1909,8 +1911,8 @@
     s.debt -= fin.balance / 4;
     s.lastBalance = fin.balance; s.lastPrimary = fin.balance + fin.interest;
     if (s.lev.regle_or && fin.balance / s.gdp < -0.03) {
-      s.capital = clamp(s.capital - 2, 0, CAP_MAX); s.ind.confiance = clamp(s.ind.confiance - 0.004, 0, 1);
-      if (!s.goldLog || s.turn - s.goldLog >= 4) { s.goldLog = s.turn; log(s, 'crise', 'Règle d’or violée : le déficit dépasse 3 % du PIB. L’opposition et la Cour des comptes vous le reprochent.'); }
+      s.capital = clamp(s.capital - 1, 0, CAP_MAX); s.ind.confiance = clamp(s.ind.confiance - 0.002, 0, 1);
+      if (!s.goldLog || s.turn - s.goldLog >= 4) { s.goldLog = s.turn; log(s, 'crise', 'Règle d’or violée : le déficit dépasse 3 % du PIB. Le Conseil constitutionnel et la Cour des comptes vous rappellent à l’ordre : un point de capital par trimestre tant que cela dure.'); }
     }
     macroTurn(s, report);
     const GE = growthEngine(s, true), realQ = GE.total / 4 + gauss(s) * 0.002;
@@ -2520,7 +2522,7 @@
   function oppProgCost(s) { const sc = s.gdp / GDP0; return -(s.opp.prog || []).reduce((a, x) => { const p = POL[x.pid]; return a + (p.cost ? -p.cost * (x.to - x.from) * sc : p.revenue ? p.revenue * (x.to - x.from) * sc : 0); }, 0); }
   function oppProgCred(s) { const c = oppProgCost(s), O = s.opp; return clamp(1 - Math.max(0, c - 20) / 60, 0.2, 1) * (1 - 0.06 * Math.max(0, (O.progChanges || 0) - 4)); }
   function oppProgCalc(s) { const O = s.opp, g = {}; (O.prog || []).forEach(x => Object.entries(grpImpact(s, x.pid, x.to)).forEach(([k, v]) => { g[k] = (g[k] || 0) + v; })); O.progG = g; }
-  function oppProgWeight(s) { return (0.3 + 0.7 * clamp(1 - (s.electionTurn - s.turn) / TERM, 0, 1)) * oppProgCred(s); }
+  function oppProgWeight(s) { return (0.3 + 0.7 * clamp(1 - (s.electionTurn - s.turn) / Math.max(4, s.electionTurn - (s.termStart || 0)), 0, 1)) * oppProgCred(s); }
   function oppProgToggle(s, pid, to) {
     oppExtraInit(s); const O = s.opp, i = O.prog.findIndex(x => x.pid === pid);
     if (i >= 0) O.prog.splice(i, 1); else { if (O.prog.length >= 6) return { ok: false, error: 'Six mesures au plus : un programme trop long n’est pas crédible.' }; O.prog.push({ pid, to: snapPol(pid, to), from: s.pol[pid], at: s.turn }); }
@@ -2742,7 +2744,7 @@
   function oldShare(s) { return s.demo.ages[3] + s.demo.ages[4]; }
   function dependency(s) { const a = s.demo.ages; return (a[3] + a[4]) / (a[1] + a[2]); }
   // la fécondité part du niveau réel du pays et répond fortement à la politique familiale, au logement et au pouvoir d'achat
-  function fertility(s) { const n0 = (s.indStart && s.indStart.natalite != null) ? s.indStart.natalite : s.ind.natalite; return Math.max(0.8, 1.1 + n0 * 1.5 + 2.6 * (s.ind.natalite - n0)) + (s.demo && s.demo.stock ? 2 * (s.demo.stock.hum * 1.5 + s.demo.stock.unsk) / s.demo.pop : 0); }
+  function fertility(s) { const n0 = (s.indStart && s.indStart.natalite != null) ? s.indStart.natalite : s.ind.natalite; return Math.max(0.8, real('fert') + 2.6 * (s.ind.natalite - n0)) + (s.demo && s.demo.stock ? 2 * (s.demo.stock.hum * 1.5 + s.demo.stock.unsk) / s.demo.pop : 0); }
   function grossImmigration(s) { const f = migrationFlows(s); return f.qual + f.unsk + f.hum; }
   // flux annuels par filière (millions) : le contrôle fixe le volume, la sélection le profil, l'asile la part humanitaire
   function migrationFlows(s) {
@@ -2789,7 +2791,7 @@
   function integrationRate(s) { return clamp(0.06 + 0.25 * s.eff.integration + 0.12 * (s.ind.emploi - 0.5) + 0.08 * (s.ind.education - 0.5) + 0.05 * (s.ind.cohesion - 0.5), 0.02, 0.45); }
   function migrantPressure(s) { return s.demo.newcomers / s.demo.pop; }
   // population en âge de travailler : 20-59 ans, plus les 60-79 ans qui travaillent encore selon l'âge de départ
-  function workingAge(s) { const d = s.demo; if (!d) return 1; const a = d.ages; const ret = s.levEff && s.levEff.age !== undefined ? s.levEff.age : LEV.age.start; return d.pop * (a[1] + a[2] + a[3] * clamp((ret - 60) / 20, 0, 0.5)); }
+  function workingAge(s) { const d = s.demo; if (!d) return 1; const a = d.ages; const ret = s.levEff && s.levEff.age !== undefined ? s.levEff.age : LEV.age.start; return d.pop * (a[1] + a[2] + a[3] * clamp((ret - 60) / 45, 0, 0.35)); }
   // la croissance réelle, moteur par moteur (par an) : l'économie, la population active, la productivité, et l'élan d'un miracle économique
   function growthEngine(s, step) {
     const M_ = s.macro, st = s.indStart || {}, lf = laborFactor(s);
@@ -2797,7 +2799,7 @@
     const lfG = M_.lfH.length >= 2 ? (lf / M_.lfH[0] - 1) * 4 / (M_.lfH.length - (step ? 1 : 0) || 1) : 0;
     let prodAI = 0; try { if (s.ai && s.ai.x0) prodAI = aiTier(s).prod - s.ai.x0.prod; } catch (e) { prodAI = 0; }
     const parts = [
-      { id: 'eco', label: 'Santé de l’économie (demande, investissement, confiance)', value: (s.ind.economie - 0.45) * 0.12 },
+      { id: 'eco', label: 'Santé de l’économie (demande, investissement, confiance)', value: (s.ind.economie - 0.425) * 0.12 },
       { id: 'pop', label: 'Population active (naissances, immigration, âge de départ)', value: 0.8 * Math.max(0, lfG + 0.004) + 0.4 * Math.min(0, lfG + 0.008) },
       { id: 'prod', label: 'Productivité (IA, innovation, technologie)', value: Math.min(0.035, 0.6 * prodAI + 0.03 * ((s.ind.innovation ?? 0.5) - (st.innovation ?? s.ind.innovation ?? 0.5)) + 0.02 * ((s.ind.tech ?? 0.5) - (st.tech ?? s.ind.tech ?? 0.5))) },
       { id: 'boom', label: 'Élan d’un miracle économique (investisseurs et talents affluent)', value: M_.boom || 0 }
@@ -2813,7 +2815,7 @@
   function demographyYear(s, report) {
     const d = s.demo;
     const n = d.ages.map(a => a * d.pop);
-    const mort = [0.0005, 0.001, 0.004, 0.02, 0.12].map(m => m * (1.3 - 0.6 * s.ind.sante));
+    const mort = [0.0004, 0.0008, 0.0035, 0.015, 0.085].map(m => m * (1.3 - 0.6 * s.ind.sante));
     const births = (n[1] / 2) * fertility(s) / 20;
     const deaths = n.reduce((a, x, i) => a + x * mort[i], 0);
     const next = n.map((x, i) => x * (1 - mort[i]));
@@ -3154,7 +3156,7 @@
       log(s, 'crise', 'Krach immobilier : la hausse des taux fait éclater la bulle. Les prix chutent, les chantiers s’arrêtent, les banques resserrent le crédit.');
     }
     M_.cbPrev = M_.cb;
-    M_.ev = (M_.ev ?? 0.18) + (evTarget(s) - (M_.ev ?? 0.18)) * 0.15;
+    M_.ev = (M_.ev ?? EV0()) + (evTarget(s) - (M_.ev ?? EV0())) * 0.15;
     M_.ai = (M_.ai ?? 0.15) + (aiTarget(s) - (M_.ai ?? 0.15)) * 0.1;
   }
   function housingStats(s) {
@@ -3162,7 +3164,7 @@
     // prix vers lequel le marché tend si rien ne change (demande freinée par les prix, retour à la normale)
     const d0 = demand + 0.9 * (housingReal(s) / 100 - 1);
     const eq = 100 * (1 + 0.025 * (d0 - supply) / (0.0225 + 0.012 + 0.015));
-    return { priceReal: housingReal(s), eq, build: Math.round(M_.build / 100 * 380) * 1000, mortgage: M_.cb + 0.012, demand, supply, crash: M_.crash, mom: M_.hpMom,
+    return { priceReal: housingReal(s), eq, build: Math.round(M_.build / 100 * real('logements')) * 1000, mortgage: M_.cb + 0.012, demand, supply, crash: M_.crash, mom: M_.hpMom,
       demandParts: housingDemandParts(s), supplyParts: [{ label: 'Construction', value: M_.build / 100 - 1 }, ...levHousingParts(s, 'supply')], buildParts: housingBuildParts(s) };
   }
 
@@ -3179,7 +3181,7 @@
       { label: 'Tendance mondiale (batteries moins chères)', value: 0.004 * s.turn }
     ].filter(p => Math.abs(p.value) > 1e-4);
   }
-  function evTarget(s) { return clamp(0.18 + evTargetParts(s).reduce((a, p) => a + p.value, 0), 0.02, 0.98); }
+  function evTarget(s) { return clamp(EV0() + evTargetParts(s).reduce((a, p) => a + p.value, 0), 0.02, 0.98); }
 
   // --------------------------------------------------------------------------- commerce extérieur
   // gaz (chauffage, industrie, centrales) et pétrole (voitures, camions) : ce que coûte la dépendance aux hydrocarbures
@@ -3190,8 +3192,8 @@
     let gasF = clamp(1 - 0.85 * surplus, 0.1, 2) * (projectDone(s, 'renovation') ? 0.85 : 1);
     // avec le parc électrique : le gaz des centrales suit leur production réelle, celui du chauffage la rénovation et la sobriété
     if (s.grid && s.grid.share0) { const G = gridState(s); if (s.grid.gas0 == null) s.grid.gas0 = Math.max(1, G.gen.gaz + 0.5 * (G.gen.coal || 0)); const heat = (projectDone(s, 'renovation') ? 0.85 : 1) * (1 - 0.12 * ((s.levEff && s.levEff.sobriete) || 0)) * (1 - 0.15 * pe(s, 'taxe_carbone')) * (1 - 0.2 * pe(s, 'normes_env')) * Math.max(0.6, 1 - 0.012 * s.turn / 4); gasF = clamp(0.65 * heat + 0.35 * (G.gen.gaz + 0.5 * (G.gen.coal || 0)) / s.grid.gas0, 0.1, 2); }
-    const ev = M_.ev ?? 0.18;
-    const oilF = clamp((1 - 0.75 * (ev - 0.18) / 0.82) * (1 - 0.15 * pe(s, 'transports')) * (1 - 0.1 * pe(s, 'taxe_carbone')), 0.15, 1.5);
+    const ev = M_.ev ?? EV0();
+    const oilF = clamp((1 - 0.75 * (ev - EV0()) / 0.82) * (1 - 0.15 * pe(s, 'transports')) * (1 - 0.1 * pe(s, 'taxe_carbone')), 0.15, 1.5);
     const gas = 45 * gasF * price * sc, oil = 65 * oilF * price * sc * ((s.oil ?? 75) / 75);
     return { gas, oil, total: gas + oil, gasF, oilF, price };
   }
@@ -3199,7 +3201,7 @@
     const M_ = s.macro, st = s.indStart || {};
     const fossil = Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables);
     const acc = (() => { const l = LEV.accords; const v = s.lev.accords, pr = s.levEff.accords; return v === 1 ? 0.04 * pr : v === 2 ? -0.05 * pr : 0; })();
-    const cap = batteryShare(s), ev = M_.ev ?? 0.18;
+    const cap = batteryShare(s), ev = M_.ev ?? EV0();
     return {
       demand: [
         { label: 'Demande intérieure (croissance)', value: 0.35 * clamp(s.ind.economie - (st.economie ?? 0.48), -0.3, 0.3) },
@@ -3207,8 +3209,10 @@
       ].filter(p => Math.abs(p.value) > 1e-4),
       leak: [
         { label: 'Gaz et pétrole importés', value: (energyImports(s).total / (s.gdp / GDP0) - (s.enImp0 ?? 110)) / (((CUR && CUR.imp) || 0.33) * GDP0) },
-        { label: 'Voitures électriques importées', value: 0.25 * (ev * (1 - cap) - (M_.evImp0 ?? 0.18 * 0.66)) },
-        { label: 'Droits de douane', value: -0.5 * (s.eff.protectionnisme - POL.protectionnisme.start) - 0.002 * (s.levEff.douane_ve - LEV.douane_ve.start) },
+        { label: 'Voitures électriques importées', value: 0.25 * (ev * (1 - cap) - (M_.evImp0 ?? EV0() * 0.66)) },
+        { label: 'Droits de douane', value: -0.5 * (s.eff.protectionnisme - POL.protectionnisme.start) },
+        // les voitures pèsent environ 7 % des importations : on ne peut pas en économiser davantage
+        { label: 'Voitures importées taxées', value: -0.05 * (Math.exp(-LEV.douane_ve.start / 40) - Math.exp(-s.levEff.douane_ve / 40)) },
         { label: 'Industrie nationale', value: -0.3 * (s.ind.industrie - (st.industrie ?? 0.4)) },
         { label: 'Filière automobile nationale', value: -0.2 * (s.ind.automobile - (st.automobile ?? 0.42)) },
         { label: 'Préférence nationale', value: -0.02 * s.levEff.made_in },
@@ -3228,7 +3232,7 @@
   // le commerce extérieur secteur par secteur : même total que le modèle agrégé, réparti selon la force de chaque filière
   const TRADE_SECT = [
     { id: 'aeronautique', name: 'Aéronautique et spatial', ind: 'aeronautique', e: 70, i: 25, k: 2 },
-    { id: 'automobile', name: 'Automobile', ind: 'automobile', e: 55, i: 70, k: 2, leak: { 'Voitures électriques importées': 1, 'Filière automobile nationale': 1 } },
+    { id: 'automobile', name: 'Automobile', ind: 'automobile', e: 55, i: 70, k: 2, leak: { 'Voitures électriques importées': 1, 'Filière automobile nationale': 1, 'Voitures importées taxées': 1 } },
     { id: 'agri', name: 'Agriculture et agroalimentaire', ind: 'agriculture', e: 75, i: 62, k: 1.8, leak: { 'Accords de libre-échange': 0.3 } },
     { id: 'pharma', name: 'Médicaments', ind: 'medicaments', e: 40, i: 35, k: 2 },
     { id: 'industrie', name: 'Luxe, chimie, machines et autres biens', ind: 'industrie', e: 265, i: 360, k: 1.5, leak: { 'Droits de douane': 1, 'Industrie nationale': 1, 'Préférence nationale': 1, 'Accords de libre-échange': 0.7 } },
@@ -3288,7 +3292,7 @@
     const L = Object.values(loss).reduce((a, b) => a + b, 0), G = Object.values(gain).reduce((a, b) => a + b, 0);
     const W = POWERS.reduce((a, q) => a + powerShare(q.id), 0);
     // achats : l'énergie vient surtout des pays émergents et des États-Unis, les voitures électriques de Chine ; vos droits de douane détournent les achats
-    const en = energyImports(s), ev = (s.macro && s.macro.ev) ?? 0.18, cn = (s.trends || []).find(x => x.id === 've_chine' && !x.done);
+    const en = energyImports(s), ev = (s.macro && s.macro.ev) ?? EV0(), cn = (s.trends || []).find(x => x.id === 've_chine' && !x.done);
     const car = 45 * sc * ev * (cn ? trendMetric(s, 've_chine', s.turn - cn.at, trendFactor(s, 've_chine')) : 8) / 100 * 3;
     const tar = {}; Object.keys(PW_ACT).forEach(pid => { tar[pid] = s.pw && s.pw.app && s.pw.app[pid] ? 0.4 * s.pw.app[pid].tariff * big * PW_ACT[pid].imp : 0; });
     const EN = { sud: 0.6, atlantique: 0.25, union: 0.15, orient: 0 };
@@ -3327,7 +3331,7 @@
 
   // --------------------------------------------------------------------------- revenus des ménages, par dixième de la population
   // niveau de vie mensuel moyen de chaque dixième (du plus modeste au plus aisé), en euros d'aujourd'hui
-  const DEC_BASE = [870, 1250, 1480, 1700, 1920, 2150, 2430, 2780, 3330, 5800];
+  const DEC0 = [870, 1250, 1480, 1700, 1920, 2150, 2430, 2780, 3330, 5800], DEC_BASE = DEC0.slice();
   // qui paie et qui reçoit : part de chaque dixième dans un impôt ou une prestation
   const INC = {
     prog: [0, 0, 0.005, 0.015, 0.03, 0.05, 0.08, 0.12, 0.2, 0.5],
@@ -3455,6 +3459,23 @@
     reg: REGIONS.map(r => ({ name: r.name, desc: r.desc, pop: r.pop, bias: { ...r.bias } })), regEco: JSON.parse(JSON.stringify(REGION_ECO)),
     sec: SECTORS.map(x => ({ jobs: x.jobs, reg: [...x.reg] })), firms: Object.fromEntries(FIRMS.map(f => [f.id, [f.name, f.desc]])) };
   const NB_SLOTS = ['rhenanie', 'iberie', 'transalpie', 'albion'];
+  // les vrais ordres de grandeur de chaque pays (Eurostat, OCDE, instituts nationaux, 2023-2025) : ce que les chiffres affichés valent au départ
+  const REAL = {
+    france: { industrie: 11, innovation: 2.2, competitivite: 3, tech: 6, automobile: 1.5, aeronautique: 60, tourisme: 100, mobilite: 25, effort_logement: 23, esperance: 83, eleves: 478, sentiment: 52, pollution: 40, reseaux: 50, confiance: 34, cohesion: 50,
+      creations: 1000, faillites: 60, logements: 330, vacants: 490, ecart_fh: 14, obesite: 17, fumeurs: 23, ruptures: 4000, cambriolages: 220, detenus: 80000, co2: 370, ev: 0.18, fert: 1.53, rdv: 30, med: 2035, ineg: 1 },
+    allemagne: { industrie: 20, innovation: 3.1, competitivite: 7, tech: 5, automobile: 4.1, aeronautique: 52, tourisme: 37, mobilite: 20, effort_logement: 25, esperance: 81.2, eleves: 482, sentiment: 60, pollution: 25, reseaux: 45, confiance: 45, cohesion: 52,
+      creations: 590, faillites: 22, logements: 250, vacants: 1300, ecart_fh: 18, obesite: 19, fumeurs: 20, ruptures: 500, cambriolages: 80, detenus: 59000, co2: 650, ev: 0.19, fert: 1.28, rdv: 25, med: 2250, ineg: 0.99 },
+    italie: { industrie: 17, innovation: 1.4, competitivite: 2.8, tech: 4, automobile: 0.6, aeronautique: 18, tourisme: 58, mobilite: 13, effort_logement: 17, esperance: 83.4, eleves: 477, sentiment: 48, pollution: 60, reseaux: 45, confiance: 33, cohesion: 47,
+      creations: 320, faillites: 10, logements: 95, vacants: 420, ecart_fh: 9, obesite: 12, fumeurs: 20, ruptures: 3500, cambriolages: 150, detenus: 62000, co2: 385, ev: 0.05, fert: 1.07, rdv: 45, med: 1750, ineg: 1.13 },
+    espagne: { industrie: 12, innovation: 1.45, competitivite: 1.9, tech: 4.5, automobile: 2.4, aeronautique: 14, tourisme: 94, mobilite: 27, effort_logement: 19, esperance: 83.8, eleves: 477, sentiment: 62, pollution: 35, reseaux: 58, confiance: 36, cohesion: 45,
+      creations: 330, faillites: 9, logements: 100, vacants: 150, ecart_fh: 9, obesite: 16, fumeurs: 20, ruptures: 900, cambriolages: 90, detenus: 59500, co2: 275, ev: 0.07, fert: 0.96, rdv: 35, med: 1650, ineg: 1.14 }
+  };
+  const real = k => (REAL[(CUR || COUNTRY.france).id] || REAL.france)[k];
+  const EV0 = () => real('ev');
+  // des quantités : l'effet d'une mesure est proportionnel à la taille du secteur ; le reste est en points
+  const FIG_QTY = ['competitivite', 'automobile', 'aeronautique', 'tourisme'];
+  // un chiffre dont les causes sont exprimées pour la France, ramené à la taille du pays
+  function realStat(k, base, parts) { const v = real(k), q = v / base; return stat(v, parts.map(([l, x]) => [l, x * q])); }
   function applyCountry(id) {
     const C = COUNTRY[id] || COUNTRY.france;
     if (CUR && CUR.id === C.id) return C;
@@ -3462,6 +3483,9 @@
     POLICIES.forEach(p => { p.start = BASE.pol[p.id]; });
     Object.entries(C.pol || {}).forEach(([k, v]) => { if (POL[k]) POL[k].start = clamp(polLvl(k, v), 0, 1); });
     LEVERS.forEach(l => { l.start = BASE.lev[l.id]; });
+    const RR = REAL[C.id] || REAL.france;
+    FIGS.forEach(g => { if (g.a == null || RR[g.id] == null) return; g.a0 = g.a0 ?? g.a; g.b0 = g.b0 ?? g.b; g.a = RR[g.id]; g.b = FIG_QTY.includes(g.id) ? g.b0 * g.a / g.a0 : g.b0; });
+    DEC0.forEach((b, k) => { DEC_BASE[k] = Math.round(RR.med * Math.pow(b / 2035, RR.ineg)); });
     Object.entries(C.lev || {}).forEach(([k, v]) => { const l = LEVERS.find(x => x.id === k); if (l) l.start = clamp(v, l.min, l.max); });
     const tot = C.regions.reduce((a, r) => a + r[3], 0);
     REGIONS.forEach((r, k) => { const b = BASE.reg[k], i = REG_KEYS.indexOf(r.id), x = C.regions[i]; r.name = x ? x[0] : b.name; r.short = x ? x[1] : b.name; r.desc = x ? x[2] : b.desc; r.pop = x ? x[3] / tot : b.pop; r.bias = { ...b.bias };
@@ -3969,7 +3993,7 @@
   function provocation(s, pid) {
     let v = 1.0 * (s.pol.protectionnisme - POL.protectionnisme.start);
     if (pid === 'atlantique' && s.geo) v += 12 * Math.max(0, natoGap(s) - 0.003) + (s.euLaws && s.euLaws.taxe_numerique ? 0.06 : 0) - (s.geo.gas === 'usa' ? 0.04 : 0);
-    if (pid === 'atlantique') v += 0.04 * ((s.levEff.taxe_gafa ?? 3) - 3) + 0.002 * ((s.levEff.douane_ve ?? 10) - 10) + (s.lev.accords === 2 ? 0.1 : 0);
+    if (pid === 'atlantique') v += 0.04 * Math.max(-3, (s.levEff.taxe_numerique ?? LEV.taxe_numerique.start) - LEV.taxe_numerique.start) + 0.002 * ((s.levEff.douane_ve ?? 10) - 10) + (s.lev.accords === 2 ? 0.1 : 0);
     if (pid === 'orient') v += 0.005 * ((s.levEff.douane_ve ?? 10) - 10);
     if (pid === 'sud') v += (s.lev.accords === 2 ? 0.15 : 0);
     v += 0.08 * (s.levEff.made_in || 0);
@@ -5562,7 +5586,7 @@
   function noirParts(s) {
     noirInit(s); const N = s.noir, b = (N.burden ?? N.burden0 ?? 0) - (N.burden0 ?? 0), fr = POL.fraude ? s.eff.fraude - POL.fraude.start : 0;
     return [['Poids des prélèvements', 0.25 * b], ['Droit du travail et normes', 0.03 * pe(s, 'droit_travail')], ['Chômage', 0.25 * (unemp(s) - N.u0)], ['Confiance dans l’État', -0.04 * (s.ind.confiance - N.c0)],
-      ['Contrôles fiscaux et URSSAF', -0.015 * N.ctrl], ['Statuts simplifiés (micro-entreprise, chèque emploi)', -0.012 * N.simpl], ['Plafond des paiements en espèces', -0.008 * N.cash], ['Lutte contre la fraude (loi)', -0.04 * fr],
+      ['Contrôles fiscaux et sociaux', -0.015 * N.ctrl], ['Statuts simplifiés (micro-entreprise, chèque emploi)', -0.012 * N.simpl], ['Plafond des paiements en espèces', -0.008 * N.cash], ['Lutte contre la fraude (loi)', -0.04 * fr],
       ['Directeur du Trésor', -0.01 * (nomComp(s, 'tresor') - 0.6)], ['Polarisation et défiance', 0.03 * Math.max(0, polarV(s) - 0.42)]]
       .filter(p => Math.abs(p[1]) > 0.0005).map(([label, value]) => ({ label, value }));
   }
@@ -5581,13 +5605,13 @@
   function noirIndParts(s, parts) {
     if (!s.noir) return; const N = s.noir, d = N.inf - N.inf0;
     if (Math.abs(d) > 0.002) { parts.entreprises.push(zPart('Concurrence déloyale du travail au noir', -0.4 * d, 'noir')); parts.confiance.push(zPart('Fraude et travail au noir', -0.3 * d, 'noir')); parts.egalite.push(zPart('Travailleurs sans protection sociale', -0.25 * d, 'noir')); }
-    if (N.ctrl > 0.02) parts.entreprises.push(zPart('Contrôles fiscaux et URSSAF', -0.006 * N.ctrl, 'noir'));
+    if (N.ctrl > 0.02) parts.entreprises.push(zPart('Contrôles fiscaux et sociaux', -0.006 * N.ctrl, 'noir'));
     if (N.simpl > 0.02) parts.entreprises.push(zPart('Statuts simplifiés', 0.006 * N.simpl, 'noir'));
   }
   function noirMood(s, parts) {
     if (!s.noir) return; const N = s.noir, d = N.inf - N.inf0, add = (g, l, v) => { if (parts[g] && Math.abs(v) > 1e-4) parts[g].push(zPart(l, v, 'noir')); };
     add('classeMoyenne', 'Fraude impunie (ceux qui paient pour les autres)', -0.3 * Math.max(0, d)); add('classeMoyenne', 'Justice fiscale', 0.02 * N.ctrl);
-    add('entrepreneurs', 'Contrôles fiscaux et URSSAF', -0.03 * N.ctrl); add('entrepreneurs', 'Statuts simplifiés', 0.03 * N.simpl);
+    add('entrepreneurs', 'Contrôles fiscaux et sociaux', -0.03 * N.ctrl); add('entrepreneurs', 'Statuts simplifiés', 0.03 * N.simpl);
     add('precaires', 'Chasse au travail non déclaré', -0.02 * N.ctrl - 0.03 * N.cash); add('precaires', 'Statuts simplifiés', 0.02 * N.simpl);
     add('retraites', 'Plafond des paiements en espèces', -0.02 * N.cash); add('ruraux', 'Plafond des paiements en espèces', -0.015 * N.cash);
   }
@@ -5602,7 +5626,7 @@
     const st = s.indStart || {}, dI_ = k => (st[k] ?? s.ind[k]) - s.ind[k];
     return [['Écart d’humeur entre les groupes', 1.2 * Math.sign(sd - P.sd0) * Math.max(0, Math.abs(sd - P.sd0) - 0.02)], ['Inégalités qui se creusent', 0.5 * dI_('egalite')], ['Réformes brutales ou passées en force', P.shock], ['Mouvements sociaux en cours', 0.03 * nS],
       ['Réseaux sociaux peu régulés', 0.08 * (0.35 - medV(s, 'reg'))], ['Ingérence étrangère en cours', I ? (I.kind === 'reseaux' || I.kind === 'colere' ? 0.08 : 0.04) * ingK(s) : 0], ['Pression du pouvoir sur la presse', 0.1 * medV(s, 'press')],
-      ['Cohésion sociale qui se délite', 0.4 * dI_('cohesion')], ['Opposition frontale', s.mode === 'opp' && s.opp ? 0.05 * ((s.opp.line ?? 0.5) - 0.5) : 0], ['Référendum d’initiative citoyenne', s.consti && s.consti.ric ? -0.02 : 0]]
+      ['Cohésion sociale qui se délite', 0.4 * dI_('cohesion')], ['Opposition frontale', s.mode === 'opp' && s.opp ? 0.05 * ((s.opp.line ?? 0.5) - 0.5) : 0], ['Référendum d’initiative citoyenne', s.lev && s.lev.ric ? -0.02 : 0]]
       .filter(p => Math.abs(p[1]) > 0.003).map(([label, value]) => ({ label, value }));
   }
   function polarTarget(s) { return clamp(0.42 + zSum(polarParts(s)), 0.05, 0.95); }
@@ -5721,7 +5745,7 @@
   function medMoney(s) { return s.med ? 4 * s.med.budget * zsc(s) : 0; }
   function medTurn(s, report) {
     medInit(s); const M_ = s.med, old = M_.free; M_.free = clamp(M_.free + (medTarget(s) - M_.free) * 0.15, 20, 98);
-    if (s.turn % 4 === 1) { if (M_.free < 65 && s.rel) { s.rel.union = clamp(s.rel.union - 0.03, 0, 1); zEv(s, report, 'Bruxelles s’inquiète pour la presse', `Le rapport annuel sur l’État de droit vous classe ${Math.round(M_.free)}e sur 100 pour la liberté de la presse. Vos partenaires européens s’en émeuvent.`, false); }
+    if (s.turn % 4 === 1) { if (M_.free < 65 && s.rel) { s.rel.union = clamp(s.rel.union - 0.03, 0, 1); zEv(s, report, 'Bruxelles s’inquiète pour la presse', `Le rapport annuel sur l’État de droit vous donne ${Math.round(M_.free)} sur 100 pour la liberté de la presse. Vos partenaires européens s’en émeuvent.`, false); }
       if (M_.reg > 0.6 && s.wp) wpRel(s, 'usa', -0.01); }
     if (M_.press > 0.25 && zR(s, 2500) < 0.04 * M_.press * (M_.free / 70) * 4) { s.capital = Math.max(0, s.capital - 5); s.ind.confiance = clamp(s.ind.confiance - 0.03, 0.01, 0.99); M_.press = Math.max(0, M_.press - 0.3);
       zEv(s, report, 'Révélations : le pouvoir fait pression sur les rédactions', 'Des journalistes publient les SMS d’un conseiller exigeant le retrait d’une enquête. Scandale : vous devez relâcher la pression.', false, 'crise'); }
@@ -5762,13 +5786,14 @@
     O = O || (s.ctr && s.ctr.offer); if (!O) return null; const T = CTR.find(c => c.id === O.tpl), st = O.set, rel = s.wp ? wpRelOf(s, O.client) : 0.5;
     const parts = [['Relations avec le client', 0.5 * (rel - 0.5)], ['Qualité de votre industrie', 0.5 * ((s.ind[T.ind] ?? 0.5) - 0.5)], [`Face ${aRival(O.rival)}`, -0.08],
       ['Prix proposé', -0.7 * st.prix], ['Transfert de technologie', 0.25 * st.transfert], ['Production sur place', 0.2 * st.local], ['Conditions sur les droits humains', -0.25 * st.cond * O.hr],
-      ['Visite du chef de l’État', st.visite ? 0.1 : 0], ['Renseignement économique', 0.1 * (rensCap(s) - 0.45)]].filter(p => Math.abs(p[1]) > 0.002).map(([label, value]) => ({ label, value }));
+      ['Visite du chef de l’État', st.visite ? 0.1 : 0], ['Renseignement économique', 0.1 * (rensCap(s) - 0.45)], ...(T.fil === 'defense' && s.levEff && s.levEff.armes != null ? [['Votre loi sur les exportations d’armes', 0.2 * (s.levEff.armes - 50) / 50]] : [])].filter(p => Math.abs(p[1]) > 0.002).map(([label, value]) => ({ label, value }));
     return { p: clamp(0.45 + zSum(parts), 0.03, 0.95), parts };
   }
   function ctrGains(s, O) { const k = (1 + O.set.prix) * O.val, loc = 1 - 0.5 * O.set.local; return { val: k, jobs: O.jobs * loc, state: 0.04 * k }; }
   function ctrGen(s, report) {
     ctrInit(s); const C = s.ctr; if (C.offer || s.turn < 2 || zR(s, 2600) > 0.2) return;
-    const T = CTR[Math.floor(zR(s, 2601) * CTR.length)], cl = T.clients.filter(id => WPAM[id] && (!s.wp || wpRelOf(s, id) >= 0.3)); if (!cl.length) return;
+    // la loi sur les exportations d'armes décide de ce que vous pouvez vendre
+    const arms = s.levEff && s.levEff.armes != null ? s.levEff.armes : 50, L = CTR.filter(c => c.fil !== 'defense' || arms >= 20), T = L[Math.floor(zR(s, 2601) * L.length)], cl = T.clients.filter(id => WPAM[id] && (!s.wp || wpRelOf(s, id) >= 0.3)); if (!cl.length) return;
     const client = cl[Math.floor(zR(s, 2602) * cl.length)], r = zR(s, 2603);
     C.offer = { tpl: T.id, what: T.what, fil: T.fil, client, clientName: CTR_CL[client] || WPAM[client].name, val: Math.round(T.val[0] + r * (T.val[1] - T.val[0])), jobs: Math.round(T.jobs[0] + r * (T.jobs[1] - T.jobs[0])), rival: T.rivals[Math.floor(zR(s, 2604) * T.rivals.length)], hr: CTR_HR[client] || 0, until: s.turn + 2, sent: false, set: { prix: 0, transfert: 0, local: 0, cond: 0, visite: 0 } };
     if (!s.forecast) log(s, 'info', `Appel d’offres : ${zCap(C.offer.clientName)} veut acheter ${T.what} (${C.offer.val} Md€). ${C.offer.rival[0].toUpperCase() + C.offer.rival.slice(1)} est sur les rangs.`);
@@ -5853,7 +5878,7 @@
 
   // --------------------------------------------------------------------------- X5 · le renseignement
   function rensInit(s) { if (!s.rens) s.rens = { budget: 0, bEff: 0, tech: 0.3, ctrl: 0.5, note: null, opT: -1, last: null, log: [] }; }
-  function rensCap(s) { if (!s.rens) return 0.45; const R_ = s.rens; return clamp(0.35 + 0.2 * R_.bEff + 0.2 * R_.tech - 0.08 * R_.ctrl + 0.25 * (nomComp(s, 'rens') - 0.6), 0.1, 0.95); }
+  function rensCap(s) { if (!s.rens) return 0.45; const R_ = s.rens; return clamp(0.35 + 0.35 * (POL.surveillance ? pe(s, 'surveillance') : 0) + 0.2 * R_.bEff + 0.2 * R_.tech - 0.08 * R_.ctrl + 0.25 * (nomComp(s, 'rens') - 0.6), 0.1, 0.95); }
   function rensSet(s, f, v) { rensInit(s); if (f === 'budget') s.rens.budget = clamp(+v, 0, 1.5); else if (f === 'tech' || f === 'ctrl') s.rens[f] = clamp(+v, 0, 1); else return { ok: false }; return { ok: true }; }
   function rensMoney(s) { return s.rens ? s.rens.budget * zsc(s) : 0; }
   function rensExpo(s, base) { const R_ = s.rens; return clamp((base + 0.15 * R_.tech) * (1 - 0.6 * R_.ctrl) * (0.4 + medV(s, 'free') / 100) * (s.consti && s.consti.parquet ? 1.2 : 1), 0, 0.6); }
@@ -5955,7 +5980,7 @@
       O.bav = { turn: s.turn, open: true }; tfxAdd(s, 'Bavure policière', { fx: { libertes: -0.015, confiance: -0.015 }, grp: { jeunes: -0.03, progressistes: -0.03 } }, 6);
       polarInit(s); s.polar.v = clamp(s.polar.v + 0.04, 0.05, 0.95); Object.values(s.strikes || {}).forEach(st => { st.int = clamp(st.int + 0.2, 0.3, 1.5); });
       (s.riskMod = s.riskMod || []).push({ id: 'emeutes', v: 0.15, until: s.turn + 6, label: 'Colère après une bavure policière' });
-      zEv(s, report, 'Bavure lors d’une manifestation', 'Une vidéo montre un manifestant grièvement blessé par un tir de LBD. Elle fait le tour des réseaux sociaux. Que faites-vous ?', false, 'crise');
+      zEv(s, report, 'Bavure lors d’une manifestation', 'Une vidéo montre un manifestant grièvement blessé par un projectile de la police. Elle fait le tour des réseaux sociaux. Que faites-vous ?', false, 'crise');
     }
   }
   function ordBav(s, r, auto) {
@@ -5978,28 +6003,31 @@
 
   // --------------------------------------------------------------------------- X11 · réviser la Constitution
   const CONSTI = {
-    term: { name: 'Durée du mandat', opts: [[16, '4 ans'], [20, '5 ans'], [24, '6 ans']], pop: v => v === 16 ? 0.15 : v === 24 ? -0.35 : 0, lean: (P, v) => (v - 16) / 8 * 0.2 * (P.big ? 1 : -1) },
+    term: { name: 'Durée du mandat (dès la prochaine élection)', opts: [[16, '4 ans'], [20, '5 ans'], [24, '6 ans']], pop: v => v === 16 ? 0.15 : v === 24 ? -0.35 : 0, lean: (P, v) => (v - 16) / 8 * 0.2 * (P.big ? 1 : -1) },
     prop: { name: 'Part de proportionnelle aux législatives', opts: [[0, 'aucune'], [25, '25 %'], [50, '50 %'], [100, 'intégrale']], pop: v => 0.3 * v / 100, lean: (P, v) => (P.big ? -0.9 : 0.9) * v / 100 },
     ric: { name: 'Référendum d’initiative citoyenne', opts: [[0, 'non'], [1, 'oui']], pop: v => 0.45 * v, lean: (P, v) => v * (Math.abs(P.pos) >= 2 ? 0.8 : -0.6) },
     urg: { name: 'Limiter le passage en force des lois', opts: [[0, 'non'], [1, 'oui']], pop: v => 0.3 * v, lean: (P, v) => v * (P.gov ? -1 : 0.6) },
     parquet: { name: 'Indépendance du parquet', opts: [[0, 'non'], [1, 'oui']], pop: v => 0.2 * v, lean: (P, v) => v * (P.ideo.social < 0 ? 0.5 : -0.2) },
     regle: { name: 'Règle d’or budgétaire (déficit structurel limité)', opts: [[0, 'non'], [1, 'oui']], pop: v => 0.1 * v, lean: (P, v) => v * (P.ideo.econ > 0 ? 0.7 : -0.7) }
   };
-  function constiInit(s) { if (!s.consti) s.consti = { term: TERM, ric: 0, urg: 0, parquet: 0, regle: 0, draft: {}, used: -99, ricOpen: null, ricNext: 0, log: [] }; }
-  function constiCur(s, k) { constiInit(s); return k === 'prop' ? (s.lev ? s.lev.proportionnelle : 0) : s.consti[k]; }
+  function constiInit(s) { if (s.consti && s.lev) { if (s.consti.ric) { s.lev.ric = 1; s.consti.ric = 0; } if (s.consti.regle) { s.lev.regle_or = 1; s.consti.regle = 0; } } if (!s.consti) s.consti = { term: TERM, ric: 0, urg: 0, parquet: 0, regle: 0, draft: {}, used: -99, ricOpen: null, ricNext: 0, log: [] }; }
+  const CONSTI_LEV = { prop: 'proportionnelle', ric: 'ric', regle: 'regle_or' };
+  function constiCur(s, k) { constiInit(s); return CONSTI_LEV[k] ? (s.lev ? s.lev[CONSTI_LEV[k]] : 0) : s.consti[k]; }
   function constiDraft(s, k, v) { constiInit(s); if (!CONSTI[k]) return { ok: false }; v = +v; if (v === constiCur(s, k)) delete s.consti.draft[k]; else s.consti.draft[k] = v; return { ok: true }; }
   function constiItems(s) { constiInit(s); return Object.entries(s.consti.draft).map(([k, v]) => ({ k, v, C: CONSTI[k], from: constiCur(s, k) })); }
   function constiPop(s) { const it = constiItems(s); return it.length ? it.reduce((a, x) => a + x.C.pop(x.v) - x.C.pop(x.from), 0) / it.length : 0; }
+  // majorité requise : trois cinquièmes, sauf en Allemagne (deux tiers du Bundestag et du Bundesrat)
+  function constiMaj() { return (CUR || COUNTRY.france).id === 'allemagne' ? { k: 2 / 3, name: 'deux tiers' } : { k: 0.6, name: 'trois cinquièmes' }; }
   function constiCongress(s) {
     const it = constiItems(s); let yes = 0, sd = 0; const pol = polarV(s);
     const rows = factions(s).map(f => { const P0 = pty(s, f.id), P = { ...P0, big: f.seats > SEATS * 0.22, pos: (PARTY[f.id] || {}).pos || 0, gov: f.role !== 'opposition' };
       const lean = it.reduce((a, x) => a + x.C.lean(P, x.v) - x.C.lean(P, x.from), 0), base = f.role === 'gouvernement' ? 2 : f.role === 'coalition' ? 0.8 : -0.6;
       const p = sigmoid(base + 2 * lean - 2.5 * Math.max(0, pol - 0.42)); yes += f.seats * p; sd += f.seats * p * (1 - p) * 18; return { id: f.id, name: f.name, color: f.color, seats: f.seats, p }; });
-    const need = Math.ceil(SEATS * 0.6); return { rows, yes, need, p: it.length ? normCdf((yes - need) / Math.sqrt(Math.max(1, sd))) : 0 };
+    const need = Math.ceil(SEATS * constiMaj().k); return { rows, yes, need, p: it.length ? normCdf((yes - need) / Math.sqrt(Math.max(1, sd))) : 0 };
   }
   function constiRefOdds(s) { return constiItems(s).length ? clamp(sigmoid(1.2 * constiPop(s) * 3 + 5 * ((s.poll ?? 0.45) - 0.45) - 2 * Math.max(0, polarV(s) - 0.42)), 0.05, 0.95) : 0; }
   function constiReady(s) { constiInit(s); return s.consti.used !== s.termStart; }
-  function constiApply(s) { constiItems(s).forEach(x => { if (x.k === 'prop') { s.lev.proportionnelle = x.v; if (s.levEff) s.levEff.proportionnelle = x.v; } else s.consti[x.k] = x.v; }); }
+  function constiApply(s) { constiItems(s).forEach(x => { const l = CONSTI_LEV[x.k]; if (l) { s.lev[l] = x.v; if (s.levEff) s.levEff[l] = x.v; } else s.consti[x.k] = x.v; }); }
   function constiSubmit(s, how) {
     constiInit(s); const it = constiItems(s); if (!it.length) return { ok: false, error: 'Votre projet de révision est vide.' }; if (!constiReady(s)) return { ok: false, error: 'Une révision par mandat.' };
     const cost = how === 'referendum' ? 8 : 5; if (s.capital < cost) return { ok: false, error: `Capital politique insuffisant (${cost} requis).` };
@@ -6008,14 +6036,14 @@
     if (how === 'referendum') { const p = constiRefOdds(s); ok = zR(s, 3100) < p;
       if (ok) { constiApply(s); s.capital += 4; t = `Le peuple approuve la révision de la Constitution (${names}).`; }
       else { s.ind.confiance = clamp(s.ind.confiance - 0.02, 0.01, 0.99); polarInit(s); s.polar.v = clamp(s.polar.v + 0.04, 0.05, 0.95); s.capital = Math.max(0, s.capital - 6); t = `Le référendum constitutionnel est rejeté : un désaveu personnel plus qu’un vote sur le texte.`; } }
-    else { const C = constiCongress(s); ok = zR(s, 3101) < C.p; if (ok) { constiApply(s); t = `Le Congrès adopte la révision de la Constitution à la majorité des trois cinquièmes (${names}).`; } else t = `Le Congrès rejette la révision : ${Math.round(C.yes)} voix, il en fallait ${C.need}.`; }
+    else { const C = constiCongress(s); ok = zR(s, 3101) < C.p; if (ok) { constiApply(s); t = `Le Parlement adopte la révision de la Constitution à la majorité des ${constiMaj().name} (${names}).`; } else t = `Le Parlement rejette la révision : ${Math.round(C.yes)} voix, il en fallait ${C.need}.`; }
     log(s, ok ? 'bonus' : 'crise', t); s.consti.log.unshift({ turn: s.turn, text: t, ok }); s.consti.log = s.consti.log.slice(0, 6); s.consti.draft = {}; return { ok: true, passed: ok };
   }
   // le référendum d'initiative citoyenne : une demande populaire s'impose à l'agenda
   function ricTurn(s, report) {
     constiInit(s); const C = s.consti;
     if (C.ricOpen && s.turn >= C.ricOpen.until) ricResolve(s);
-    if (!C.ric || C.ricOpen || s.turn < C.ricNext || zR(s, 3200) > 0.25) return;
+    if (!s.lev.ric || C.ricOpen || s.turn < C.ricNext || zR(s, 3200) > 0.25) return;
     const pollNow = poll(s).value; let best = null;
     POLICIES.forEach((p, n) => { if (zR(s, 3210 + n) > 0.4) return; [-0.1, 0.1].forEach(d => { const to = clamp(Math.round((s.pol[p.id] + d) * 10) / 10, 0, 1); if (Math.abs(to - s.pol[p.id]) < 0.05) return; const g = grpImpact(s, p.id, to), m2 = { ...s.mood }; Object.entries(g).forEach(([k, v]) => { m2[k] = clamp(m2[k] + v, -1, 1); }); const gain = poll(s, m2).value - pollNow; if (!best || gain > best.gain) best = { pid: p.id, to, gain }; }); });
     if (best && best.gain > 0.001) { C.ricOpen = { ...best, from: s.pol[best.pid], until: s.turn + 2, stance: 0 }; C.ricNext = s.turn + 8; zEv(s, report, 'Référendum d’initiative citoyenne', `Un million de signatures : les citoyens exigent un vote sur « ${POL[best.pid].name} » (${fmtPol(best.pid, s.pol[best.pid])} → ${fmtPol(best.pid, best.to)}). Le scrutin aura lieu dans six mois.`, true); }
@@ -6031,22 +6059,16 @@
   }
   function constiIndParts(s, parts) {
     if (!s.consti) return; const C = s.consti, add = (k, l, v) => { if (parts[k] && Math.abs(v) > 2e-4) parts[k].push(zPart(l, v, 'const')); };
-    if (C.ric) { add('confiance', 'Référendum d’initiative citoyenne', 0.02); add('libertes', 'Référendum d’initiative citoyenne', 0.01); }
     if (C.urg) { add('confiance', 'Passage en force limité', 0.015); add('libertes', 'Passage en force limité', 0.01); }
     if (C.parquet) { add('confiance', 'Parquet indépendant', 0.02); add('libertes', 'Parquet indépendant', 0.015); }
-    if (C.regle) add('finance', 'Règle d’or budgétaire', 0.01);
   }
   function termLen(s) { return (s.consti && s.consti.term) || TERM; }
   function forceCost(s) { return FORCE_COST * (s.consti && s.consti.urg ? 2 : 1); }
-  function constiYear(s, report) {
-    if (!s.consti || !s.consti.regle || s.turn % 4 !== 0) return; const def = -(s.lastBalance || 0) / s.gdp;
-    if (def > 0.03) { s.capital = Math.max(0, s.capital - 4); zEv(s, report, 'Le Conseil constitutionnel rappelle la règle d’or', `Avec un déficit de ${(def * 100).toFixed(1).replace('.', ',')} % du PIB, votre budget viole la Constitution que vous avez révisée. Il exige un plan de retour à l’équilibre.`, false, 'crise'); }
-  }
-  function constiStats(s) { constiInit(s); return { cur: Object.fromEntries(Object.keys(CONSTI).map(k => [k, constiCur(s, k)])), defs: CONSTI, draft: s.consti.draft, items: constiItems(s), pop: constiPop(s), congress: constiCongress(s), ref: constiRefOdds(s), ready: constiReady(s), ricOpen: s.consti.ricOpen ? { ...s.consti.ricOpen, odds: ricOdds(s), name: POL[s.consti.ricOpen.pid].name } : null, log: s.consti.log, forceCost: forceCost(s) }; }
+  function constiStats(s) { constiInit(s); return { cur: Object.fromEntries(Object.keys(CONSTI).map(k => [k, constiCur(s, k)])), defs: CONSTI, draft: s.consti.draft, items: constiItems(s), pop: constiPop(s), congress: constiCongress(s), maj: constiMaj().name, ref: constiRefOdds(s), ready: constiReady(s), ricOpen: s.consti.ricOpen ? { ...s.consti.ricOpen, odds: ricOdds(s), name: POL[s.consti.ricOpen.pid].name } : null, log: s.consti.log, forceCost: forceCost(s) }; }
 
   // --------------------------------------------------------------------------- branchements
   function zTurn(s, report) {
-    noirTurn(s); polarTurn(s, report); nbReactTurn(s, report); nomTurn(s, report); medTurn(s, report); ctrTurn(s, report); unTurn(s, report); rensTurn(s); ingTurn(s, report); ordTurn(s, report); ricTurn(s, report); constiYear(s, report);
+    noirTurn(s); polarTurn(s, report); nbReactTurn(s, report); nomTurn(s, report); medTurn(s, report); ctrTurn(s, report); unTurn(s, report); rensTurn(s); ingTurn(s, report); ordTurn(s, report); ricTurn(s, report);
   }
   // plusieurs effets d'un même dossier sur une même cible n'en font qu'un, au nom du dossier
   function zMerge(parts) { Object.keys(parts).forEach(k => { const arr = parts[k], seen = {}; for (let i = arr.length - 1; i >= 0; i--) { const p = arr[i]; if (p.kind !== 'dos' || !ZIDS.includes(p.id)) continue; if (seen[p.id]) { seen[p.id].value += p.value; seen[p.id].label = DOSSIERS[p.id].name; arr.splice(i, 1); } else seen[p.id] = p; } }); }
@@ -6180,6 +6202,8 @@
     if (!s.pat) return; const P = s.pat, y = P.ownY - P.ownY0;
     if (Math.abs(y) > 0.005 && parts.jeunes) parts.jeunes.push({ kind: 'dos', id: 'pat', label: 'Accès à la propriété', value: 0.5 * y });
   }
+  // une seule mesure de la concentration des patrimoines : celle du dossier
+  function patFig(s) { patInit(s); const T = patTargets(s); return { value: s.pat.top * 100, base: s.pat.top0 * 100, target: T.top * 100, targetLabel: 'tend vers', parts: T.parts.filter(p => Math.abs(p.top) > 5e-4).map(p => ({ label: p.label, value: p.top * 100 })) }; }
   function patStats(s) {
     patInit(s); const P = s.pat, T = patTargets(s), fl = patFlow(s);
     return { ...P, abat: patAbat(s), don: patDon(s), flow: fl, taxed: fl * patEff(s), eff: patEff(s), money: patMoney(s), gap: patGap(s), parts: T.parts, tTop: T.top, tY: T.ownY, succ: s.levEff && s.levEff.successions != null ? s.levEff.successions : 45, wealth: 5.5 * s.gdp * (s.macro && s.macro.hp ? housingReal(s) / 100 : 1) };
@@ -6521,11 +6545,11 @@
   }
   function businessStats(s) {
     const st = s.indStart || {};
-    return { creations: Math.round(1000000 * Math.max(0.3, 1 + 2.5 * (s.ind.entreprises - (st.entreprises ?? 0.48))) / 1000) * 1000,
-      failures: Math.round(55000 * Math.max(0.4, 1 + 3 * ((st.economie ?? 0.48) - s.ind.economie) + 12 * (s.macro.cb - 0.02)) / 100) * 100 };
+    return { creations: Math.round(real('creations') * 1000 * Math.max(0.3, 1 + 2.5 * (s.ind.entreprises - (st.entreprises ?? 0.48))) / 1000) * 1000,
+      failures: Math.round(real('faillites') * 1000 * Math.max(0.4, 1 + 3 * ((st.economie ?? 0.48) - s.ind.economie) + 12 * (s.macro.cb - 0.02)) / 100) * 100 };
   }
   function econStats(s) {
-    return { growth: s.macro.growth || 0, unemployment: clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3), infl: s.macro.infl, housing: housingStats(s), trade: tradeStats(s), business: businessStats(s), ev: s.macro.ev ?? 0.18, evTarget: evTarget(s), evParts: evTargetParts(s), battery: batteryShare(s) };
+    return { growth: s.macro.growth || 0, unemployment: clamp(0.075 + (0.5 - s.ind.emploi) * 0.25, 0.025, 0.3), infl: s.macro.infl, housing: housingStats(s), trade: tradeStats(s), business: businessStats(s), ev: s.macro.ev ?? EV0(), evTarget: evTarget(s), evParts: evTargetParts(s), battery: batteryShare(s) };
   }
 
   // --------------------------------------------------------------------------- services publics : un état réel qui s'use et se reconstruit lentement
@@ -7138,12 +7162,12 @@
   }
   function gridDemand(s) {
     const g = s.grid, C = gridCfg(), D0 = (g && g.D0) || C.D, st = s.indStart || {};
-    const popR = s.demo && s.demo.pop0 ? s.demo.pop / s.demo.pop0 : 1, yrs = s.turn / 4, ev = (s.macro && s.macro.ev) ?? 0.18;
+    const popR = s.demo && s.demo.pop0 ? s.demo.pop / s.demo.pop0 : 1, yrs = s.turn / 4, ev = (s.macro && s.macro.ev) ?? EV0();
     const dc = ((s.invest && s.invest.sites) || []).filter(x => /données|puces/.test(x.kind)).length;
     const parts = [
       ['Population', D0 * (popR - 1)],
       ['Industrie', D0 * 0.35 * ((s.ind.industrie ?? 0.4) - (st.industrie ?? s.ind.industrie ?? 0.4))],
-      ['Voitures électriques', D0 * 0.22 * Math.max(0, ev - 0.18) / 0.82],
+      ['Voitures électriques', D0 * 0.22 * Math.max(0, ev - EV0()) / 0.82],
       ['Pompes à chaleur et électrification', D0 * 0.006 * yrs],
       ['Centres de données et usines de puces', dc * 3],
       ['Économies d’énergie', -D0 * (0.003 * yrs + 0.04 * ((s.levEff && s.levEff.sobriete) || 0))]
@@ -7153,7 +7177,7 @@
   }
   // l'exposition au gaz et au pétrole : le pétrole des transports et du chauffage, le gaz et le charbon de l'électricité
   function energyExposure(s) {
-    const ev = (s.macro && s.macro.ev) ?? 0.18, oil = clamp(0.5 * (1 - 0.75 * (ev - 0.18) / 0.82) * (1 - 0.15 * pe(s, 'transports')), 0.1, 0.6);
+    const ev = (s.macro && s.macro.ev) ?? EV0(), oil = clamp(0.5 * (1 - 0.75 * (ev - EV0()) / 0.82) * (1 - 0.15 * pe(s, 'transports')), 0.1, 0.6);
     let elec = Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables);
     if (s.grid && s.grid.share0) { const G = gridState(s); elec = ((G.gen.gaz || 0) + (G.gen.coal || 0) + G.imp * 0.5) / Math.max(1, G.prodTot + G.imp); }
     return { oil, elec, all: clamp(oil + elec, 0.1, 1) };
@@ -7169,7 +7193,24 @@
   }
   function techCf(s, t) { const C = gridCfg(), T = TECH[t]; const base = (C.cf || {})[t] ?? T.cf; if (t === 'hydro' && T.cfNew) { const c = gridCap(s, t), n = s.grid.add.hydro || 0; return c > 0 ? ((c - n) * base + n * T.cfNew) / c : base; } return base; }
   // l'année électrique : on produit d'abord avec ce qui ne se pilote pas (vent, soleil, eau, atome), puis on complète au moins cher
+  // des milliers d'appels par trimestre : tant que les entrées exactes n'ont pas bougé, on rend le même résultat (en lecture seule)
+  const gridMemo = new WeakMap(), GK = new Float64Array(40);
+  function gridKey(s) {
+    const g = s.grid; let k = 0;
+    for (let i = 0; i < TECH_ORDER.length; i++) { const t = TECH_ORDER[i]; GK[k++] = g.cap0[t] || 0; GK[k++] = g.add[t] || 0; GK[k++] = g.closed[t] || 0; }
+    let on = -1; if (s.phys && s.phys.fleet) { on = 0; for (const r of s.phys.fleet) if (!r.off) on++; }
+    const st = s.indStart; GK[k++] = on; GK[k++] = g.D0 || 0; GK[k++] = s.demo && s.demo.pop0 ? s.demo.pop / s.demo.pop0 : 1; GK[k++] = s.turn;
+    GK[k++] = (s.ind.industrie ?? 0.4) - ((st && st.industrie) ?? s.ind.industrie ?? 0.4); GK[k++] = (s.macro && s.macro.ev) ?? EV0(); GK[k++] = s.invest && s.invest.sites ? s.invest.sites.length : 0;
+    GK[k++] = (s.levEff && s.levEff.sobriete) || 0; GK[k++] = g._dOff || 0; GK[k++] = gasCost(s) * 7 + ets(s);
+    return k;
+  }
   function gridState(s) {
+    const g = s.grid; if (!g) return null;
+    const n = gridKey(s), m = gridMemo.get(s);
+    if (m && m.cur === CUR && m.sites === (s.invest && s.invest.sites)) { let same = true; for (let i = 0; i < n; i++) if (m.k[i] !== GK[i]) { same = false; break; } if (same) return m.v; }
+    const k = GK.slice(0, n), v = gridCompute(s); gridMemo.set(s, { k, v, cur: CUR, sites: s.invest && s.invest.sites }); return v;
+  }
+  function gridCompute(s) {
     const g = s.grid; if (!g) return null;
     const C = gridCfg(), dm = gridDemand(s), D = dm.D, H = 8.76;
     const cap = Object.fromEntries(TECH_ORDER.map(t => [t, gridCap(s, t)]));
@@ -7457,7 +7498,7 @@
     const P = s.phys; if (!P) return 0.1;
     const nuc = s.eff.nucleaire, ren = s.eff.renouvelables, need = Math.max(0, 1 - nuc - ren);
     const firm = 0.88 * nuc + 0.22 * ren + 0.95 * Math.min(need + 0.1, P.gasCap) + 0.06 + (projectDone(s, 'stockage') ? 0.04 : 0);
-    const peak = 1 + 0.45 * ((s.macro && s.macro.ev || 0.18) - 0.18) + 0.1 * Math.max(0, ren - 0.5) * 0;
+    const peak = 1 + 0.45 * ((s.macro && s.macro.ev || EV0()) - EV0()) + 0.1 * Math.max(0, ren - 0.5) * 0;
     return firm - peak * (0.95 - 0.15 * ren);
   }
   function powerPrice(s) {
@@ -8863,8 +8904,8 @@
     return out;
   }
   // ce qui a fait bouger un indicateur depuis le début du mandat, converti dans l'unité du chiffre
-  function indDeltaParts(s, ind, b) {
-    const P = indicatorParts(s, false)[ind], base = (s.parts0 || {})[ind] || {};
+  function indDeltaParts(s, ind, b, all) {
+    const P = (all || indicatorParts(s, false))[ind], base = (s.parts0 || {})[ind] || {};
     const x = P.reduce((a, p) => a + p.value, 0) + s.indBase[ind];
     const dsat = 1 - Math.pow(Math.tanh(2 * (x - 0.5)), 2);
     const now = {}, meta = {};
@@ -8899,7 +8940,7 @@
     { id: 'industrie', theme: 'economie', ind: 'industrie', a: 11, b: 20, label: 'Poids de l’industrie', unit: ' % du PIB', dec: 1, good: 1, levers: ['aides_entreprises', 'nationalisations'] },
     { id: 'innovation', theme: 'economie', ind: 'innovation', a: 2.2, b: 3, label: 'Dépenses de recherche', unit: ' % du PIB', dec: 1, good: 1, levers: ['recherche', 'universites'] },
     { id: 'entreprises', theme: 'economie', ind: 'entreprises', b: 2500, label: 'Créations d’entreprises', unit: ' 000/an', dec: 0, good: 1, value: s => businessStats(s).creations / 1000, levers: ['startups'] },
-    { id: 'defaillances', theme: 'economie', label: 'Défaillances d’entreprises', unit: ' 000/an', dec: 1, good: -1, value: s => businessStats(s).failures / 1000, base: 55, parts: s => [{ label: 'Croissance', value: -165 * dI(s, 'economie') }, { label: 'Taux d’intérêt', value: 660 * (s.macro.cb - 0.02) }].filter(p => Math.abs(p.value) > 0.05), levers: ['finance'] },
+    { id: 'defaillances', theme: 'economie', label: 'Défaillances d’entreprises', unit: ' 000/an', dec: 1, good: -1, value: s => businessStats(s).failures / 1000, base: null, parts: s => [{ label: 'Croissance', value: -3 * real('faillites') * dI(s, 'economie') }, { label: 'Taux d’intérêt', value: 12 * real('faillites') * (s.macro.cb - 0.02) }].filter(p => Math.abs(p.value) > 0.05), levers: ['finance'] },
     { ks: 'travail.ia', theme: 'economie' },
     { id: 'tech', theme: 'economie', ind: 'tech', a: 6, b: 10, label: 'Économie numérique', unit: ' % du PIB', dec: 1, good: 1, levers: ['tech'] },
     { id: 'automobile', theme: 'economie', ind: 'automobile', a: 1.5, b: 4, label: 'Voitures produites', unit: ' millions/an', dec: 2, good: 1, levers: ['automobile'] },
@@ -8917,7 +8958,7 @@
     { id: 'actifs', theme: 'social', label: 'Population en âge de travailler', unit: ' (indice)', dec: 1, good: 1, value: s => laborFactor(s) * 100, base: 100,
       parts: s => [], levers: ['pensions', 'immigration', 'allocations_familiales', 'creches'], desc: '20 à 59 ans, plus les seniors qui travaillent encore selon l’âge de départ. 100 au début du mandat : plus il y a d’actifs, moins les entreprises manquent de bras.' },
     { id: 'fecondite', theme: 'social', primary: 4, ind: 'natalite', b: 1.5, label: 'Enfants par femme', unit: '', dec: 2, good: 1, value: s => fertility(s), levers: ['creches', 'allocations_familiales', 'conge_parental'] },
-    { id: 'construction', theme: 'social', label: 'Logements construits', unit: ' 000/an', dec: 0, good: 1, value: s => housingStats(s).build / 1000, base: 380, parts: s => housingStats(s).buildParts.map(p => ({ label: p.label, value: p.value * 380 })), partsTitle: 'Ce qui fait construire (effet à terme)', levers: ['urbanisme', 'logement_social'] },
+    { id: 'construction', theme: 'social', label: 'Logements construits', unit: ' 000/an', dec: 0, good: 1, value: s => housingStats(s).build / 1000, base: null, parts: s => housingStats(s).buildParts.map(p => ({ label: p.label, value: p.value * real('logements') })), partsTitle: 'Ce qui fait construire (effet à terme)', levers: ['urbanisme', 'logement_social'] },
     { id: 'effort_logement', theme: 'social', ind: 'logement', a: 23, b: -20, label: 'Part du revenu consacrée au logement', unit: ' %', dec: 1, good: -1, levers: ['loyers', 'logement_social'] },
     { ks: 'inegalites.ecart_fh', theme: 'social' }, { ks: 'inegalites.patrimoine', theme: 'social' },
     { id: 'mobilite', theme: 'social', ind: 'mobilite', a: 25, b: 60, label: 'Enfants d’ouvriers diplômés du supérieur', unit: ' %', dec: 0, good: 1, levers: ['ecoles', 'creches', 'universites'] },
@@ -8936,7 +8977,7 @@
     // Énergie et climat
     { ks: 'climat.emissions', theme: 'ecologie', primary: 1 },
     { id: 'prix_elec', theme: 'ecologie', primary: 2, ind: 'energie', a: 120, b: -300, gridValue: s => gridRetail(s), gridParts: s => [{ label: 'Coût de production des centrales', value: gridState(s).cost - s.grid.cost0 }, { label: 'Bouclier tarifaire', value: -(s.grid.shield || 0) }].filter(p => Math.abs(p.value) > 0.3), label: 'Prix de l’électricité', unit: ' €/MWh', dec: 0, good: -1, levers: ['nucleaire', 'renouvelables'] },
-    { id: 've', theme: 'ecologie', primary: 3, label: 'Voitures électriques vendues', unit: ' %', dec: 0, good: 1, value: s => (s.macro.ev ?? 0.18) * 100, base: 18, target: s => evTarget(s) * 100, parts: s => evTargetParts(s).map(p => ({ label: p.label, value: p.value * 100 })), partsTitle: 'Ce qui fait passer à l’électrique', levers: ['automobile', 'taxe_carbone'] },
+    { id: 've', theme: 'ecologie', primary: 3, label: 'Voitures électriques vendues', unit: ' %', dec: 0, good: 1, value: s => (s.macro.ev ?? EV0()) * 100, base: null, target: s => evTarget(s) * 100, parts: s => evTargetParts(s).map(p => ({ label: p.label, value: p.value * 100 })), partsTitle: 'Ce qui fait passer à l’électrique', levers: ['automobile', 'taxe_carbone'] },
     { id: 'pollution', theme: 'ecologie', primary: 4, ind: 'environnement', a: 40, b: -100, label: 'Jours de pollution', unit: ' /an', dec: 0, good: -1, levers: ['normes_env', 'transports'] },
     { ks: 'climat.risque_clim', theme: 'ecologie' }, { ks: 'climat.resilience', theme: 'ecologie' },
     { id: 'reseaux', theme: 'ecologie', ind: 'infrastructures', a: 50, b: 100, label: 'Routes et réseaux en bon état', unit: ' %', dec: 0, good: 1, levers: ['infrastructures', 'transports'] },
@@ -9023,7 +9064,7 @@
   const THEME_GROUPS = { fiscalite: ['entrepreneurs', 'retraites', 'conservateurs'], economie: ['ouvriers', 'entrepreneurs'], social: ['precaires', 'familles'], services: ['retraites', 'familles'], securite: ['conservateurs', 'retraites'], ecologie: ['ecologistes', 'jeunes'], institutions: ['classeMoyenne'] };
   function figBase(s, f) { return f.a !== undefined ? f.a : null; }
   function figures(s, theme) {
-    const ks = {}; keyStats(s).forEach(sec => sec.items.forEach(it => { ks[sec.id + '.' + it.id] = it; }));
+    let IP = null, TG = null; const ks = {}; keyStats(s).forEach(sec => sec.items.forEach(it => { ks[sec.id + '.' + it.id] = it; }));
     const out = [];
     FIGS.forEach(f => {
       if (theme && f.theme !== theme) return;
@@ -9033,8 +9074,8 @@
       if (f.ind) {
         value = f.value ? f.value(s) : f.a + f.b * (s.ind[f.ind] - (st[f.ind] ?? IND[f.ind].start));
         base = f.value ? null : f.a;
-        parts = indDeltaParts(s, f.ind, f.b);
-        const t = targets(s).t[f.ind];
+        parts = indDeltaParts(s, f.ind, f.b, IP || (IP = indicatorParts(s, false)));
+        const t = (TG || (TG = targets(s).t))[f.ind];
         target = f.value ? value + f.b * (t - s.ind[f.ind]) : f.a + f.b * (t - (st[f.ind] ?? IND[f.ind].start));
         if (f.gridValue && s.grid && s.grid.share0) { value = f.gridValue(s); parts = f.gridParts(s); target = null; base = s.grid.cost0 + 45; }
         if (f.engines) parts = growthEngines(s);
@@ -9158,14 +9199,14 @@
   function emissions(s) {
     const M_ = s.macro, fossil = Math.max(0, 1 - s.eff.nucleaire - s.eff.renouvelables);
     const r = stat(0, [
-      ['Électricité au gaz et au charbon', 0.6 * (fossil - (M_.fossil0 || 0))], ['Voitures électriques', -0.3 * ((M_.ev ?? 0.18) - 0.18)], ['Taxe carbone', -0.25 * pe(s, 'taxe_carbone')],
+      ['Électricité au gaz et au charbon', 0.6 * (fossil - (M_.fossil0 || 0))], ['Voitures électriques', -0.3 * ((M_.ev ?? EV0()) - EV0())], ['Taxe carbone', -0.25 * pe(s, 'taxe_carbone')],
       ['Normes environnementales', -0.25 * pe(s, 'normes_env')], ['Transports publics', -0.12 * pe(s, 'transports')], ['Sobriété énergétique', -0.012 * lv(s, 'sobriete')],
       ['Activité industrielle', 0.25 * dI(s, 'industrie')], ['Croissance', 0.3 * dI(s, 'economie')], ['Constructions neuves', 0.05 * (M_.build / 100 - 1)],
       ['Réduction des pesticides', -0.0005 * lv(s, 'pesticides')], ['Télétravail', -0.02 * lv(s, 'teletravail')], ['Efforts déjà engagés', -0.02 * s.turn / 4]
     ]);
-    return { value: 400 * (1 + r.value), parts: r.parts.map(p => ({ label: p.label, value: 400 * p.value })), base: 400 };
+    const c0 = real('co2'); return { value: c0 * (1 + r.value), parts: r.parts.map(p => ({ label: p.label, value: c0 * p.value })), base: c0 };
   }
-  function emissionsTarget(s) { return 400 * Math.pow(1 - 0.045, s.turn / 4); }
+  function emissionsTarget(s) { return real('co2') * Math.pow(1 - 0.045, s.turn / 4); }
 
   // --------------------------------------------------------------------------- risques
   function waterShield(s) { return clamp(((s.levEff && s.levEff.eau) || 0.5) - 0.5, 0, 3.5) / 3.5; }
@@ -9256,15 +9297,15 @@
     const povOf = parts => povertyOf(DEC_BASE.map((b, k) => Math.max(b * 0.35, b + parts.reduce((a, p) => a + p.v[k], 0))));
     const pauv = { value: inc.poverty, base: inc0.poverty, parts: inc.parts.map((p, k) => ({ label: p.label, value: inc.poverty - povOf(inc.parts.filter((_, j) => j !== k)) })).filter(p => Math.abs(p.value) > 0.05) };
     const medParts = inc.parts.map(p => ({ label: p.label, value: (p.v[4] + p.v[5]) / 2 })).filter(p => Math.abs(p.value) > 0.5);
-    const obes = stat(17, [['Taxe sur les boissons sucrées', -0.06 * lv(s, 'taxe_sucre')], ['Prévention', -6 * pe(s, 'prevention')], ['Pauvreté', 0.3 * (pauv.value - pauv.base)]]);
-    const smok = stat(25, [['Prix du tabac', -0.9 * lv(s, 'tabac')], ['Prévention', -4 * pe(s, 'prevention')]]);
-    const prisoners = 70000 * (1 + 0.8 * pe(s, 'severite_penale') - 0.6 * pe(s, 'reinsertion') - 0.4 * dI(s, 'securite'));
+    const obes = realStat('obesite', 17, [['Taxe sur les boissons sucrées', -0.06 * lv(s, 'taxe_sucre')], ['Prévention', -6 * pe(s, 'prevention')], ['Pauvreté', 0.3 * (pauv.value - pauv.base)]]);
+    const smok = realStat('fumeurs', 25, [['Prix du tabac', -0.9 * lv(s, 'tabac')], ['Prévention', -4 * pe(s, 'prevention')]]);
+    const prisoners = real('detenus') * (1 + 0.8 * pe(s, 'severite_penale') - 0.6 * pe(s, 'reinsertion') - 0.4 * dI(s, 'securite'));
     const em = emissions(s), dbt = { mat: polVal('dette', s.eff.dette), foreign: clamp(0.52 - 0.03 * s.macro.rating + 0.1 * (s.rel.union - 0.5), 0.2, 0.7) };
     const sections = [
       { id: 'travail', name: 'Travail', items: [
         { id: 'chomage_jeunes', label: 'Chômage des jeunes', unit: ' %', dec: 1, good: -1, ...stat(17, [['Chômage général', (U - 7.5) * 2.2], ['Apprentissage', -6 * pe(s, 'apprentissage')], ['Salaire minimum', 5 * pe(s, 'salaire_minimum')], ['Micro-entreprise', -1 * lv(s, 'micro')], ['Service militaire', s.lev.service === 2 ? -2 * s.levEff.service : 0]]), levers: ['apprentissage', 'salaire_minimum', 'startups'], desc: 'Part des moins de 25 ans actifs sans emploi.' },
         { id: 'chomage_seniors', label: 'Chômage des seniors', unit: ' %', dec: 1, good: -1, ...stat(7.5, [['Chômage général', (U - 7.5) * 0.9], ['Âge légal de départ', 0.6 * lv(s, 'age')], ['Aide à l’embauche des seniors', -0.8 * lv(s, 'seniors')], ['Formation', -0.15 * lv(s, 'formation')]]), levers: ['apprentissage', 'pensions', 'droit_travail'], desc: 'Part des 55-64 ans actifs sans emploi.' },
-        { id: 'vacants', label: 'Emplois non pourvus', unit: ' 000', dec: 0, good: -1, ...stat(350, [['Pénuries dans les filières', sectorStats(s).rows.reduce((a, r) => a + r.shortage * r.jobs * 600, 0)], ['Croissance', 400 * dI(s, 'economie')], ['Apprentissage', -150 * pe(s, 'apprentissage')], ['Titres de séjour métiers en tension', -40 * lv(s, 'metiers_tension')], ['Formation', -8 * lv(s, 'formation')], ['Intelligence artificielle', -300 * ((s.macro.ai ?? 0.15) - 0.15)]]), levers: ['apprentissage', 'droit_travail', 'immigration'], desc: 'Postes que les entreprises n’arrivent pas à pourvoir : bâtiment, soin, restauration, numérique.' },
+        { id: 'vacants', label: 'Emplois non pourvus', unit: ' 000', dec: 0, good: -1, ...stat(real('vacants'), [['Pénuries dans les filières', sectorStats(s).rows.reduce((a, r) => a + r.shortage * r.jobs * 600, 0)], ['Croissance', 400 * dI(s, 'economie')], ['Apprentissage', -150 * pe(s, 'apprentissage')], ['Titres de séjour métiers en tension', -40 * lv(s, 'metiers_tension')], ['Formation', -8 * lv(s, 'formation')], ['Intelligence artificielle', -300 * ((s.macro.ai ?? 0.15) - 0.15)]]), levers: ['apprentissage', 'droit_travail', 'immigration'], desc: 'Postes que les entreprises n’arrivent pas à pourvoir : bâtiment, soin, restauration, numérique.' },
         ...(s.phys ? [{ id: 'neet', label: 'Jeunes ni en emploi ni en formation', unit: ' %', dec: 1, good: -1, value: neetRate(s), base: 12.5, parts: [{ label: 'Décrocheurs sortis sans diplôme', value: 45 * (cohortAvg(s, 'drop') - s.phys.coh0.drop) }, { label: 'Emploi', value: -30 * dI(s, 'emploi') }, { label: 'Voie professionnelle et apprentissage', value: -6 * (cohortAvg(s, 'pro') - s.phys.coh0.pro) }].filter(p => Math.abs(p.value) > 0.05), levers: ['apprentissage', 'ecoles'], desc: 'Part des 15-29 ans sans emploi, ni études, ni formation.' }] : []),
         { id: 'teletravail', label: 'Salariés en télétravail', unit: ' %', dec: 0, good: 0, ...stat(25, [['Droit au télétravail', 10 * lv(s, 'teletravail')], ['Numérique', 30 * dI(s, 'tech')], ['Fibre', 0.2 * lv(s, 'fibre')]]), levers: ['droit_travail', 'tech'], desc: 'Part des salariés qui télétravaillent au moins un jour par semaine.' },
         { id: 'ia', label: 'Entreprises utilisant l’IA', unit: ' %', dec: 0, good: 0, value: (s.macro.ai ?? 0.15) * 100, base: 15, parts: aiTargetParts(s).map(p => ({ label: p.label, value: p.value * 100 })), target: aiTarget(s) * 100, targetLabel: 'tend vers', levers: ['tech'], desc: 'L’IA fait gagner en productivité et supprime des tâches. Sans reconversion, elle crée du chômage.' }
@@ -9273,28 +9314,28 @@
         { id: 'pauvrete', label: 'Taux de pauvreté', unit: ' %', dec: 1, good: -1, ...pauv, deciles: true, levers: ['chomage', 'pensions', 'salaire_minimum', 'logement_social'], desc: 'Part de la population qui vit avec moins de 60 % du revenu médian, calculée à partir des revenus de chaque dixième de la population après impôts et prestations.' },
         { id: 'niveau_vie', label: 'Niveau de vie médian', unit: ' €/mois', dec: 0, good: 1, value: inc.median, base: inc0.median, parts: medParts, deciles: true, levers: ['impot_revenu', 'tva', 'salaire_minimum', 'pensions'], desc: 'Revenu mensuel par personne après impôts et prestations, inflation déduite : la moitié de la population vit avec plus, l’autre moitié avec moins.' },
         { id: 'ecart_revenus', label: 'Écart entre les plus aisés et les plus modestes', unit: '', dec: 2, good: -1, value: inc.s8020, base: inc0.s8020, parts: inc.parts.map((p, k) => { const o = inc.parts.filter((_, j) => j !== k); const v = DEC_BASE.map((b, d) => Math.max(b * 0.35, b + o.reduce((a, x) => a + x.v[d], 0))); return { label: p.label, value: inc.s8020 - (v[8] + v[9]) / (v[0] + v[1]) }; }).filter(p => Math.abs(p.value) > 0.005), deciles: true, levers: ['impot_revenu', 'impot_fortune', 'chomage'], desc: 'Revenu des 20 % les plus aisés divisé par celui des 20 % les plus modestes, après impôts et prestations.' },
-        { id: 'ecart_fh', label: 'Écart de salaire femmes-hommes', unit: ' %', dec: 1, good: -1, ...stat(15, [['Sanctions contre l’inégalité', -4 * lv(s, 'egalite_salariale')], ['Crèches', -6 * pe(s, 'creches')], ['Congé de naissance', -3 * pe(s, 'conge_parental')], ['Semaine de quatre jours', -1 * lv(s, 'semaine4')]]), levers: ['droit_travail', 'creches', 'conge_parental'], desc: 'À temps de travail égal.' },
-        { id: 'patrimoine', label: 'Patrimoine détenu par les 10 % les plus riches', unit: ' %', dec: 0, good: -1, ...stat(50, [['Impôt sur les successions', -0.08 * lv(s, 'successions')], ['Impôt sur la fortune', -12 * pe(s, 'impot_fortune')], ['Prix de l’immobilier', 0.05 * (e.housing.priceReal - 100)], ['Taxation des revenus du capital', -0.1 * lv(s, 'capital')]]), levers: ['impot_fortune', 'impot_revenu'], desc: 'Concentration de la richesse.' },
-        { id: 'mobilite_x', label: 'Enfants d’ouvriers diplômés du supérieur', unit: ' %', dec: 0, good: 1, ...stat(25, [['Mobilité sociale', 60 * dI(s, 'mobilite')]]), levers: ['ecoles', 'creches', 'universites'], desc: 'Mesure de la mobilité sociale : elle se construit sur une génération.' }
+        { id: 'ecart_fh', label: 'Écart de salaire femmes-hommes', unit: ' %', dec: 1, good: -1, ...realStat('ecart_fh', 15, [['Sanctions contre l’inégalité', -4 * lv(s, 'egalite_salariale')], ['Crèches', -6 * pe(s, 'creches')], ['Congé de naissance', -3 * pe(s, 'conge_parental')], ['Semaine de quatre jours', -1 * lv(s, 'semaine4')]]), levers: ['droit_travail', 'creches', 'conge_parental'], desc: 'À temps de travail égal.' },
+        { id: 'patrimoine', label: 'Patrimoine détenu par les 10 % les plus riches', unit: ' %', dec: 0, good: -1, ...patFig(s), levers: ['impot_fortune', 'impot_revenu'], desc: 'Concentration de la richesse.' },
+        { id: 'mobilite_x', label: 'Enfants d’ouvriers diplômés du supérieur', unit: ' %', dec: 0, good: 1, ...stat(real('mobilite'), [['Mobilité sociale', 60 * dI(s, 'mobilite')]]), levers: ['ecoles', 'creches', 'universites'], desc: 'Mesure de la mobilité sociale : elle se construit sur une génération.' }
       ] },
       { id: 'sante', name: 'Santé', items: [
-        { id: 'esperance', label: 'Espérance de vie', unit: ' ans', dec: 1, good: 1, ...stat(82.3, [['Santé publique', 8 * dI(s, 'sante')], ['Égalité', 3 * dI(s, 'egalite')], ['Environnement', 2 * dI(s, 'environnement')], ['Tabac', -0.12 * (smok.value - 25)], ['Obésité', -0.08 * (obes.value - 17)]]), levers: ['hopital', 'prevention'], desc: 'À la naissance.' },
+        { id: 'esperance', label: 'Espérance de vie', unit: ' ans', dec: 1, good: 1, ...stat(real('esperance'), [['Santé publique', 8 * dI(s, 'sante')], ['Égalité', 3 * dI(s, 'egalite')], ['Environnement', 2 * dI(s, 'environnement')], ['Tabac', -0.12 * (smok.value - smok.base)], ['Obésité', -0.08 * (obes.value - obes.base)]]), levers: ['hopital', 'prevention'], desc: 'À la naissance.' },
         { id: 'obesite', label: 'Obésité', unit: ' %', dec: 1, good: -1, ...obes, levers: ['prevention'], desc: 'Part des adultes obèses.' },
         { id: 'fumeurs', label: 'Fumeurs quotidiens', unit: ' %', dec: 1, good: -1, ...smok, levers: ['prevention'], desc: 'Part des adultes qui fument chaque jour.' },
-        { id: 'rdv', label: 'Délai pour voir un médecin', unit: ' jours', dec: 0, good: -1, ...stat(30, [['Médecins en exercice', -40 * (docAccess(s) - 1)], ['Jeunes médecins dans les déserts', -6 * lv(s, 'internat')], ['Hôpital public', -20 * pe(s, 'hopital')], ['Vieillissement', 40 * (oldShare(s) - (s.demo.old0 || oldShare(s)))]]), levers: ['hopital'], desc: 'Délai moyen pour un rendez-vous chez un spécialiste.' },
+        { id: 'rdv', label: 'Délai pour voir un médecin', unit: ' jours', dec: 0, good: -1, ...realStat('rdv', 30, [['Médecins en exercice', -40 * (docAccess(s) - 1)], ['Jeunes médecins dans les déserts', -6 * lv(s, 'internat')], ['Hôpital public', -20 * pe(s, 'hopital')], ['Vieillissement', 40 * (oldShare(s) - (s.demo.old0 || oldShare(s)))]]), levers: ['hopital'], desc: 'Délai moyen pour un rendez-vous chez un spécialiste.' },
         ...(s.phys ? [{ id: 'medecins_densite', label: 'Médecins pour 100 000 habitants', unit: '', dec: 0, good: 1, value: docDensity(s), base: physCfg().docs, parts: [{ label: 'Promotions sorties de formation (dix ans de délai)', value: physCfg().docs * (s.phys.D - 1) }, { label: 'Population', value: docDensity(s) - physCfg().docs * s.phys.D }].filter(p => Math.abs(p.value) > 0.5), levers: ['hopital'], desc: 'Les médecins formés aujourd’hui n’exerceront que dans dix ans.' },
           { id: 'urgences', label: 'Attente aux urgences', unit: ' h', dec: 1, good: -1, value: urgencesWait(s), base: 3.5, parts: [{ label: 'Hôpital public', value: 6 * (1 - (s.svc ? s.svc.hopital : 1)) - 2.5 * pe(s, 'hopital') }, { label: 'Vieillissement', value: 10 * (oldShare(s) - ((s.demo && s.demo.old0) || oldShare(s))) }, { label: 'Médecins de ville', value: -3 * (docAccess(s) - 1) }].filter(p => Math.abs(p.value) > 0.05), levers: ['hopital'], desc: 'Temps moyen passé aux urgences.' },
           { id: 'deserts', label: 'Population en désert médical', unit: ' %', dec: 0, good: -1, value: desertShare(s) * 100, base: s.phys.desert0 * 100, parts: [], levers: ['hopital'], desc: 'Habitants des régions où la densité de médecins est très inférieure à la moyenne.' }] : []),
-        { id: 'ruptures', label: 'Ruptures de médicaments', unit: ' /an', dec: 0, good: -1, ...stat(3000, [['Production nationale', -4000 * pe(s, 'pharma')], ['Baisse imposée des prix', 60 * lv(s, 'prix_medic')], ['Stocks stratégiques', -400 * lv(s, 'stocks')]]), levers: ['pharma'], desc: 'Médicaments introuvables en pharmacie au moins une semaine.' },
+        { id: 'ruptures', label: 'Ruptures de médicaments', unit: ' /an', dec: 0, good: -1, ...realStat('ruptures', 3000, [['Production nationale', -4000 * pe(s, 'pharma')], ['Baisse imposée des prix', 60 * lv(s, 'prix_medic')], ['Stocks stratégiques', -400 * lv(s, 'stocks')]]), levers: ['pharma'], desc: 'Médicaments introuvables en pharmacie au moins une semaine.' },
         { id: 'pandemie', label: 'Préparation à une pandémie', unit: ' %', dec: 0, good: 1, value: preparedness(s), base: 40, parts: [{ label: 'Stocks stratégiques', value: 6 * lv(s, 'stocks') }, { label: 'Production de médicaments', value: 60 * pe(s, 'pharma') }, { label: 'Hôpital public', value: 30 * pe(s, 'hopital') }, { label: 'Prévention', value: 20 * pe(s, 'prevention') }].filter(p => Math.abs(p.value) > 0.01), levers: ['pharma', 'hopital', 'prevention'], desc: 'Plus elle est haute, moins une pandémie fait de dégâts.' }
       ] },
       { id: 'securite', name: 'Sécurité', items: [
-        { id: 'cambriolages', label: 'Cambriolages', unit: ' 000/an', dec: 0, good: -1, ...stat(220, [['Sécurité générale', -400 * dI(s, 'securite')], ['Police de proximité', -15 * lv(s, 'proximite')], ['Emploi', -150 * dI(s, 'emploi')]]), levers: ['police'], desc: 'Vols dans les logements.' },
+        { id: 'cambriolages', label: 'Cambriolages', unit: ' 000/an', dec: 0, good: -1, ...realStat('cambriolages', 220, [['Sécurité générale', -400 * dI(s, 'securite')], ['Police de proximité', -15 * lv(s, 'proximite')], ['Emploi', -150 * dI(s, 'emploi')]]), levers: ['police'], desc: 'Vols dans les logements.' },
         { id: 'violences', label: 'Violences (indice)', unit: '', dec: 0, good: -1, ...stat(100, [['Cohésion sociale', -80 * dI(s, 'cohesion')], ['Égalité', -60 * dI(s, 'egalite')], ['Policiers et gendarmes', -40 * pe(s, 'police')], ['Justice', -40 * pe(s, 'justice')]]), levers: ['police', 'justice', 'reinsertion'], desc: 'Coups et blessures, 100 au début du mandat.' },
         { id: 'trafic', label: 'Trafic de drogue (indice)', unit: '', dec: 0, good: -1, ...stat(100, [['Cannabis', s.lev.cannabis === 2 ? -35 * s.levEff.cannabis : s.lev.cannabis === 1 ? -5 * s.levEff.cannabis : 0], ['Policiers et gendarmes', -40 * pe(s, 'police')], ['Justice', -30 * pe(s, 'justice')], ['Emploi', -60 * dI(s, 'emploi')]]), levers: ['severite_penale', 'police'], desc: 'Points de deal et règlements de comptes, 100 au début du mandat.' },
         { id: 'terrorisme', label: 'Menace terroriste (indice)', unit: '', dec: 0, good: -1, value: terrorIndex(s), base: 50, parts: [{ label: 'Renseignement', value: -60 * pe(s, 'surveillance') }, { label: 'Cohésion sociale', value: -50 * dI(s, 'cohesion') }, { label: 'Soldats engagés à l’étranger', value: 2 * lv(s, 'opex') }, { label: 'Tensions au Moyen-Orient et au Sahel', value: -30 * (s.rel.sud - (s.macro.relSud0 ?? 0.5)) }, { label: 'Défense', value: -15 * pe(s, 'defense') }].filter(p => Math.abs(p.value) > 0.05), levers: ['surveillance', 'defense'], desc: 'Plus elle est haute, plus un attentat est probable.' },
         { id: 'cyber', label: 'Cyberattaques graves', unit: ' /an', dec: 0, good: -1, value: cyberAttacks(s), base: 400, parts: [{ label: 'Protection (cyberdéfense, cloud, satellites)', value: -400 * cyberShield(s) }, { label: 'Diffusion de l’IA et du numérique', value: 400 * (2 * ((s.macro.ai ?? 0.15) - 0.15) + 0.5 * dI(s, 'tech')) }].filter(p => Math.abs(p.value) > 0.5), levers: ['surveillance', 'tech'], desc: 'Rançongiciels contre les hôpitaux, les administrations et les entreprises.' },
-        { id: 'prisons_x', label: 'Occupation des prisons', unit: ' %', dec: 0, good: -1, value: prisoners / s.levEff.prisons * 100, base: 113, parts: [{ label: 'Sévérité pénale', value: 90 * pe(s, 'severite_penale') }, { label: 'Peines alternatives', value: -68 * pe(s, 'reinsertion') }, { label: 'Places de prison', value: -(s.levEff.prisons - 62000) / 620 }].filter(p => Math.abs(p.value) > 0.3), levers: ['severite_penale', 'reinsertion'], desc: 'Au-delà de 100 %, la surpopulation nourrit la récidive.' }
+        { id: 'prisons_x', label: 'Occupation des prisons', unit: ' %', dec: 0, good: -1, value: prisoners / s.levEff.prisons * 100, base: real('detenus') / LEV.prisons.start * 100, parts: [{ label: 'Sévérité pénale', value: 90 * pe(s, 'severite_penale') }, { label: 'Peines alternatives', value: -68 * pe(s, 'reinsertion') }, { label: 'Places de prison', value: -(s.levEff.prisons - 62000) / 620 }].filter(p => Math.abs(p.value) > 0.3), levers: ['severite_penale', 'reinsertion'], desc: 'Au-delà de 100 %, la surpopulation nourrit la récidive.' }
       ] },
       { id: 'climat', name: 'Climat', items: [
         { id: 'emissions', label: 'Émissions de CO₂', unit: ' Mt/an', dec: 0, good: -1, ...em, target: emissionsTarget(s), targetLabel: 'objectif de l’Union', levers: ['taxe_carbone', 'normes_env', 'transports', 'nucleaire', 'renouvelables', 'automobile'], desc: `Objectif de l’Union cette année : ${Math.round(emissionsTarget(s))} Mt. S’en écarter fâche Bruxelles et les écologistes.` },
@@ -9317,9 +9358,9 @@
       { id: 'secteurs', name: 'Secteurs', items: [
         { id: 'absorption', label: 'Chantiers : capacité utilisée', unit: ' %', dec: 0, good: -1, value: investExtra(s) / investCapacity(s) * 100, base: 0, parts: investItems(s).map(x => ({ label: x.label, value: x.value / investCapacity(s) * 100 })), partsTitle: 'Ce qui occupe les chantiers', levers: ['apprentissage', 'urbanisme', 'infrastructures', 'immigration'], desc: `Vos investissements en plus de ceux du début du mandat (${Math.round(investExtra(s))} Md€/an) rapportés à ce que le bâtiment et les travaux publics peuvent absorber (${Math.round(investCapacity(s))} Md€/an). Au-delà de 100 %, les coûts flambent, une partie de l’argent est gaspillée et l’inflation monte. Pour augmenter la capacité : former aux métiers du bâtiment et ouvrir des titres de séjour (Apprentissage), industrialiser la construction (Urbanisme), alléger les procédures (Infrastructures), ou tenir dans la durée : le secteur finit par embaucher.` },
         { id: 'capacite', label: 'Capacité des chantiers', unit: ' Md€/an', dec: 0, good: 1, value: investCapacity(s), base: 35, parts: capacityParts(s).slice(1), levers: ['apprentissage', 'urbanisme', 'infrastructures'], desc: 'Investissements supplémentaires que les entreprises et les ouvriers peuvent absorber sans flambée des prix. Elle baisse quand le chômage est bas (moins de bras disponibles) et monte quand on forme, qu’on fait venir des ouvriers, qu’on industrialise ou qu’on allège les procédures.' },
-        { id: 'touristes', label: 'Touristes étrangers', unit: ' millions/an', dec: 0, good: 1, ...stat(90, [['Tourisme', 150 * dI(s, 'tourisme')]]), levers: ['tourisme'], desc: `Recettes : ${Math.round(tradeSectors(s).find(r => r.id === 'tourisme').exp)} Md€ par an dépensés par les visiteurs étrangers.` },
+        { id: 'touristes', label: 'Touristes étrangers', unit: ' millions/an', dec: 0, good: 1, ...realStat('tourisme', 90, [['Tourisme', 150 * dI(s, 'tourisme')]]), levers: ['tourisme'], desc: `Recettes : ${Math.round(tradeSectors(s).find(r => r.id === 'tourisme').exp)} Md€ par an dépensés par les visiteurs étrangers.` },
         { id: 'fibre_x', label: 'Foyers raccordables à la fibre', unit: ' %', dec: 0, good: 1, value: s.levEff.fibre, base: 80, parts: [], levers: ['tech'], desc: 'Condition du télétravail et des services en ligne partout.' },
-        { id: 'defense_pib', label: 'Budget de la défense', unit: ' % du PIB', dec: 1, good: 0, value: polVal('defense', s.eff.defense), base: 2, parts: [], levers: ['defense'], desc: 'L’Alliance atlantique attend au moins 2 % ; en dessous, vos alliés s’agacent.' }
+        { id: 'defense_pib', label: 'Budget de la défense', unit: ' % du PIB', dec: 1, good: 0, value: polVal('defense', s.eff.defense), base: polVal('defense', POL.defense.start), parts: [], levers: ['defense'], desc: 'L’Alliance atlantique attend au moins 2 % ; en dessous, vos alliés s’agacent.' }
       ] }
     ];
     return sections;
@@ -9454,6 +9495,8 @@
     if (!s || s.version !== VERSION) return null;
     applyCountry(s.country);
     LEVERS.forEach(l => { if (s.lev && s.lev[l.id] == null) { s.lev[l.id] = l.start; if (s.levEff) s.levEff[l.id] = l.start; } });
+    // partie commencée avant les vrais chiffres par pays : les points de départ sont recalés sur aujourd'hui
+    if (!s.rv && s.turn > 0 && s.macro) { s.rv = 1; if (s.country !== 'france' && s.macro.ev != null) { s.macro.ev = clamp(s.macro.ev - 0.18 + EV0(), 0.02, 0.98); s.macro.evImp0 = EV0() * 0.66; } if (s.inc0) { const st = s.indStart, x = incomes({ ...s, ind: { ...st }, pol: { ...(s.polStart || s.pol) } }); s.inc0 = { ...s.inc0, poverty: x.poverty, median: x.median, s8020: x.s8020 }; } if (s.fig0) s.fig0 = Object.fromEntries(figures(s).map(f => [f.id, f.value])); }
     return s;
   }
 
